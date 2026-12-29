@@ -29,7 +29,6 @@ router = APIRouter()
 public_router = APIRouter()
 
 public_router.include_router(auth.public_router, prefix="/auth", tags=["auth"])
-public_router.include_router(google.webhook_router, prefix="/google", tags=["google"])
 
 router.include_router(auth.router, prefix="/auth", tags=["auth"])
 router.include_router(

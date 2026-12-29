@@ -16,7 +16,7 @@ from loguru import logger
 
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
 from lykke.core.config import settings
-from lykke.core.exceptions import NotFoundError, TokenExpiredError
+from lykke.core.exceptions import TokenExpiredError
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     AuthTokenEntity,
@@ -566,11 +566,11 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
                 )
             except HttpError as exc:
                 if exc.resp.status == 404:
-                    cancelled_from_masters.add(
-                        CalendarEntrySeriesEntity.id_from_platform(
-                            "google", master_platform_id
-                        )
+                    series_id = CalendarEntrySeriesEntity.id_from_platform(
+                        "google", master_platform_id
                     )
+                    cancelled_from_masters.add(series_id)
+                    series_entities.pop(series_id, None)
                 else:
                     raise
                 continue
@@ -600,141 +600,6 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
             list(series_entities.values()),
             list(cancelled_series_ids),
             next_sync_token,
-        )
-
-    def _subscribe_to_calendar_sync(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        webhook_url: str,
-        channel_id: str,
-        client_state: str,
-    ) -> value_objects.CalendarSubscription:
-        """Synchronous implementation of calendar subscription."""
-        try:
-            credentials = token.google_credentials()
-            if credentials.expired and credentials.refresh_token:
-                credentials.refresh(Request())
-
-            service = build("calendar", "v3", credentials=credentials)
-
-            # Create the watch request body
-            # The 'token' field is returned as X-Goog-Channel-Token in notifications
-            watch_body = {
-                "id": channel_id,
-                "type": "web_hook",
-                "address": webhook_url,
-                "token": client_state,
-            }
-
-            # Execute the watch request
-            # pylint: disable=no-member  # Dynamic API client
-            response = (
-                service.events()
-                .watch(
-                    calendarId=calendar.platform_id,
-                    body=watch_body,
-                )
-                .execute()
-            )
-
-            # Parse expiration timestamp (milliseconds since epoch)
-            expiration_ms = int(response["expiration"])
-            expiration = datetime.fromtimestamp(expiration_ms / 1000, tz=UTC)
-
-            return value_objects.CalendarSubscription(
-                channel_id=response["id"],
-                resource_id=response["resourceId"],
-                expiration=expiration,
-            )
-        except RefreshError as exc:
-            raise TokenExpiredError("User needs to re-authenticate") from exc
-        except HttpError as exc:
-            if exc.resp.status == 404:
-                raise NotFoundError(
-                    "Calendar not found or no longer accessible"
-                ) from exc
-            raise
-
-    async def subscribe_to_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        webhook_url: str,
-        channel_id: str,
-        client_state: str,
-    ) -> value_objects.CalendarSubscription:
-        """Subscribe to push notifications for calendar updates.
-
-        Creates a watch channel on the specified calendar that will send
-        push notifications to the webhook URL when events change.
-
-        Args:
-            calendar: The calendar to subscribe to.
-            token: The authentication token.
-            webhook_url: The HTTPS URL to receive push notifications.
-            channel_id: Unique identifier for the notification channel.
-            client_state: Secret token for webhook verification.
-
-        Returns:
-            CalendarSubscription with channel details and expiration.
-        """
-        return await asyncio.to_thread(
-            self._subscribe_to_calendar_sync,
-            calendar,
-            token,
-            webhook_url,
-            channel_id,
-            client_state,
-        )
-
-    def _unsubscribe_from_calendar_sync(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        channel_id: str,
-        resource_id: str | None,
-    ) -> None:
-        """Synchronous implementation to stop a calendar watch channel."""
-        try:
-            credentials = token.google_credentials()
-            if credentials.expired and credentials.refresh_token:
-                credentials.refresh(Request())
-
-            service = build("calendar", "v3", credentials=credentials)
-
-            stop_body = {"id": channel_id}
-            if resource_id:
-                stop_body["resourceId"] = resource_id
-
-            # pylint: disable=no-member  # Dynamic API client
-            service.channels().stop(body=stop_body).execute()
-        except HttpError as exc:
-            if exc.resp.status == 404:
-                logger.info(
-                    "Calendar channel already stopped or expired",
-                    channel_id=channel_id,
-                    resource_id=resource_id,
-                )
-                return
-            raise
-        except RefreshError as exc:
-            raise TokenExpiredError("User needs to re-authenticate") from exc
-
-    async def unsubscribe_from_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        channel_id: str,
-        resource_id: str | None,
-    ) -> None:
-        """Unsubscribe from push notifications for calendar updates."""
-        await asyncio.to_thread(
-            self._unsubscribe_from_calendar_sync,
-            calendar,
-            token,
-            channel_id,
-            resource_id,
         )
 
     @staticmethod

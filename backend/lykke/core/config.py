@@ -1,7 +1,7 @@
 import os
 import re
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,7 +27,6 @@ def normalize_postgres_url(url: str) -> str:
 
 class Settings(BaseSettings):
     API_PREFIX: str = ""
-    API_BASE_URL: str = "https://localhost:8080"
     # The address you open Lykke at. Use https:// for anything beyond this machine.
     WEB_DOMAIN: str = "http://localhost:8888"
     DEBUG: bool = False
@@ -35,6 +34,8 @@ class Settings(BaseSettings):
     VAPID_CONTACT_EMAIL: str = "owner@example.com"
     VAPID_SECRET_KEY: str = ""
     VAPID_PUBLIC_KEY: str = ""
+    # How often to check Google for calendar changes.
+    CALENDAR_SYNC_INTERVAL_MINUTES: int = Field(default=5, ge=1)
     GOOGLE_CREDENTIALS_JSON: str = ""
     ENVIRONMENT: str = "production"
     DATA_PATH: str = "../data"

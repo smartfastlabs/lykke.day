@@ -19,7 +19,6 @@ if TYPE_CHECKING:
         RoutineDefinitionTask,
         TimeWindow,
     )
-    from .sync import SyncSubscription
     from .task import (
         CalendarEntryAttendanceStatus,
         EventCategory,
@@ -145,9 +144,7 @@ class CalendarUpdateObject(BaseUpdateObject):
     name: str | None = None
     auth_token_id: UUID | None = None
     default_event_category: EventCategory | None = None
-    last_sync_at: datetime | None = None
-    sync_subscription: SyncSubscription | None = None
-    sync_subscription_id: str | None = None
+    sync_enabled: bool | None = None
 
 
 @dataclass(kw_only=True)

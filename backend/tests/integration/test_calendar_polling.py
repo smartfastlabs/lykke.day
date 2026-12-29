@@ -1,0 +1,288 @@
+"""Calendars stay up to date by asking Google what changed, without webhooks."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+import pytest_asyncio
+from google.auth.exceptions import RefreshError
+from sqlalchemy import delete
+
+from lykke.application.commands.calendar import (
+    SyncAllCalendarsCommand,
+    SyncAllCalendarsHandler,
+    SyncCalendarCommand,
+    SyncCalendarHandler,
+)
+from lykke.domain.entities import AuthTokenEntity, CalendarEntity
+from lykke.domain.value_objects import CalendarSyncError
+from lykke.infrastructure.database.tables import (
+    calendar_entries_tbl,
+    calendar_entry_series_tbl,
+    calendars_tbl,
+)
+from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.gateways import StubPubSubGateway, google
+from lykke.infrastructure.repositories import CalendarEntrySeriesRepository
+from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
+from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
+from lykke.presentation.handler_factory import CommandHandlerFactory
+from tests.support.fake_google_calendar import FakeGoogleCalendar, http_error
+
+TOMORROW = (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0)
+
+
+class RecordingPubSub(StubPubSubGateway):
+    """Remembers everything that would have been sent to open apps."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sent: list[object] = []
+
+    async def publish_to_user_channel(self, user_id, channel_type, message) -> None:
+        self.sent.append(message)
+
+    async def append_to_user_stream(self, user_id, stream_type, message, maxlen=None):
+        self.sent.append(message)
+
+
+class Setup:
+    """The owner's calendar, a fake Google, and ways to sync the two."""
+
+    def __init__(self, user, calendar, calendar_repo, entry_repo, series_repo) -> None:
+        self.google = FakeGoogleCalendar()
+        self.pubsub = RecordingPubSub()
+        self.calendar_id = calendar.id
+        self.calendar_repo = calendar_repo
+        self.entry_repo = entry_repo
+        self.series_repo = series_repo
+        self.handlers = CommandHandlerFactory(
+            user=user,
+            ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=self.pubsub),
+        )
+
+    async def sync(self, *, full: bool = False) -> CalendarEntity:
+        return await self.handlers.create(SyncCalendarHandler).handle(
+            SyncCalendarCommand(calendar_id=self.calendar_id, full=full)
+        )
+
+    async def poll(self, max_age: timedelta | None = None) -> None:
+        await self.handlers.create(SyncAllCalendarsHandler).handle(
+            SyncAllCalendarsCommand(max_age=max_age)
+        )
+
+    async def calendar(self) -> CalendarEntity:
+        return await self.calendar_repo.get(self.calendar_id)
+
+    async def entries(self) -> dict[str, datetime]:
+        return {e.platform_id: e.starts_at for e in await self.entry_repo.all()}
+
+
+@pytest_asyncio.fixture
+async def setup(
+    test_user,
+    auth_token_repo,
+    calendar_repo,
+    calendar_entry_repo,
+    monkeypatch,
+):
+    # IDs are derived from Google's, so rows left by another test would be the same rows.
+    async with get_engine().begin() as conn:
+        for table in (calendar_entries_tbl, calendar_entry_series_tbl):
+            await conn.execute(delete(table).where(table.c.platform == "google"))
+        await conn.execute(
+            delete(calendars_tbl).where(calendars_tbl.c.platform_id == "me@example.com")
+        )
+
+    token = await auth_token_repo.put(
+        AuthTokenEntity(user_id=test_user.id, platform="google", token="t")
+    )
+    calendar = await calendar_repo.put(
+        CalendarEntity(
+            user_id=test_user.id,
+            name="Me",
+            platform="google",
+            platform_id="me@example.com",
+            auth_token_id=token.id,
+            sync_enabled=True,
+        )
+    )
+    setup = Setup(
+        test_user,
+        calendar,
+        calendar_repo,
+        calendar_entry_repo,
+        CalendarEntrySeriesRepository(user=test_user),
+    )
+    monkeypatch.setattr(google, "build", lambda *_args, **_kwargs: setup.google)
+    return setup
+
+
+@pytest.mark.asyncio
+async def test_picks_up_new_changed_and_cancelled_events(setup) -> None:
+    setup.google.add("dentist", "Dentist", TOMORROW)
+    setup.google.add("lunch", "Lunch", TOMORROW)
+    await setup.sync()
+    assert await setup.entries() == {"dentist": TOMORROW, "lunch": TOMORROW}
+
+    later = TOMORROW + timedelta(hours=3)
+    setup.google.move("dentist", later)
+    setup.google.cancel("lunch")
+    setup.google.add("gym", "Gym", TOMORROW)
+    await setup.sync()
+
+    assert await setup.entries() == {"dentist": later, "gym": TOMORROW}
+    assert setup.google.list_calls[-1]["syncToken"] == "2"
+
+
+@pytest.mark.asyncio
+async def test_cancelling_one_occurrence_keeps_the_others(setup) -> None:
+    setup.google.add_weekly("standup", "Standup", TOMORROW, count=3)
+    await setup.sync()
+    first, second, third = sorted(await setup.entries())
+
+    setup.google.cancel(second)
+    await setup.sync()
+
+    assert sorted(await setup.entries()) == [first, third]
+    [series] = await setup.series_repo.all()
+    assert series.name == "Standup"
+    assert series.deleted_at is None
+    assert series.recurrence == ["RRULE:FREQ=WEEKLY"]
+
+
+@pytest.mark.asyncio
+async def test_moving_one_occurrence_leaves_the_others(setup) -> None:
+    setup.google.add_weekly("standup", "Standup", TOMORROW, count=3)
+    await setup.sync()
+    before = await setup.entries()
+    second = sorted(before)[1]
+
+    moved_to = before[second] + timedelta(days=1)
+    setup.google.move(second, moved_to)
+    await setup.sync()
+
+    assert await setup.entries() == {**before, second: moved_to}
+
+
+@pytest.mark.asyncio
+async def test_cancelling_a_series_removes_what_is_left_of_it(setup) -> None:
+    setup.google.add_weekly("standup", "Standup", TOMORROW, count=3)
+    await setup.sync()
+
+    setup.google.cancel_series("standup")
+    await setup.sync()
+
+    assert await setup.entries() == {}
+    [series] = await setup.series_repo.all()
+    assert series.deleted_at is not None
+
+
+@pytest.mark.asyncio
+async def test_sends_nothing_to_apps_when_nothing_changed(setup) -> None:
+    setup.google.add_weekly("standup", "Standup", TOMORROW, count=3)
+    first = await setup.sync()
+    assert setup.pubsub.sent
+    setup.pubsub.sent.clear()
+
+    await setup.sync()
+    await setup.sync(full=True)
+
+    assert setup.pubsub.sent == []
+    assert (await setup.calendar()).last_sync_at > first.last_sync_at
+
+
+@pytest.mark.asyncio
+async def test_reads_everything_when_google_forgot_the_sync_token(setup) -> None:
+    setup.google.add("dentist", "Dentist", TOMORROW)
+    setup.google.add("lunch", "Lunch", TOMORROW)
+    await setup.sync()
+
+    setup.google.forget("lunch")
+    setup.google.add("gym", "Gym", TOMORROW)
+    setup.google.expired_tokens_before = 100
+    calendar = await setup.sync()
+
+    assert await setup.entries() == {"dentist": TOMORROW, "gym": TOMORROW}
+    assert calendar.sync_error is None
+
+
+@pytest.mark.asyncio
+async def test_regularly_reads_everything_to_repair_missed_changes(setup) -> None:
+    setup.google.add("dentist", "Dentist", TOMORROW)
+    await setup.sync()
+    setup.google.forget("dentist")
+
+    await setup.sync()
+    assert "dentist" in await setup.entries()
+
+    calendar = await setup.calendar()
+    await setup.calendar_repo.put(
+        calendar.clone(last_full_sync_at=datetime.now(UTC) - timedelta(days=8))
+    )
+    await setup.sync()
+    assert await setup.entries() == {}
+
+
+@pytest.mark.asyncio
+async def test_polls_only_when_due_and_catches_up_after_sleep(setup) -> None:
+    await setup.poll()
+    calls = len(setup.google.list_calls)
+    assert calls
+
+    await setup.poll()
+    await setup.poll(max_age=timedelta(minutes=1))
+    assert len(setup.google.list_calls) == calls
+
+    calendar = await setup.calendar()
+    assert timedelta(minutes=4) < calendar.next_sync_at - calendar.last_sync_at
+    assert calendar.next_sync_at - calendar.last_sync_at < timedelta(minutes=5)
+    await setup.calendar_repo.put(
+        calendar.clone(next_sync_at=datetime.now(UTC) - timedelta(hours=9))
+    )
+    setup.google.add("dentist", "Dentist", TOMORROW)
+    await setup.poll()
+    assert "dentist" in await setup.entries()
+
+
+@pytest.mark.asyncio
+async def test_waits_longer_after_each_failure_and_recovers(setup) -> None:
+    setup.google.add("dentist", "Dentist", TOMORROW)
+    await setup.sync()
+    setup.google.fail_with = http_error(503)
+
+    waits = []
+    for _ in range(5):
+        calendar = await setup.sync()
+        assert calendar.sync_error == CalendarSyncError.FAILED
+        waits.append(round((calendar.next_sync_at - datetime.now(UTC)) / timedelta(minutes=1)))
+    assert waits == [10, 20, 40, 60, 60]
+    assert "dentist" in await setup.entries()
+
+    # Opening the app doesn't hammer Google, but asking for a sync does try.
+    setup.google.fail_with = None
+    await setup.poll(max_age=timedelta(minutes=1))
+    assert (await setup.calendar()).sync_error == CalendarSyncError.FAILED
+    await setup.poll(max_age=timedelta(0))
+    calendar = await setup.calendar()
+    assert (calendar.sync_error, calendar.sync_failures) == (None, 0)
+
+
+@pytest.mark.asyncio
+async def test_asks_to_reconnect_when_google_rejects_the_sign_in(setup) -> None:
+    setup.google.fail_with = RefreshError("revoked")
+
+    calendar = await setup.sync()
+
+    assert calendar.sync_error == CalendarSyncError.RECONNECT
+
+
+@pytest.mark.asyncio
+async def test_leaves_disabled_calendars_alone(setup) -> None:
+    calendar = await setup.calendar()
+    await setup.calendar_repo.put(calendar.clone(sync_enabled=False))
+
+    await setup.sync()
+    await setup.poll(max_age=timedelta(0))
+
+    assert setup.google.list_calls == []

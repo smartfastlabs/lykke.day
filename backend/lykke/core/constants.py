@@ -16,6 +16,15 @@ CALENDAR_SYNC_LOOKBACK: datetime.timedelta = datetime.timedelta(minutes=30)
 CALENDAR_DEFAULT_LOOKBACK: datetime.timedelta = datetime.timedelta(days=2)
 """Default time window to look back when syncing calendar events (used when no last_sync_at)."""
 
+CALENDAR_FULL_SYNC_INTERVAL: datetime.timedelta = datetime.timedelta(days=7)
+"""How often to read whole calendars instead of only changes.
+
+Only the coming year is stored, so repeating events need this to keep appearing. It also
+repairs anything a change-only sync missed."""
+
+CALENDAR_STALE_AFTER: datetime.timedelta = datetime.timedelta(minutes=1)
+"""How old calendar data may be when the app is opened."""
+
 OAUTH_STATE_EXPIRY: datetime.timedelta = datetime.timedelta(minutes=10)
 """Expiry time for OAuth state tokens."""
 

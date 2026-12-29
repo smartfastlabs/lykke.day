@@ -18,7 +18,6 @@ from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity, UserEntity
 from lykke.domain.value_objects import CalendarQuery
-from lykke.domain.value_objects.sync import SyncSubscription
 from tests.support.dobles import (
     create_auth_token_repo_double,
     create_calendar_repo_double,
@@ -60,21 +59,13 @@ async def test_handle_google_login_callback_updates_auth_token_and_calendars(
         platform="google",
         token="old-token",
     )
-    subscription = SyncSubscription(
-        subscription_id="sub-id",
-        resource_id="resource-id",
-        expiration=datetime.now(UTC),
-        provider="google",
-        client_state="secret",
-    )
     existing_calendar = CalendarEntity(
         user_id=user_id,
         name="Old Calendar",
         auth_token_id=existing_auth_token.id,
         platform="google",
         platform_id="calendar-1",
-        sync_subscription=subscription,
-        sync_subscription_id="sync-id",
+        sync_enabled=True,
     )
     other_calendar = CalendarEntity(
         user_id=user_id,
@@ -171,7 +162,7 @@ async def test_handle_google_login_callback_updates_auth_token_and_calendars(
         gateway_factory=_GatewayFactory(gateway),
     )
 
-    result = await handler.handle(
+    await handler.handle(
         HandleGoogleLoginCallbackCommand(
             code="auth-code",
             auth_token_id=existing_auth_token.id,
@@ -179,7 +170,6 @@ async def test_handle_google_login_callback_updates_auth_token_and_calendars(
     )
 
     assert flow.fetched_code == "auth-code"
-    assert result.calendars_to_resubscribe == [existing_calendar.id]
     assert any(
         isinstance(entity, AuthTokenEntity) and entity.id == existing_auth_token.id
         for entity in uow.added

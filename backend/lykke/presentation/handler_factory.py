@@ -8,13 +8,8 @@ from typing import TYPE_CHECKING, TypeVar, cast, overload
 from lykke.application.commands.base import BaseCommandHandler
 from lykke.application.commands.brain_dump import ProcessBrainDumpHandler
 from lykke.application.commands.calendar import (
-    ResetCalendarDataHandler,
-    ResetCalendarSyncHandler,
-    ResyncCalendarHandler,
-    SubscribeCalendarHandler,
     SyncAllCalendarsHandler,
     SyncCalendarHandler,
-    UnsubscribeCalendarHandler,
 )
 from lykke.application.commands.day import AddAlarmToDayHandler, UpdateDayHandler
 from lykke.application.commands.day.reschedule_day import RescheduleDayHandler
@@ -257,66 +252,6 @@ def _build_sync_all_calendars_handler(
     )
 
 
-def _build_subscribe_calendar_handler(
-    factory: CommandHandlerFactory,
-) -> SubscribeCalendarHandler:
-    return SubscribeCalendarHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_unsubscribe_calendar_handler(
-    factory: CommandHandlerFactory,
-) -> UnsubscribeCalendarHandler:
-    return UnsubscribeCalendarHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_resync_calendar_handler(
-    factory: CommandHandlerFactory,
-) -> ResyncCalendarHandler:
-    return ResyncCalendarHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_reset_calendar_data_handler(
-    factory: CommandHandlerFactory,
-) -> ResetCalendarDataHandler:
-    return ResetCalendarDataHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_reset_calendar_sync_handler(
-    factory: CommandHandlerFactory,
-) -> ResetCalendarSyncHandler:
-    return ResetCalendarSyncHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
 def _build_send_push_notification_handler(
     factory: CommandHandlerFactory,
 ) -> SendPushNotificationHandler:
@@ -421,11 +356,6 @@ DEFAULT_COMMAND_HANDLER_REGISTRY: dict[
     UpdateDayHandler: _build_update_day_handler,
     SyncCalendarHandler: _build_sync_calendar_handler,
     SyncAllCalendarsHandler: _build_sync_all_calendars_handler,
-    SubscribeCalendarHandler: _build_subscribe_calendar_handler,
-    UnsubscribeCalendarHandler: _build_unsubscribe_calendar_handler,
-    ResyncCalendarHandler: _build_resync_calendar_handler,
-    ResetCalendarDataHandler: _build_reset_calendar_data_handler,
-    ResetCalendarSyncHandler: _build_reset_calendar_sync_handler,
     SendPushNotificationHandler: _build_send_push_notification_handler,
     HandleGoogleLoginCallbackHandler: _build_google_login_callback_handler,
     SmartNotificationHandler: _build_smart_notification_handler,
@@ -522,31 +452,6 @@ class CommandHandlerFactory:
     def create(
         self, handler_class: type[SyncAllCalendarsHandler]
     ) -> SyncAllCalendarsHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[SubscribeCalendarHandler]
-    ) -> SubscribeCalendarHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[UnsubscribeCalendarHandler]
-    ) -> UnsubscribeCalendarHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[ResyncCalendarHandler]
-    ) -> ResyncCalendarHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[ResetCalendarDataHandler]
-    ) -> ResetCalendarDataHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[ResetCalendarSyncHandler]
-    ) -> ResetCalendarSyncHandler: ...
 
     @overload
     def create(

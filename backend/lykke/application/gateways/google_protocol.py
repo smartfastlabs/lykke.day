@@ -3,7 +3,6 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
-from lykke.domain import value_objects
 from lykke.domain.entities import (
     AuthTokenEntity,
     CalendarEntity,
@@ -52,48 +51,6 @@ class GoogleCalendarGatewayProtocol(Protocol):
                 cancelled series IDs,
                 next sync token,
             ).
-        """
-        ...
-
-    async def subscribe_to_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        webhook_url: str,
-        channel_id: str,
-        client_state: str,
-    ) -> value_objects.CalendarSubscription:
-        """Subscribe to push notifications for calendar updates.
-
-        Creates a watch channel on the specified calendar that will send
-        push notifications to the webhook URL when events change.
-
-        Args:
-            calendar: The calendar to subscribe to.
-            token: The authentication token.
-            webhook_url: The HTTPS URL to receive push notifications.
-            channel_id: Unique identifier for the notification channel.
-            client_state: Secret token for webhook verification.
-
-        Returns:
-            CalendarSubscription with channel details and expiration.
-        """
-        ...
-
-    async def unsubscribe_from_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        channel_id: str,
-        resource_id: str | None,
-    ) -> None:
-        """Unsubscribe from push notifications for calendar updates.
-
-        Args:
-            calendar: The calendar to unsubscribe from.
-            token: The authentication token.
-            channel_id: The channel identifier previously returned by subscribe.
-            resource_id: The resource identifier returned by subscribe (if provided).
         """
         ...
 

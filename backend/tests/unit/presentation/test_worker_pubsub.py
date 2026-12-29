@@ -97,8 +97,8 @@ class TestSyncTaskPubSubBroadcast:
     """Tests to verify sync tasks properly broadcast stream updates."""
 
     @pytest.mark.asyncio
-    async def test_sync_single_calendar_task_broadcasts_updates(self):
-        """Test that sync_single_calendar_task uses a gateway that broadcasts.
+    async def test_sync_calendars_task_broadcasts_updates(self):
+        """Test that sync_calendars_task uses a gateway that broadcasts.
 
         This is a design test - verifying that the task creates and uses
         a RedisPubSubGateway that will actually publish messages.

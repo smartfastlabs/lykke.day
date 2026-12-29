@@ -41,90 +41,6 @@
         }
       }
     },
-    "/google/webhook/{user_id}/{calendar_id}": {
-      "post": {
-        "tags": [
-          "google"
-        ],
-        "summary": "Google Webhook",
-        "description": "Webhook endpoint for Google Calendar push notifications.\n\nGoogle sends notifications to this endpoint when calendar events change.\nThe actual sync is performed asynchronously via a background task.\n\nArgs:\n    user_id: The user ID extracted from the webhook URL.\n    calendar_id: The calendar ID extracted from the webhook URL.\n\nHeaders:\n    X-Goog-Channel-Token: Secret token for webhook verification.\n    X-Goog-Resource-State: The type of change (sync, exists, not_exists).\n\nReturns:\n    Empty 200 response to acknowledge receipt.",
-        "operationId": "google_webhook_google_webhook__user_id___calendar_id__post",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "User Id"
-            }
-          },
-          {
-            "name": "calendar_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Calendar Id"
-            }
-          },
-          {
-            "name": "x-goog-channel-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Goog-Channel-Token"
-            }
-          },
-          {
-            "name": "x-goog-resource-state",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Goog-Resource-State"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/logout": {
       "post": {
         "tags": [
@@ -4734,144 +4650,44 @@
         }
       }
     },
-    "/calendars/{uuid}/subscribe": {
+    "/calendars/opened": {
       "post": {
         "tags": [
           "calendars"
         ],
-        "summary": "Subscribe Calendar",
-        "description": "Enable push notifications for a calendar.",
-        "operationId": "subscribe_calendar_calendars__uuid__subscribe_post",
-        "parameters": [
-          {
-            "name": "uuid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Uuid"
-            }
-          }
-        ],
+        "summary": "App Opened",
+        "description": "Freshen calendars in the background because somebody is looking at the app.",
+        "operationId": "app_opened_calendars_opened_post",
         "responses": {
-          "200": {
+          "202": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalendarSchema"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "calendars"
-        ],
-        "summary": "Unsubscribe Calendar",
-        "description": "Disable push notifications for a calendar.",
-        "operationId": "unsubscribe_calendar_calendars__uuid__subscribe_delete",
-        "parameters": [
-          {
-            "name": "uuid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalendarSchema"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": {}
               }
             }
           }
         }
       }
     },
-    "/calendars/{uuid}/resync": {
+    "/calendars/sync": {
       "post": {
         "tags": [
           "calendars"
         ],
-        "summary": "Resync Calendar",
-        "description": "Resubscribe and fully resync a calendar.",
-        "operationId": "resync_calendar_calendars__uuid__resync_post",
-        "parameters": [
-          {
-            "name": "uuid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalendarSchema"
-                }
+        "summary": "Sync Calendars",
+        "description": "Sync every calendar that is switched on, now.",
+        "operationId": "sync_calendars_calendars_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncCalendarsRequestSchema"
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/calendars/reset-subscriptions": {
-      "post": {
-        "tags": [
-          "calendars"
-        ],
-        "summary": "Reset Calendar Subscriptions",
-        "description": "Delete all calendar data and refresh subscriptions for the user.",
-        "operationId": "reset_calendar_subscriptions_calendars_reset_subscriptions_post",
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4882,7 +4698,17 @@
                     "$ref": "#/components/schemas/CalendarSchema"
                   },
                   "type": "array",
-                  "title": "Response Reset Calendar Subscriptions Calendars Reset Subscriptions Post"
+                  "title": "Response Sync Calendars Calendars Sync Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4890,25 +4716,53 @@
         }
       }
     },
-    "/calendars/reset-sync": {
+    "/calendars/{uuid}/sync": {
       "post": {
         "tags": [
           "calendars"
         ],
-        "summary": "Reset Calendar Sync",
-        "description": "Reset calendar sync: unsubscribe, delete future events, resubscribe, and sync.\n\nThis operation:\n1. Unsubscribes all calendars that have syncing enabled\n2. Deletes all future calendar entries for those calendars\n3. Resubscribes to updates for all calendars that were previously subscribed\n4. Performs initial sync for each calendar",
-        "operationId": "reset_calendar_sync_calendars_reset_sync_post",
+        "summary": "Sync Calendar",
+        "description": "Sync one calendar now.",
+        "operationId": "sync_calendar_calendars__uuid__sync_post",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncCalendarsRequestSchema"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CalendarSchema"
-                  },
-                  "type": "array",
-                  "title": "Response Reset Calendar Sync Calendars Reset Sync Post"
+                  "$ref": "#/components/schemas/CalendarSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -6376,28 +6230,6 @@
             ],
             "title": "Created After"
           },
-          "subscription_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subscription Id"
-          },
-          "resource_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resource Id"
-          },
           "platform_id": {
             "anyOf": [
               {
@@ -6451,18 +6283,6 @@
             "type": "string",
             "title": "Platform"
           },
-          "last_sync_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Sync At"
-          },
           "default_event_category": {
             "anyOf": [
               {
@@ -6478,31 +6298,32 @@
             "format": "uuid",
             "title": "User Id"
           },
-          "sync_subscription": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SyncSubscriptionSchema"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "sync_enabled": {
+            "type": "boolean",
+            "title": "Sync Enabled",
+            "default": false
           },
-          "sync_subscription_id": {
+          "last_sync_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Sync Subscription Id"
+            "title": "Last Sync At"
           },
-          "sync_enabled": {
-            "type": "boolean",
-            "title": "Sync Enabled",
-            "default": false
+          "sync_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarSyncError"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6514,6 +6335,15 @@
         ],
         "title": "CalendarSchema",
         "description": "API schema for Calendar entity."
+      },
+      "CalendarSyncError": {
+        "type": "string",
+        "enum": [
+          "RECONNECT",
+          "FAILED"
+        ],
+        "title": "CalendarSyncError",
+        "description": "Why a calendar's last sync didn't work."
       },
       "CalendarUpdateSchema": {
         "properties": {
@@ -6550,17 +6380,16 @@
               }
             ]
           },
-          "last_sync_at": {
+          "sync_enabled": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Last Sync At"
+            "title": "Sync Enabled"
           }
         },
         "type": "object",
@@ -9747,74 +9576,17 @@
         "title": "StatusSignalSchema",
         "description": "Schema for a user-defined status signal."
       },
-      "SyncSubscriptionSchema": {
+      "SyncCalendarsRequestSchema": {
         "properties": {
-          "subscription_id": {
-            "type": "string",
-            "title": "Subscription Id"
-          },
-          "resource_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resource Id"
-          },
-          "expiration": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Expiration"
-          },
-          "provider": {
-            "type": "string",
-            "title": "Provider"
-          },
-          "client_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client State"
-          },
-          "sync_token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sync Token"
-          },
-          "webhook_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Webhook Url"
+          "full": {
+            "type": "boolean",
+            "title": "Full",
+            "default": false
           }
         },
         "type": "object",
-        "required": [
-          "subscription_id",
-          "expiration",
-          "provider"
-        ],
-        "title": "SyncSubscriptionSchema",
-        "description": "Schema describing a calendar sync subscription."
+        "title": "SyncCalendarsRequestSchema",
+        "description": "API schema for asking for a sync."
       },
       "TacticCreateSchema": {
         "properties": {

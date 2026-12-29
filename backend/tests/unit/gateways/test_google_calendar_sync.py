@@ -29,7 +29,6 @@ from lykke.domain.events.calendar_entry_series_events import (
     CalendarEntrySeriesUpdatedEvent,
 )
 from lykke.domain.value_objects import TaskFrequency
-from lykke.domain.value_objects.sync import SyncSubscription
 from lykke.infrastructure.gateways.google import GoogleCalendarGateway
 from tests.support.dobles import (
     create_auth_token_repo_double,
@@ -87,15 +86,9 @@ def test_calendar(test_user_id, test_calendar_id, test_auth_token_id):
         platform_id="test@calendar.google.com",
         auth_token_id=test_auth_token_id,
         last_sync_at=datetime(2025, 1, 1, 0, 0, 0, tzinfo=UTC),
-        sync_subscription=SyncSubscription(
-            subscription_id="test-channel",
-            resource_id="test-resource",
-            expiration=datetime(2025, 12, 31, 23, 59, 59, tzinfo=UTC),
-            provider="google",
-            sync_token="old-sync-token",
-            client_state="test-secret",
-            webhook_url="https://example.com/webhook/test",
-        ),
+        last_full_sync_at=datetime.now(UTC),
+        sync_enabled=True,
+        sync_token="old-sync-token",
     )
 
 
@@ -187,215 +180,6 @@ def mock_ro_repos(
 def mock_uow_factory(mock_uow):
     """Mock UnitOfWork factory."""
     return create_uow_factory_double(mock_uow)
-
-
-def test_sync_calendar_changes_with_new_events(
-    test_user_id,
-    test_user,
-    test_calendar,
-    mock_ro_repos,
-    mock_uow_factory,
-    mock_uow,
-    mock_google_gateway,
-    mock_calendar_entry_repo,
-):
-    """Test syncing calendar with new events."""
-    # Create test events from Google
-    new_event = CalendarEntryEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-1",
-        platform="google",
-        status="confirmed",
-        name="New Meeting",
-        starts_at=datetime(2025, 1, 15, 10, 0, 0, tzinfo=UTC),
-        ends_at=datetime(2025, 1, 15, 11, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([new_event], [], [], [], "new-sync-token")
-    )
-    allow(mock_calendar_entry_repo).search_one_or_none.and_return(None)
-
-    # Create handler and sync
-    SyncCalendarHandler(
-        user=test_user,
-        uow_factory=mock_uow_factory,
-        repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
-    )
-
-    # Note: This is a unit test, so we're testing the logic, not actual async execution
-    # In a real scenario, you'd use pytest-asyncio and await the sync
-
-
-def test_sync_calendar_changes_with_updated_events(
-    test_user_id,
-    test_user,
-    test_calendar,
-    mock_ro_repos,
-    mock_uow_factory,
-    mock_uow,
-    mock_google_gateway,
-    mock_calendar_entry_repo,
-):
-    """Test syncing calendar with updated events."""
-    # Create existing event
-    existing_event = CalendarEntryEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-1",
-        platform="google",
-        status="confirmed",
-        name="Old Meeting Name",
-        starts_at=datetime(2025, 1, 15, 10, 0, 0, tzinfo=UTC),
-        ends_at=datetime(2025, 1, 15, 11, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    # Create updated version from Google
-    updated_event = CalendarEntryEntity(
-        id=uuid4(),  # Different ID but same platform_id
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-1",  # Same platform_id
-        platform="google",
-        status="confirmed",
-        name="Updated Meeting Name",  # Changed name
-        starts_at=datetime(2025, 1, 15, 14, 0, 0, tzinfo=UTC),  # Changed time
-        ends_at=datetime(2025, 1, 15, 15, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([updated_event], [], [], [], "new-sync-token")
-    )
-    allow(mock_calendar_entry_repo).search_one_or_none.and_return(existing_event)
-
-
-def test_sync_calendar_changes_with_deleted_events(
-    test_user_id,
-    test_user,
-    test_calendar,
-    mock_ro_repos,
-    mock_uow_factory,
-    mock_uow,
-    mock_google_gateway,
-    mock_calendar_entry_repo,
-):
-    """Test syncing calendar with deleted events."""
-    # Create existing event
-    existing_event = CalendarEntryEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-1",
-        platform="google",
-        status="confirmed",
-        name="Meeting to Delete",
-        starts_at=datetime(2025, 1, 15, 10, 0, 0, tzinfo=UTC),
-        ends_at=datetime(2025, 1, 15, 11, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    # Create cancelled version from Google
-    cancelled_event = CalendarEntryEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-1",
-        platform="google",
-        status="cancelled",  # Cancelled status
-        name="Meeting to Delete",
-        starts_at=datetime(2025, 1, 15, 10, 0, 0, tzinfo=UTC),
-        ends_at=datetime(2025, 1, 15, 11, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([cancelled_event], [], [], [], "new-sync-token")
-    )
-    allow(mock_calendar_entry_repo).search_one_or_none.and_return(existing_event)
-
-
-def test_sync_calendar_changes_filters_far_future_events(
-    test_user_id,
-    test_user,
-    test_calendar,
-    mock_ro_repos,
-    mock_uow_factory,
-    mock_uow,
-    mock_google_gateway,
-    mock_calendar_entry_repo,
-):
-    """Test that events more than a year in the future are filtered out."""
-    # Create event far in the future (2 years)
-    far_future_event = CalendarEntryEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-future",
-        platform="google",
-        status="confirmed",
-        name="Far Future Meeting",
-        starts_at=datetime(2027, 1, 15, 10, 0, 0, tzinfo=UTC),
-        ends_at=datetime(2027, 1, 15, 11, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([far_future_event], [], [], [], "new-sync-token")
-    )
-
-
-def test_sync_calendar_changes_handles_missing_deleted_events(
-    test_user_id,
-    test_user,
-    test_calendar,
-    mock_ro_repos,
-    mock_uow_factory,
-    mock_uow,
-    mock_google_gateway,
-    mock_calendar_entry_repo,
-):
-    """Test that sync handles deletion of events that don't exist locally."""
-    # Create cancelled event that doesn't exist locally
-    cancelled_event = CalendarEntryEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        calendar_id=test_calendar.id,
-        platform_id="google-event-nonexistent",
-        platform="google",
-        status="cancelled",
-        name="Nonexistent Meeting",
-        starts_at=datetime(2025, 1, 15, 10, 0, 0, tzinfo=UTC),
-        ends_at=datetime(2025, 1, 15, 11, 0, 0, tzinfo=UTC),
-        frequency=TaskFrequency.ONCE,
-    )
-
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([cancelled_event], [], [], [], "new-sync-token")
-    )
-    allow(mock_calendar_entry_repo).search_one_or_none.and_return(None)
-
-
-def test_sync_calendar_changes_updates_sync_token(
-    test_user_id,
-    test_user,
-    test_calendar,
-    mock_ro_repos,
-    mock_uow_factory,
-    mock_uow,
-    mock_google_gateway,
-    mock_calendar_entry_repo,
-):
-    """Test that sync updates the calendar's sync token."""
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([], [], [], [], "brand-new-sync-token")
-    )
 
 
 def test_google_event_conversion_includes_series(test_user_id):
@@ -621,7 +405,7 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
 
     allow(mock_calendar_entry_series_repo).get.and_return(existing_series)
     allow(mock_google_gateway).load_calendar_events.and_return(
-        ([], [deleted_stub_one, deleted_stub_two], [], [], "new-sync-token")
+        ([], [deleted_stub_one, deleted_stub_two], [], [series_id], "new-sync-token")
     )
 
     async def search_entries(query: object) -> list[CalendarEntryEntity]:

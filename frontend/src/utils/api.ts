@@ -919,15 +919,21 @@ export const calendarAPI = {
   delete: (id: string): Promise<void> =>
     fetchData<void>(`/api/calendars/${id}`, { method: "DELETE" }),
 
-  subscribe: (id: string): Promise<Calendar> =>
-    fetchData<Calendar>(`/api/calendars/${id}/subscribe`, { method: "POST" }),
-  unsubscribe: (id: string): Promise<Calendar> =>
-    fetchData<Calendar>(`/api/calendars/${id}/subscribe`, { method: "DELETE" }),
-  resync: (id: string): Promise<Calendar> =>
-    fetchData<Calendar>(`/api/calendars/${id}/resync`, { method: "POST" }),
-  resetSubscriptions: (): Promise<Calendar[]> =>
-    fetchData<Calendar[]>("/api/calendars/reset-subscriptions", {
+  syncAll: (): Promise<Calendar[]> =>
+    fetchData<Calendar[]>("/api/calendars/sync", {
       method: "POST",
+      body: JSON.stringify({}),
+    }),
+  sync: (id: string, options: { full: boolean }): Promise<Calendar> =>
+    fetchData<Calendar>(`/api/calendars/${id}/sync`, {
+      method: "POST",
+      body: JSON.stringify(options),
+    }),
+  // Nobody asked for this one, so it stays quiet when it fails.
+  appOpened: (): Promise<void> =>
+    fetchData<void>("/api/calendars/opened", {
+      method: "POST",
+      suppressError: true,
     }),
 };
 

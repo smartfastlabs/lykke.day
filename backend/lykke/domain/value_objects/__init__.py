@@ -7,7 +7,6 @@ from .ai_chat import (
     MessageType,
 )
 from .base import BaseRequestObject, BaseResponseObject, BaseValueObject
-from .calendar_subscription import CalendarSubscription
 from .day import (
     Alarm,
     AlarmPreset,
@@ -61,7 +60,7 @@ from .routine_definition import (
     RoutineDefinitionTask,
     TimeWindow,
 )
-from .sync import SyncSubscription
+from .sync import CalendarSyncError
 from .task import (
     CalendarEntryAttendanceStatus,
     EventCategory,
@@ -137,7 +136,7 @@ __all__ = [
     "CalendarEntrySeriesUpdateObject",
     "CalendarEntryUpdateObject",
     "CalendarQuery",
-    "CalendarSubscription",
+    "CalendarSyncError",
     "CheckInScoreStats",
     "CalendarUpdateObject",
     "DateQuery",
@@ -179,7 +178,6 @@ __all__ = [
     "RoutineDefinitionTask",
     "RoutineDefinitionUpdateObject",
     "RoutineQuery",
-    "SyncSubscription",
     "TacticQuery",
     "TacticUpdateObject",
     "TaskCategory",

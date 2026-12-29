@@ -24,40 +24,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/google/webhook/{user_id}/{calendar_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Google Webhook
-         * @description Webhook endpoint for Google Calendar push notifications.
-         *
-         *     Google sends notifications to this endpoint when calendar events change.
-         *     The actual sync is performed asynchronously via a background task.
-         *
-         *     Args:
-         *         user_id: The user ID extracted from the webhook URL.
-         *         calendar_id: The calendar ID extracted from the webhook URL.
-         *
-         *     Headers:
-         *         X-Goog-Channel-Token: Secret token for webhook verification.
-         *         X-Goog-Resource-State: The type of change (sync, exists, not_exists).
-         *
-         *     Returns:
-         *         Empty 200 response to acknowledge receipt.
-         */
-        post: operations["google_webhook_google_webhook__user_id___calendar_id__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -1659,7 +1625,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/calendars/{uuid}/subscribe": {
+    "/calendars/opened": {
         parameters: {
             query?: never;
             header?: never;
@@ -1669,41 +1635,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Subscribe Calendar
-         * @description Enable push notifications for a calendar.
+         * App Opened
+         * @description Freshen calendars in the background because somebody is looking at the app.
          */
-        post: operations["subscribe_calendar_calendars__uuid__subscribe_post"];
-        /**
-         * Unsubscribe Calendar
-         * @description Disable push notifications for a calendar.
-         */
-        delete: operations["unsubscribe_calendar_calendars__uuid__subscribe_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/calendars/{uuid}/resync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resync Calendar
-         * @description Resubscribe and fully resync a calendar.
-         */
-        post: operations["resync_calendar_calendars__uuid__resync_post"];
+        post: operations["app_opened_calendars_opened_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/calendars/reset-subscriptions": {
+    "/calendars/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -1713,17 +1655,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reset Calendar Subscriptions
-         * @description Delete all calendar data and refresh subscriptions for the user.
+         * Sync Calendars
+         * @description Sync every calendar that is switched on, now.
          */
-        post: operations["reset_calendar_subscriptions_calendars_reset_subscriptions_post"];
+        post: operations["sync_calendars_calendars_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/calendars/reset-sync": {
+    "/calendars/{uuid}/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -1733,16 +1675,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reset Calendar Sync
-         * @description Reset calendar sync: unsubscribe, delete future events, resubscribe, and sync.
-         *
-         *     This operation:
-         *     1. Unsubscribes all calendars that have syncing enabled
-         *     2. Deletes all future calendar entries for those calendars
-         *     3. Resubscribes to updates for all calendars that were previously subscribed
-         *     4. Performs initial sync for each calendar
+         * Sync Calendar
+         * @description Sync one calendar now.
          */
-        post: operations["reset_calendar_sync_calendars_reset_sync_post"];
+        post: operations["sync_calendar_calendars__uuid__sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2306,10 +2242,6 @@ export interface components {
             created_before?: string | null;
             /** Created After */
             created_after?: string | null;
-            /** Subscription Id */
-            subscription_id?: string | null;
-            /** Resource Id */
-            resource_id?: string | null;
             /** Platform Id */
             platform_id?: string | null;
         };
@@ -2328,23 +2260,27 @@ export interface components {
             platform_id: string;
             /** Platform */
             platform: string;
-            /** Last Sync At */
-            last_sync_at?: string | null;
             default_event_category?: components["schemas"]["EventCategory"] | null;
             /**
              * User Id
              * Format: uuid
              */
             user_id: string;
-            sync_subscription?: components["schemas"]["SyncSubscriptionSchema"] | null;
-            /** Sync Subscription Id */
-            sync_subscription_id?: string | null;
             /**
              * Sync Enabled
              * @default false
              */
             sync_enabled: boolean;
+            /** Last Sync At */
+            last_sync_at?: string | null;
+            sync_error?: components["schemas"]["CalendarSyncError"] | null;
         };
+        /**
+         * CalendarSyncError
+         * @description Why a calendar's last sync didn't work.
+         * @enum {string}
+         */
+        CalendarSyncError: "RECONNECT" | "FAILED";
         /**
          * CalendarUpdateSchema
          * @description API schema for Calendar update requests.
@@ -2355,8 +2291,8 @@ export interface components {
             /** Auth Token Id */
             auth_token_id?: string | null;
             default_event_category?: components["schemas"]["EventCategory"] | null;
-            /** Last Sync At */
-            last_sync_at?: string | null;
+            /** Sync Enabled */
+            sync_enabled?: boolean | null;
         };
         /**
          * DayContextSchema
@@ -3488,27 +3424,15 @@ export interface components {
             goal?: components["schemas"]["StatusSignalGoalSchema"];
         };
         /**
-         * SyncSubscriptionSchema
-         * @description Schema describing a calendar sync subscription.
+         * SyncCalendarsRequestSchema
+         * @description API schema for asking for a sync.
          */
-        SyncSubscriptionSchema: {
-            /** Subscription Id */
-            subscription_id: string;
-            /** Resource Id */
-            resource_id?: string | null;
+        SyncCalendarsRequestSchema: {
             /**
-             * Expiration
-             * Format: date-time
+             * Full
+             * @default false
              */
-            expiration: string;
-            /** Provider */
-            provider: string;
-            /** Client State */
-            client_state?: string | null;
-            /** Sync Token */
-            sync_token?: string | null;
-            /** Webhook Url */
-            webhook_url?: string | null;
+            full: boolean;
         };
         /**
          * TacticCreateSchema
@@ -4030,41 +3954,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    google_webhook_google_webhook__user_id___calendar_id__post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-goog-channel-token"?: string | null;
-                "x-goog-resource-state"?: string | null;
-            };
-            path: {
-                user_id: string;
-                calendar_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
             };
             /** @description Validation Error */
             422: {
@@ -7271,100 +7160,7 @@ export interface operations {
             };
         };
     };
-    subscribe_calendar_calendars__uuid__subscribe_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unsubscribe_calendar_calendars__uuid__subscribe_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resync_calendar_calendars__uuid__resync_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reset_calendar_subscriptions_calendars_reset_subscriptions_post: {
+    app_opened_calendars_opened_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7372,6 +7168,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    sync_calendars_calendars_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncCalendarsRequestSchema"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7382,16 +7202,31 @@ export interface operations {
                     "application/json": components["schemas"]["CalendarSchema"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    reset_calendar_sync_calendars_reset_sync_post: {
+    sync_calendar_calendars__uuid__sync_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                uuid: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncCalendarsRequestSchema"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7399,7 +7234,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CalendarSchema"][];
+                    "application/json": components["schemas"]["CalendarSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

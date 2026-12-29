@@ -20,7 +20,7 @@ const TodayMessagesPage: Component = () => {
   const [draft, setDraft] = createSignal("");
   const [isSending, setIsSending] = createSignal(false);
   const [now, setNow] = createSignal(Date.now());
-  let end: HTMLDivElement | undefined;
+  let end: globalThis.HTMLDivElement | undefined;
 
   const clock = setInterval(() => setNow(Date.now()), 10_000);
   onCleanup(() => clearInterval(clock));

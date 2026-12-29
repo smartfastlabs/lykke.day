@@ -55,6 +55,7 @@ from lykke.domain.events.base import (
     EntityDeletedEvent,
     EntityUpdatedEvent,
 )
+from lykke.domain.events.calendar_events import CalendarSyncedEvent
 from lykke.infrastructure.database import get_engine
 from lykke.infrastructure.database.transaction import (
     get_transaction_connection,
@@ -789,6 +790,8 @@ class SqlAlchemyUnitOfWork:
             return
 
         for event in events:
+            if isinstance(event, CalendarSyncedEvent):
+                continue
             try:
                 # Serialize domain event to JSON-compatible dict
                 message = serialize_domain_event(event)

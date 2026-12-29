@@ -27,7 +27,7 @@ const message = (id: string, role: string, content: string): Message => ({
   created_at: new Date().toISOString(),
 });
 
-const box = () => screen.getByLabelText("Message") as HTMLTextAreaElement;
+const box = () => screen.getByLabelText("Message") as globalThis.HTMLTextAreaElement;
 
 describe("TodayMessagesPage", () => {
   beforeEach(() => {

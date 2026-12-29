@@ -9,7 +9,7 @@ from .calendar import (
     CalendarCreateSchema,
     CalendarSchema,
     CalendarUpdateSchema,
-    SyncSubscriptionSchema,
+    SyncCalendarsRequestSchema,
 )
 from .calendar_entry import (
     CalendarEntryCreateSchema,
@@ -99,7 +99,6 @@ from .websocket_message import (
 # Rebuild models with forward references after all classes are defined
 CalendarCreateSchema.model_rebuild()
 CalendarSchema.model_rebuild()
-SyncSubscriptionSchema.model_rebuild()
 CalendarEntryCreateSchema.model_rebuild()
 CalendarEntrySchema.model_rebuild()
 CalendarEntryUpdateSchema.model_rebuild()
@@ -214,7 +213,7 @@ __all__ = [
     "RoutineSchema",
     "SendMessageRequestSchema",
     "SendMessageResponseSchema",
-    "SyncSubscriptionSchema",
+    "SyncCalendarsRequestSchema",
     "TacticCreateSchema",
     "TacticSchema",
     "TacticUpdateSchema",

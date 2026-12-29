@@ -30,4 +30,7 @@ class AuthTokenEntity(BaseEntityObject):
             client_id=self.client_id,
             client_secret=self.client_secret,
             scopes=self.scopes,
+            # Lets the library refresh first instead of after a rejected request. It wants
+            # UTC without a timezone.
+            expiry=self.expires_at and self.expires_at.replace(tzinfo=None),
         )

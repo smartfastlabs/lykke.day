@@ -1,14 +1,13 @@
 """Unit tests for calendar worker tasks."""
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from dobles import InstanceDouble, allow
 
-from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
-from lykke.domain.entities import CalendarEntity
+from lykke.application.commands.calendar import SyncAllCalendarsCommand
+from lykke.infrastructure.calendar_sync_lock import calendar_sync_lock
 from lykke.presentation.workers.tasks import calendar as calendar_tasks
-from tests.support.dobles import create_read_only_repos_double
 from tests.unit.presentation.worker_task_helpers import (
     create_gateway_recorder,
     create_handler_recorder,
@@ -16,62 +15,37 @@ from tests.unit.presentation.worker_task_helpers import (
 
 
 @pytest.mark.asyncio
-async def test_sync_calendar_task_calls_handler() -> None:
+@pytest.mark.parametrize(
+    ("only_if_stale", "max_age"), [(False, None), (True, timedelta(minutes=1))]
+)
+async def test_sync_calendars_task_calls_handler(only_if_stale, max_age) -> None:
     gateway, gateway_state = create_gateway_recorder()
     handler, handler_calls = create_handler_recorder()
 
-    await calendar_tasks.sync_calendar_task(
+    await calendar_tasks.sync_calendars_task(
         user_id=uuid4(),
+        only_if_stale=only_if_stale,
         handler=handler,
         pubsub_gateway=gateway,
     )
 
-    assert handler_calls
+    assert handler_calls == [SyncAllCalendarsCommand(max_age=max_age)]
     assert gateway_state["closed"] is True
 
 
 @pytest.mark.asyncio
-async def test_sync_single_calendar_task_calls_handler() -> None:
-    gateway, gateway_state = create_gateway_recorder()
+async def test_syncs_do_not_overlap() -> None:
+    user_id = uuid4()
+    gateway, _ = create_gateway_recorder()
     handler, handler_calls = create_handler_recorder()
 
-    await calendar_tasks.sync_single_calendar_task(
-        user_id=uuid4(),
-        calendar_id=uuid4(),
-        handler=handler,
-        pubsub_gateway=gateway,
-    )
+    async with calendar_sync_lock(user_id) as acquired:
+        assert acquired
+        await calendar_tasks.sync_calendars_task(
+            user_id=user_id, handler=handler, pubsub_gateway=gateway
+        )
+        assert not handler_calls
 
-    assert handler_calls
-    assert gateway_state["closed"] is True
-
-
-@pytest.mark.asyncio
-async def test_resubscribe_calendar_task_uses_calendar_repo() -> None:
-    gateway, gateway_state = create_gateway_recorder()
-    handler, handler_calls = create_handler_recorder()
-
-    calendar = CalendarEntity(
-        user_id=uuid4(),
-        name="Work",
-        auth_token_id=uuid4(),
-        platform_id="cal-1",
-        platform="google",
-    )
-    ro_repos = create_read_only_repos_double()
-    allow(ro_repos.calendar_ro_repo).get.and_return(calendar)
-    ro_factory = InstanceDouble(
-        f"{ReadOnlyRepositoryFactory.__module__}.{ReadOnlyRepositoryFactory.__name__}"
-    )
-    allow(ro_factory).create.and_return(ro_repos)
-
-    await calendar_tasks.resubscribe_calendar_task(
-        user_id=uuid4(),
-        calendar_id=uuid4(),
-        handler=handler,
-        ro_repo_factory=ro_factory,
-        pubsub_gateway=gateway,
-    )
-
-    assert handler_calls
-    assert gateway_state["closed"] is True
+    # Free again once the first one is done.
+    async with calendar_sync_lock(user_id) as acquired:
+        assert acquired

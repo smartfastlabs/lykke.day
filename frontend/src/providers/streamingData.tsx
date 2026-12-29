@@ -29,6 +29,7 @@ import {
   alarmAPI,
   authAPI,
   brainDumpAPI,
+  calendarAPI,
   messageAPI,
   routineAPI,
   TaskActionPayload,
@@ -1357,8 +1358,11 @@ export function StreamingDataProvider(props: ParentProps) {
       };
 
       const handleVisibilityChange = () => {
-        if (!document.hidden) handleVisibilityOrFocus();
+        if (document.hidden) return;
+        handleVisibilityOrFocus();
+        void calendarAPI.appOpened().catch(() => {});
       };
+      void calendarAPI.appOpened().catch(() => {});
 
       window.addEventListener("focus", handleVisibilityOrFocus);
       document.addEventListener("visibilitychange", handleVisibilityChange);

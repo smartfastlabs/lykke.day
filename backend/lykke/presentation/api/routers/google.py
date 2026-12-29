@@ -2,7 +2,7 @@ import secrets
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 from loguru import logger
 
@@ -11,30 +11,18 @@ from lykke.application.commands.google import (
     HandleGoogleLoginCallbackCommand,
     HandleGoogleLoginCallbackHandler,
 )
-from lykke.application.queries.google import (
-    VerifyGoogleWebhookHandler,
-    VerifyGoogleWebhookQuery,
-)
-from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
 from lykke.core.constants import OAUTH_STATE_EXPIRY
 from lykke.domain.entities import UserEntity
 from lykke.infrastructure.gateways.google import GoogleCalendarGateway
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
-from lykke.presentation.handler_factory import QueryHandlerFactory
-from lykke.presentation.workers.tasks.calendar import (
-    resubscribe_calendar_task,
-    sync_single_calendar_task,
-)
+from lykke.presentation.workers.tasks.calendar import sync_calendars_task
 
 from .dependencies.factories import create_command_handler
 from .dependencies.services import (
-    get_read_only_repository_factory,
     get_redis_storage_gateway,
 )
 from .dependencies.user import get_current_user
 
 router = APIRouter()
-webhook_router = APIRouter()
 
 
 def _oauth_state_key(state: str) -> str:
@@ -221,25 +209,14 @@ async def google_login_callback(
         raise
     auth_token_id = _parse_auth_token_id_from_state(state_data)
 
-    result = await handler.handle(
+    await handler.handle(
         HandleGoogleLoginCallbackCommand(
             code=code,
             auth_token_id=auth_token_id,
         )
     )
 
-    for calendar_id in result.calendars_to_resubscribe:
-        try:
-            await resubscribe_calendar_task.kiq(
-                user_id=user.id, calendar_id=calendar_id
-            )
-            logger.info(
-                f"Enqueued resubscribe task for calendar {calendar_id} after re-authentication"
-            )
-        except Exception as e:
-            logger.error(
-                f"Failed to enqueue resubscribe task for calendar {calendar_id}: {e}"
-            )
+    await sync_calendars_task.kiq(user_id=user.id)
 
     # Consume state so it cannot be reused.
     await _mark_oauth_state_consumed(storage_gateway=storage_gateway, state=state)
@@ -249,59 +226,3 @@ async def google_login_callback(
     return RedirectResponse(url="/me/today")
 
 
-@webhook_router.post("/webhook/{user_id}/{calendar_id}")
-async def google_webhook(
-    request: Request,
-    user_id: UUID,
-    calendar_id: UUID,
-    ro_repo_factory: Annotated[
-        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
-    ],
-    x_goog_channel_token: Annotated[str | None, Header()] = None,
-    x_goog_resource_state: Annotated[str | None, Header()] = None,
-) -> Response:
-    """Webhook endpoint for Google Calendar push notifications.
-
-    Google sends notifications to this endpoint when calendar events change.
-    The actual sync is performed asynchronously via a background task.
-
-    Args:
-        user_id: The user ID extracted from the webhook URL.
-        calendar_id: The calendar ID extracted from the webhook URL.
-
-    Headers:
-        X-Goog-Channel-Token: Secret token for webhook verification.
-        X-Goog-Resource-State: The type of change (sync, exists, not_exists).
-
-    Returns:
-        Empty 200 response to acknowledge receipt.
-    """
-    logger.info(
-        f"Received Google webhook for user {user_id}, calendar {calendar_id}, "
-        f"state={x_goog_resource_state}"
-    )
-
-    identity_access = UnauthenticatedIdentityAccess()
-    user = await identity_access.get_user_by_id(user_id)
-    if user is None:
-        logger.warning(f"Received Google webhook for unknown user {user_id}")
-        return Response(status_code=200)
-
-    query_factory = QueryHandlerFactory(user=user, ro_repo_factory=ro_repo_factory)
-    handler = query_factory.create(VerifyGoogleWebhookHandler)
-    result = await handler.handle(
-        VerifyGoogleWebhookQuery(
-            calendar_id=calendar_id,
-            channel_token=x_goog_channel_token,
-            resource_state=x_goog_resource_state,
-        )
-    )
-
-    if not result.should_sync:
-        return Response(status_code=200)
-
-    # Schedule background task to sync the calendar (initial + incremental)
-    await sync_single_calendar_task.kiq(user_id=user_id, calendar_id=calendar_id)
-    logger.info(f"Scheduled sync task for calendar {calendar_id}")
-
-    return Response(status_code=200)

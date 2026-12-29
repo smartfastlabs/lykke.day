@@ -18,12 +18,10 @@ from lykke.infrastructure.auth import (
 from lykke.presentation.api.routers import auth as auth_router
 from lykke.presentation.api.routers.dependencies import user as user_dependency
 
-# Everything reachable without signing in. The Google webhook checks its own secret, and
-# goes away once calendars are polled.
+# Everything reachable without signing in.
 PUBLIC_ROUTES = {
     ("POST", "/auth/login"),
     ("GET", "/health"),
-    ("POST", "/google/webhook/{user_id}/{calendar_id}"),
 }
 
 SOCKETS = [r.path for r in app.routes if isinstance(r, APIWebSocketRoute)]

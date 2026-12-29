@@ -1,11 +1,21 @@
 """E2E tests for calendars router endpoints."""
 
+import asyncio
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
-from lykke.infrastructure.repositories import AuthTokenRepository, CalendarRepository
+from lykke.infrastructure.database.tables import calendars_tbl
+from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.gateways import google
+from lykke.infrastructure.repositories import (
+    AuthTokenRepository,
+    CalendarEntryRepository,
+    CalendarRepository,
+)
+from tests.support.fake_google_calendar import FakeGoogleCalendar
 
 
 @pytest.mark.asyncio
@@ -256,3 +266,74 @@ async def test_list_calendars_pagination(authenticated_client):
     assert data["offset"] == 0
     assert "has_next" in data
     assert "has_previous" in data
+
+
+@pytest.fixture
+def fake_google(monkeypatch):
+    """The real Google gateway, talking to a fake Google."""
+    fake = FakeGoogleCalendar()
+    monkeypatch.setattr(google, "build", lambda *_args, **_kwargs: fake)
+    return fake
+
+
+async def _create_google_calendar(user) -> CalendarEntity:
+    token = await AuthTokenRepository(user=user).put(
+        AuthTokenEntity(user_id=user.id, platform="google", token="t")
+    )
+    return await CalendarRepository(user=user).put(
+        CalendarEntity(
+            user_id=user.id,
+            name="Me",
+            platform="google",
+            platform_id=f"{uuid4()}@example.com",
+            auth_token_id=token.id,
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_turning_sync_on_and_syncing_now(authenticated_client, fake_google):
+    client, user = await authenticated_client()
+    calendar = await _create_google_calendar(user)
+    event_id = uuid4().hex
+    fake_google.add(event_id, "Dentist", datetime.now(UTC) + timedelta(days=1))
+
+    # Off until asked for.
+    assert client.post("/calendars/sync", json={}).status_code == 200
+    assert fake_google.list_calls == []
+
+    turned_on = client.put(f"/calendars/{calendar.id}", json={"sync_enabled": True})
+    assert turned_on.json()["sync_enabled"] is True
+    synced = client.post(f"/calendars/{calendar.id}/sync", json={}).json()
+
+    assert synced["last_sync_at"] is not None
+    assert synced["sync_error"] is None
+    entries = await CalendarEntryRepository(user=user).all()
+    assert [entry.platform_id for entry in entries] == [event_id]
+
+    turned_off = client.put(f"/calendars/{calendar.id}", json={"sync_enabled": False})
+    assert turned_off.json()["sync_enabled"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_change_made_during_a_sync_is_kept(authenticated_client, fake_google):
+    client, user = await authenticated_client()
+    calendar = await _create_google_calendar(user)
+    client.put(f"/calendars/{calendar.id}", json={"sync_enabled": True})
+
+    def turn_off() -> None:
+        # Runs on the gateway's own thread, while the sync is waiting for Google.
+        async def update() -> None:
+            async with get_engine().begin() as conn:
+                await conn.execute(
+                    calendars_tbl.update()
+                    .where(calendars_tbl.c.id == calendar.id)
+                    .values(sync_enabled=False)
+                )
+
+        asyncio.run(update())
+
+    fake_google.on_list = turn_off
+    synced = client.post(f"/calendars/{calendar.id}/sync", json={}).json()
+
+    assert synced["sync_enabled"] is False

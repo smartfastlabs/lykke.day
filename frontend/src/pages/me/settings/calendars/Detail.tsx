@@ -3,6 +3,7 @@ import { Component, Show, createMemo, createResource, createSignal } from "solid
 import SettingsPage from "@/components/shared/SettingsPage";
 import CalendarForm, { CalendarWithCategory } from "@/components/calendars/Form";
 import CalendarPreview from "@/components/calendars/Preview";
+import type { Calendar } from "@/types/api";
 import { calendarAPI } from "@/utils/api";
 
 const CalendarDetailPage: Component = () => {
@@ -10,8 +11,7 @@ const CalendarDetailPage: Component = () => {
   const navigate = useNavigate();
   const [error, setError] = createSignal("");
   const [isLoading, setIsLoading] = createSignal(false);
-  const [isToggling, setIsToggling] = createSignal(false);
-  const [isResyncing, setIsResyncing] = createSignal(false);
+  const [isSyncing, setIsSyncing] = createSignal(false);
   const [isDirty, setIsDirty] = createSignal(false);
 
   const [calendar, { mutate }] = createResource<
@@ -79,43 +79,32 @@ const CalendarDetailPage: Component = () => {
     }
   };
 
-  const handleToggleSubscription = async () => {
+  const runSync = async (action: (id: string) => Promise<Calendar>) => {
     const current = calendar();
     if (!current?.id) return;
 
     setError("");
-    setIsToggling(true);
+    setIsSyncing(true);
     try {
-      const hasSubscription =
-        current.sync_enabled ?? Boolean(current.sync_subscription);
-      const updated = hasSubscription
-        ? await calendarAPI.unsubscribe(current.id)
-        : await calendarAPI.subscribe(current.id);
-      mutate(updated);
+      mutate((await action(current.id)) as CalendarWithCategory);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to toggle sync";
-      setError(message);
+      setError(err instanceof Error ? err.message : "Failed to sync calendar");
     } finally {
-      setIsToggling(false);
+      setIsSyncing(false);
     }
   };
 
-  const handleResync = async () => {
-    const current = calendar();
-    if (!current?.id) return;
+  const handleSync = (full: boolean) =>
+    runSync((id) => calendarAPI.sync(id, { full }));
 
-    setError("");
-    setIsResyncing(true);
-    try {
-      const updated = await calendarAPI.resync(current.id);
-      mutate(updated);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to resync calendar";
-      setError(message);
-    } finally {
-      setIsResyncing(false);
-    }
-  };
+  const handleToggleSync = () =>
+    runSync(async (id) => {
+      const updated = await calendarAPI.update({
+        ...calendar()!,
+        sync_enabled: !calendar()!.sync_enabled,
+      });
+      return updated.sync_enabled ? calendarAPI.sync(id, { full: false }) : updated;
+    });
 
   return (
     <Show
@@ -187,13 +176,14 @@ const CalendarDetailPage: Component = () => {
                 error={error()}
                 showSubmitButton={false}
               />
-              <CalendarPreview
-                calendar={current()}
-                onToggleSync={handleToggleSubscription}
-                isToggling={isToggling()}
-                onResync={handleResync}
-                isResyncing={isResyncing()}
-              />
+              <Show when={current().platform !== "lykke"}>
+                <CalendarPreview
+                  calendar={current()}
+                  isBusy={isSyncing()}
+                  onToggleSync={handleToggleSync}
+                  onSync={handleSync}
+                />
+              </Show>
             </div>
           </div>
         </SettingsPage>

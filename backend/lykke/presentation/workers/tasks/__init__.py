@@ -7,11 +7,7 @@ from lykke.infrastructure.workers.config import broker
 
 from .alarms import trigger_alarms_for_all_users_task, trigger_alarms_for_user_task
 from .brain_dump import process_brain_dump_item_task
-from .calendar import (
-    resubscribe_calendar_task,
-    sync_calendar_task,
-    sync_single_calendar_task,
-)
+from .calendar import poll_calendars_task, sync_calendars_task
 from .check_in_status import (
     run_user_status_use_case_for_all_users_task,
     run_user_status_use_case_task,
@@ -26,9 +22,7 @@ from .common import (
     get_read_only_repository_factory,
     get_schedule_day_handler,
     get_smart_notification_handler,
-    get_subscribe_calendar_handler,
     get_sync_all_calendars_handler,
-    get_sync_calendar_handler,
     get_user_status_use_case_handler,
     get_unit_of_work_factory,
 )
@@ -91,9 +85,7 @@ __all__ = [
     "get_read_only_repository_factory",
     "get_schedule_day_handler",
     "get_smart_notification_handler",
-    "get_subscribe_calendar_handler",
     "get_sync_all_calendars_handler",
-    "get_sync_calendar_handler",
     "get_user_status_use_case_handler",
     "get_unit_of_work_factory",
     "get_worker",
@@ -103,13 +95,12 @@ __all__ = [
     "process_brain_dump_item_task",
     "process_chat_message_task",
     "register_worker_event_handlers",
-    "resubscribe_calendar_task",
+    "poll_calendars_task",
     "schedule_all_users_day_task",
     "schedule_user_day_task",
     "scheduler",
     "set_worker_override",
-    "sync_calendar_task",
-    "sync_single_calendar_task",
+    "sync_calendars_task",
     "trigger_alarms_for_all_users_task",
     "trigger_alarms_for_user_task",
 ]

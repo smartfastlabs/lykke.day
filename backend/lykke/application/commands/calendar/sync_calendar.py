@@ -1,7 +1,7 @@
 """Command to sync calendar entries from external calendar providers."""
 
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -18,7 +18,12 @@ from lykke.application.repositories import (
     CalendarRepositoryReadOnlyProtocol,
 )
 from lykke.application.unit_of_work import UnitOfWorkProtocol
-from lykke.core.constants import CALENDAR_DEFAULT_LOOKBACK, CALENDAR_SYNC_LOOKBACK
+from lykke.core.config import settings
+from lykke.core.constants import (
+    CALENDAR_DEFAULT_LOOKBACK,
+    CALENDAR_FULL_SYNC_INTERVAL,
+    CALENDAR_SYNC_LOOKBACK,
+)
 from lykke.core.exceptions import NotFoundError, TokenExpiredError
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -30,8 +35,6 @@ from lykke.domain.entities import (
 from lykke.domain.events.calendar_entry_series_events import (
     CalendarEntrySeriesUpdatedEvent,
 )
-from lykke.domain.events.calendar_events import CalendarUpdatedEvent
-from lykke.domain.value_objects import CalendarUpdateObject
 from lykke.domain.value_objects.update import (
     CalendarEntrySeriesUpdateObject,
     CalendarEntryUpdateObject,
@@ -41,12 +44,17 @@ from lykke.domain.value_objects.update import (
 MAX_EVENT_LOOKAHEAD = timedelta(days=365)
 
 
+def _interval() -> timedelta:
+    return timedelta(minutes=settings.CALENDAR_SYNC_INTERVAL_MINUTES)
+
+
 @dataclass(frozen=True)
 class SyncCalendarCommand(Command):
     """Command to sync a calendar."""
 
-    calendar_id: UUID | None = None
-    calendar: CalendarEntity | None = None
+    calendar_id: UUID
+    # Read everything again instead of only what changed.
+    full: bool = False
 
 
 class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity]):
@@ -59,55 +67,59 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
 
     async def handle(self, command: SyncCalendarCommand) -> CalendarEntity:
-        """Handle sync calendar command."""
-        if command.calendar:
-            return await self.sync_calendar_entity(command.calendar)
-        elif command.calendar_id:
-            return await self.sync_calendar(command.calendar_id)
-        else:
-            raise ValueError("Either calendar_id or calendar must be provided")
+        """Sync one calendar.
 
-    async def sync_calendar(self, calendar_id: UUID) -> CalendarEntity:
-        """Sync a calendar by ID using a fresh unit of work."""
-        uow = self.new_uow()
-        async with uow:
-            calendar = await self.calendar_ro_repo.get(calendar_id)
-            if calendar.platform == "lykke" or calendar.auth_token_id is None:
-                return calendar
-            token = await self.auth_token_ro_repo.get(calendar.auth_token_id)
-            return await self.sync_calendar_with_uow(calendar, token, uow)
-
-    async def sync_calendar_entity(self, calendar: CalendarEntity) -> CalendarEntity:
-        """Sync a provided calendar entity using a fresh unit of work."""
-        if calendar.platform == "lykke" or calendar.auth_token_id is None:
+        Failures are saved on the calendar rather than raised: they are shown next to it,
+        and decide when to try again.
+        """
+        calendar = await self.calendar_ro_repo.get(command.calendar_id)
+        if not calendar.can_sync or calendar.auth_token_id is None:
             return calendar
-        uow = self.new_uow()
-        async with uow:
-            token = await self.auth_token_ro_repo.get(calendar.auth_token_id)
-            return await self.sync_calendar_with_uow(calendar, token, uow)
+
+        now = datetime.now(UTC)
+        full = (
+            command.full
+            or calendar.sync_token is None
+            or calendar.last_full_sync_at is None
+            or now - calendar.last_full_sync_at >= CALENDAR_FULL_SYNC_INTERVAL
+        )
+        try:
+            async with self.new_uow() as uow:
+                token = await self.auth_token_ro_repo.get(calendar.auth_token_id)
+                return await self.sync_calendar_with_uow(calendar, token, uow, full)
+        except TokenExpiredError:
+            logger.warning(f"Google needs reconnecting for calendar {calendar.id}")
+            error = value_objects.CalendarSyncError.RECONNECT
+        except Exception as exc:  # pylint: disable=broad-except
+            logger.exception(f"Failed to sync calendar {calendar.id}: {exc}")
+            error = value_objects.CalendarSyncError.FAILED
+
+        async with self.new_uow() as uow:
+            calendar = await self.calendar_ro_repo.get(calendar.id)
+            return uow.add(
+                calendar.record_sync_failure(now=now, interval=_interval(), error=error)
+            )
 
     async def sync_calendar_with_uow(
         self,
         calendar: CalendarEntity,
         token: AuthTokenEntity,
         uow: UnitOfWorkProtocol,
+        full: bool,
     ) -> CalendarEntity:
         """Perform the sync using an existing unit of work."""
+        started_at = datetime.now(UTC)
         sync_run_id = uuid4()
         log_ctx: dict[str, str | bool] = {
             "sync_run_id": str(sync_run_id),
             "calendar_id": str(calendar.id),
         }
 
-        lookback: datetime = datetime.now(UTC) - CALENDAR_DEFAULT_LOOKBACK
+        lookback = started_at - CALENDAR_DEFAULT_LOOKBACK
         if calendar.last_sync_at:
-            lookback = calendar.last_sync_at - CALENDAR_SYNC_LOOKBACK
+            lookback = min(lookback, calendar.last_sync_at - CALENDAR_SYNC_LOOKBACK)
 
-        sync_token = (
-            calendar.sync_subscription.sync_token
-            if calendar.sync_subscription
-            else None
-        )
+        sync_token = None if full else calendar.sync_token
         log_ctx["sync_token_present"] = sync_token is not None
         user_timezone = self.user.settings.timezone if self.user.settings else None
 
@@ -117,6 +129,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
             fetched_series,
             cancelled_series_ids,
             next_sync_token,
+            full,
         ) = await self._load_calendar_events(
             calendar, lookback, sync_token, token, user_timezone=user_timezone
         )
@@ -143,6 +156,10 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
             entry for entry in filtered_entries if entry.status != "cancelled"
         ]
         current_time = datetime.now(UTC)
+        if full:
+            cancelled_platform_ids += await self._find_missing_platform_ids(
+                calendar, entries_to_upsert, current_time, max_date
+            )
 
         # Classify series-level vs instance-level:
         # - Google includes originalStartTime on *all* recurring instances (even normal ones).
@@ -403,13 +420,9 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
         # to ensure delete events are emitted
         deleted_platform_ids: set[str] = set()
         deleted_entry_ids: set[UUID] = set()
+        # Only the provider can say a whole series is gone. Deleting one occurrence doesn't
+        # mean that.
         series_ids_with_deletions: set[UUID] = set(cancelled_series_ids)
-        deleted_series_ids = {
-            entry.calendar_entry_series_id
-            for entry in fetched_deleted_entries
-            if entry.calendar_entry_series_id
-        }
-        series_ids_with_deletions.update(deleted_series_ids)
         platform_ids_to_delete = [
             pid
             for pid in (
@@ -430,8 +443,6 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                 if entry.starts_at < current_time:
                     continue
                 entry_series_id = entry.calendar_entry_series_id
-                if entry_series_id is not None:
-                    series_ids_with_deletions.add(entry_series_id)
                 emit = entry_series_id is None or (
                     entry_series_id not in series_delete_notification_emitted
                 )
@@ -505,8 +516,34 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                         )
                         uow.add(updated_series)
 
-        updated_calendar = self._apply_calendar_update(calendar, next_sync_token)
-        return uow.add(updated_calendar)
+        # Loading can take a while. Don't undo a change made in the meantime.
+        calendar = await self.calendar_ro_repo.get(calendar.id)
+        return uow.add(
+            calendar.record_sync(
+                now=started_at,
+                interval=_interval(),
+                sync_token=next_sync_token,
+                full=full,
+            )
+        )
+
+    async def _find_missing_platform_ids(
+        self,
+        calendar: CalendarEntity,
+        fetched: list[CalendarEntryEntity],
+        start: datetime,
+        end: datetime,
+    ) -> list[str]:
+        """Find upcoming entries that a full read of the calendar didn't return."""
+        fetched_ids = {entry.platform_id for entry in fetched}
+        stored = await self.calendar_entry_ro_repo.search(
+            value_objects.CalendarEntryQuery(calendar_id=calendar.id)
+        )
+        return [
+            entry.platform_id
+            for entry in stored
+            if start <= entry.starts_at <= end and entry.platform_id not in fetched_ids
+        ]
 
     async def _load_calendar_events(
         self,
@@ -522,81 +559,68 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
         list[CalendarEntrySeriesEntity],
         list[UUID],
         str | None,
+        bool,
     ]:
-        """Load events from the provider, handling sync token expiration."""
+        """Load events, and whether they are the whole calendar rather than changes."""
         if calendar.platform != "google":
             raise NotImplementedError(
                 f"Sync not implemented for platform {calendar.platform}"
             )
 
         try:
-            return await self.google_gateway.load_calendar_events(
+            loaded = await self.google_gateway.load_calendar_events(
                 calendar=calendar,
                 lookback=lookback,
                 token=token,
                 user_timezone=user_timezone,
                 sync_token=sync_token,
             )
+            return *loaded, sync_token is None
         except HttpError as exc:
-            if exc.resp.status == 410:
-                logger.info("Sync token expired, performing full sync")
-                return await self.google_gateway.load_calendar_events(
-                    calendar=calendar,
-                    lookback=lookback,
-                    token=token,
-                    user_timezone=user_timezone,
-                    sync_token=None,
-                )
-            raise
-
-    def _apply_calendar_update(
-        self, calendar: CalendarEntity, next_sync_token: str | None
-    ) -> CalendarEntity:
-        """Apply sync metadata updates and emit domain events."""
-        updated_subscription = (
-            replace(calendar.sync_subscription, sync_token=next_sync_token)
-            if calendar.sync_subscription
-            else None
-        )
-        update_data = CalendarUpdateObject(
-            last_sync_at=datetime.now(UTC),
-            sync_subscription=updated_subscription,
-            sync_subscription_id=calendar.sync_subscription_id,
-        )
-        return calendar.apply_update(update_data, CalendarUpdatedEvent)
+            # Google forgets sync tokens now and then: 410, or 400 for one it can't read.
+            if sync_token is None or exc.resp.status not in (400, 410):
+                raise
+            logger.info("Sync token expired, performing full sync")
+            loaded = await self.google_gateway.load_calendar_events(
+                calendar=calendar,
+                lookback=lookback,
+                token=token,
+                user_timezone=user_timezone,
+                sync_token=None,
+            )
+            return *loaded, True
 
 
 @dataclass(frozen=True)
 class SyncAllCalendarsCommand(Command):
-    """Command to sync all calendars (takes no args, uses handler's user)."""
+    """Command to sync calendars. By default, only those whose turn it is."""
+
+    # Also sync calendars that were last checked longer ago than this.
+    max_age: timedelta | None = None
+    # Read everything again instead of only what changed.
+    full: bool = False
 
 
-class SyncAllCalendarsHandler(BaseCommandHandler[SyncAllCalendarsCommand, None]):
-    """Syncs all calendars for a user."""
+class SyncAllCalendarsHandler(
+    BaseCommandHandler[SyncAllCalendarsCommand, list[CalendarEntity]]
+):
+    """Syncs the user's calendars, each on its own so one failing doesn't stop others."""
 
     sync_calendar_handler: SyncCalendarHandler
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
-    auth_token_ro_repo: AuthTokenRepositoryReadOnlyProtocol
 
-    async def handle(self, command: SyncAllCalendarsCommand) -> None:
-        """Handle sync all calendars command."""
-        await self.sync_all_calendars()
-
-    async def sync_all_calendars(self) -> None:
-        """Sync all calendars for the user."""
-        uow = self.new_uow()
-        async with uow:
-            calendars = await self.calendar_ro_repo.all()
-            for calendar in calendars:
-                if calendar.platform == "lykke" or calendar.auth_token_id is None:
-                    continue
-                try:
-                    token = await self.auth_token_ro_repo.get(calendar.auth_token_id)
-                    await self.sync_calendar_handler.sync_calendar_with_uow(
-                        calendar, token, uow
-                    )
-                except TokenExpiredError:
-                    logger.info(f"Token expired for calendar {calendar.name}")
-                except Exception as e:  # pylint: disable=broad-except
-                    logger.exception(f"Error syncing calendar {calendar.name}: {e}")
-                    await uow.rollback()
+    async def handle(self, command: SyncAllCalendarsCommand) -> list[CalendarEntity]:
+        """Sync what is due, and return every calendar."""
+        now = datetime.now(UTC)
+        # Asked for right now, so don't wait for a retry either.
+        force = command.full or command.max_age == timedelta(0)
+        calendars = []
+        for calendar in await self.calendar_ro_repo.all():
+            if calendar.can_sync and (
+                force or calendar.is_sync_due(now, command.max_age)
+            ):
+                calendar = await self.sync_calendar_handler.handle(
+                    SyncCalendarCommand(calendar_id=calendar.id, full=command.full)
+                )
+            calendars.append(calendar)
+        return calendars

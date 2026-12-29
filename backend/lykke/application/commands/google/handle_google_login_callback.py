@@ -31,18 +31,8 @@ class HandleGoogleLoginCallbackCommand(Command):
     auth_token_id: UUID | None = None
 
 
-@dataclass(frozen=True)
-class HandleGoogleLoginCallbackResult:
-    """Result of handling Google OAuth callback."""
-
-    calendars_to_resubscribe: list[UUID]
-
-
 class HandleGoogleLoginCallbackHandler(
-    BaseCommandHandler[
-        HandleGoogleLoginCallbackCommand,
-        HandleGoogleLoginCallbackResult,
-    ]
+    BaseCommandHandler[HandleGoogleLoginCallbackCommand, None]
 ):
     """Handle Google OAuth callback and update auth tokens/calendars."""
 
@@ -50,9 +40,7 @@ class HandleGoogleLoginCallbackHandler(
     auth_token_ro_repo: AuthTokenRepositoryReadOnlyProtocol
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
 
-    async def handle(
-        self, command: HandleGoogleLoginCallbackCommand
-    ) -> HandleGoogleLoginCallbackResult:
+    async def handle(self, command: HandleGoogleLoginCallbackCommand) -> None:
         """Handle OAuth callback, updating tokens/calendars in a transaction."""
         flow = self.google_gateway.get_flow("login")
         flow.fetch_token(code=command.code)
@@ -60,8 +48,6 @@ class HandleGoogleLoginCallbackHandler(
         service = build("calendar", "v3", credentials=flow.credentials)
         calendar_list = service.calendarList().list().execute()
         google_platform_ids = {cal["id"] for cal in calendar_list.get("items", [])}
-
-        calendars_to_resubscribe: list[UUID] = []
 
         async with self.new_uow() as uow:
             existing_auth_token = None
@@ -143,18 +129,6 @@ class HandleGoogleLoginCallbackHandler(
             else:
                 await uow.create(auth_token_data)
 
-            if existing_auth_token:
-                all_user_calendars = await self.calendar_ro_repo.search(
-                    value_objects.CalendarQuery()
-                )
-                for cal in all_user_calendars:
-                    if (
-                        cal.auth_token_id == existing_auth_token.id
-                        and cal.platform == "google"
-                        and cal.sync_subscription is not None
-                    ):
-                        calendars_to_resubscribe.append(cal.id)
-
             for google_calendar in calendar_list.get("items", []):
                 platform_id = google_calendar["id"]
                 existing_calendar = await self.calendar_ro_repo.search_one_or_none(
@@ -187,7 +161,3 @@ class HandleGoogleLoginCallbackHandler(
                 logger.info(
                     f"Creating new calendar (platform_id: {platform_id}) for user {self.user.id}"
                 )
-
-        return HandleGoogleLoginCallbackResult(
-            calendars_to_resubscribe=calendars_to_resubscribe
-        )

@@ -48,7 +48,6 @@ from lykke.presentation.api.schemas import (
     PushSubscriptionSchema,
     RoutineDefinitionSchema,
     RoutineSchema,
-    SyncSubscriptionSchema,
     TacticSchema,
     TaskDefinitionSchema,
     TaskSchema,
@@ -494,10 +493,6 @@ def map_routine_to_schema(
 
 def map_calendar_to_schema(calendar: CalendarEntity) -> CalendarSchema:
     """Convert Calendar entity to Calendar schema."""
-    sync_subscription = None
-    if calendar.sync_subscription:
-        sync_subscription = SyncSubscriptionSchema(**asdict(calendar.sync_subscription))
-
     return CalendarSchema(
         id=calendar.id,
         user_id=calendar.user_id,
@@ -506,10 +501,9 @@ def map_calendar_to_schema(calendar: CalendarEntity) -> CalendarSchema:
         platform_id=calendar.platform_id,
         platform=calendar.platform,
         default_event_category=calendar.default_event_category,
+        sync_enabled=calendar.sync_enabled,
         last_sync_at=calendar.last_sync_at,
-        sync_subscription=sync_subscription,
-        sync_subscription_id=calendar.sync_subscription_id,
-        sync_enabled=calendar.sync_subscription is not None,
+        sync_error=calendar.sync_error,
     )
 
 
