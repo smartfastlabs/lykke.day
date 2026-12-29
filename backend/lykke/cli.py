@@ -261,7 +261,7 @@ def _google_setup(args: argparse.Namespace) -> None:
     _require_set_up()
     if args.file is None:
         print("Lykke reads your calendar with a Google client that belongs to you, so no one")
-        print("else is involved. Making one is free and takes about ten minutes, once.")
+        print("else is involved. Making one is free, and you only do it once.")
         for number, (step, url) in enumerate(_GOOGLE_SETUP_STEPS, start=1):
             print(f"\n{number}. {step}\n   {url}")
             _ask("   Press Enter when that's done")
