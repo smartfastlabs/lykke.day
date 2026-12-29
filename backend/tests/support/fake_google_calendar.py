@@ -34,7 +34,8 @@ class FakeGoogleCalendar:
         self.fail_with: Exception | None = None
         self.on_list: Any = None
         self.list_calls: list[dict[str, Any]] = []
-        self.calendars = [{"id": "me@example.com", "summary": "Me"}]
+        self.calendars: list[dict[str, Any]] = []
+        self.calendars_error: Exception | None = None
 
     # What a person does in Google Calendar
 
@@ -116,8 +117,13 @@ class FakeGoogleCalendar:
         return type(
             "_CalendarList",
             (),
-            {"list": lambda _self, **_: _Request(lambda: {"items": self.calendars})},
+            {"list": lambda _self, **_: _Request(self._list_calendars)},
         )()
+
+    def _list_calendars(self) -> dict[str, Any]:
+        if self.calendars_error is not None:
+            raise self.calendars_error
+        return {"items": self.calendars}
 
     def list(self, **params: Any) -> _Request:
         return _Request(lambda: self._list(params))

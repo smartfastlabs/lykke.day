@@ -142,7 +142,6 @@ class CalendarUpdateObject(BaseUpdateObject):
     """Update object for Calendar entity."""
 
     name: str | None = None
-    auth_token_id: UUID | None = None
     default_event_category: EventCategory | None = None
     sync_enabled: bool | None = None
 

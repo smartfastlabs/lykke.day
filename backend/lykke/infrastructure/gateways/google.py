@@ -1,21 +1,22 @@
 import asyncio
-import json
 import re
 from datetime import UTC, datetime
 from functools import lru_cache
-from typing import Any, cast
+from typing import Any
+from urllib.parse import urlencode
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from google.auth.exceptions import RefreshError
+from google.auth.exceptions import RefreshError, TransportError
 from google.auth.transport.requests import Request
-from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from loguru import logger
 
-from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
-from lykke.core.config import settings
+from lykke.application.gateways.google_protocol import (
+    GoogleCalendarGatewayProtocol,
+    GoogleCalendarInfo,
+)
 from lykke.core.exceptions import TokenExpiredError
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -25,26 +26,7 @@ from lykke.domain.entities import (
     CalendarEntrySeriesEntity,
 )
 
-# Google OAuth Flow
-CLIENT_SECRET_FILE = ".credentials.json"
-SCOPES = [
-    "https://www.googleapis.com/auth/userinfo.profile",
-    "https://www.googleapis.com/auth/calendar.readonly",
-    "https://www.googleapis.com/auth/userinfo.email",
-    "openid",
-]
-
-
-def _build_redirect_uri(path: str) -> str:
-    """Build redirect URI using configured web domain."""
-    base_domain = settings.WEB_DOMAIN.rstrip("/")
-    return f"{base_domain}{path}"
-
-
-REDIRECT_URIS: dict[str, str] = {
-    "login": _build_redirect_uri("/api/google/callback/login"),
-    "calendar": _build_redirect_uri("/api/google/callback/calendar"),
-}
+_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 
 
 def _parse_recurrence_frequency(
@@ -134,19 +116,6 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
         if not match:
             return None
         return event_id[: match.start()]
-
-    @staticmethod
-    def _client_config_from_env() -> dict[str, Any] | None:
-        """Return OAuth client config from env if provided."""
-        credentials_json = settings.GOOGLE_CREDENTIALS_JSON.strip()
-        if not credentials_json:
-            return None
-
-        try:
-            return cast("dict[str, Any]", json.loads(credentials_json))
-        except json.JSONDecodeError as exc:
-            logger.error("GOOGLE_CREDENTIALS_JSON is not valid JSON")
-            raise ValueError("Invalid GOOGLE_CREDENTIALS_JSON") from exc
 
     @staticmethod
     def _parse_datetime(
@@ -602,25 +571,43 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
             next_sync_token,
         )
 
+    async def list_calendars(self, token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
+        """List every calendar the account can see."""
+        return await asyncio.to_thread(self._list_calendars_sync, token)
+
     @staticmethod
-    def get_flow(flow_name: str) -> Flow:
-        """Get OAuth flow for Google authentication.
+    def _list_calendars_sync(token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
+        service = build("calendar", "v3", credentials=token.google_credentials())
+        calendars: list[GoogleCalendarInfo] = []
+        page_token: str | None = None
+        while True:
+            response = service.calendarList().list(pageToken=page_token).execute()
+            calendars += [
+                GoogleCalendarInfo(
+                    platform_id=item["id"],
+                    name=item.get("summaryOverride") or item["summary"],
+                    is_primary=item.get("primary", False),
+                )
+                for item in response.get("items", [])
+            ]
+            page_token = response.get("nextPageToken")
+            if not page_token:
+                return calendars
 
-        Args:
-            flow_name: The name of the flow (e.g., 'login', 'calendar').
+    async def revoke(self, token: AuthTokenEntity) -> bool:
+        """Ask Google to forget the sign-in. Returns whether it confirmed that."""
+        return await asyncio.to_thread(self._revoke_sync, token)
 
-        Returns:
-            The OAuth flow object.
-        """
-        if client_config := GoogleCalendarGateway._client_config_from_env():
-            return Flow.from_client_config(
-                client_config,
-                scopes=SCOPES,
-                redirect_uri=REDIRECT_URIS[flow_name],
+    @staticmethod
+    def _revoke_sync(token: AuthTokenEntity) -> bool:
+        try:
+            response = Request()(
+                _REVOKE_URL,
+                method="POST",
+                body=urlencode({"token": token.refresh_token or token.token}),
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                timeout=10,
             )
-
-        return Flow.from_client_secrets_file(
-            CLIENT_SECRET_FILE,
-            scopes=SCOPES,
-            redirect_uri=REDIRECT_URIS[flow_name],
-        )
+        except TransportError:
+            return False
+        return bool(response.status == 200)

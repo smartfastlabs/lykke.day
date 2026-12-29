@@ -176,3 +176,10 @@ def test_wrong_guesses_wait_longer_and_longer(monkeypatch):
 
     assert delays[:4] == [0.25, 0.5, 1.0, 2.0]
     assert delays[-1] == 8.0
+
+
+def test_google_cannot_be_connected_over_the_api():
+    paths = [getattr(route, "path", "") for route in app.routes]
+
+    assert "/calendars/sync" in paths
+    assert not [path for path in paths if "google" in path]

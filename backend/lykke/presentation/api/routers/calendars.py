@@ -125,7 +125,6 @@ async def update_calendar(
     # Convert schema to update object
     update_object = CalendarUpdateObject(
         name=update_data.name,
-        auth_token_id=update_data.auth_token_id,
         default_event_category=update_data.default_event_category,
         sync_enabled=update_data.sync_enabled,
     )

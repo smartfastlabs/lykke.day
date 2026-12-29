@@ -25,7 +25,6 @@ const CalendarDetailPage: Component = () => {
   const serializeCalendar = (value: Partial<CalendarWithCategory>) =>
     JSON.stringify({
       name: (value.name ?? "").trim(),
-      auth_token_id: (value.auth_token_id ?? "").trim(),
       default_event_category: value.default_event_category ?? null,
     });
 

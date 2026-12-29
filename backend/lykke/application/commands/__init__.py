@@ -30,8 +30,10 @@ from .day import (
     UpdateDayHandler,
 )
 from .google import (
-    HandleGoogleLoginCallbackCommand,
-    HandleGoogleLoginCallbackHandler,
+    ConnectGoogleCommand,
+    ConnectGoogleHandler,
+    DisconnectGoogleCommand,
+    DisconnectGoogleHandler,
 )
 from .message import (
     ProcessChatMessageCommand,
@@ -82,8 +84,10 @@ __all__ = [
     "DeleteTaskHandler",
     "EvaluateTimingStatusCommand",
     "EvaluateTimingStatusHandler",
-    "HandleGoogleLoginCallbackCommand",
-    "HandleGoogleLoginCallbackHandler",
+    "ConnectGoogleCommand",
+    "ConnectGoogleHandler",
+    "DisconnectGoogleCommand",
+    "DisconnectGoogleHandler",
     "ProcessBrainDumpCommand",
     "ProcessBrainDumpHandler",
     "ProcessChatMessageCommand",

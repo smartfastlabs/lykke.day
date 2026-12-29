@@ -36,7 +36,6 @@ class Settings(BaseSettings):
     VAPID_PUBLIC_KEY: str = ""
     # How often to check Google for calendar changes.
     CALENDAR_SYNC_INTERVAL_MINUTES: int = Field(default=5, ge=1)
-    GOOGLE_CREDENTIALS_JSON: str = ""
     ENVIRONMENT: str = "production"
     DATA_PATH: str = "../data"
     DATABASE_URL: str = "postgresql+psycopg://lykke:password@localhost:5432/lykke_dev"

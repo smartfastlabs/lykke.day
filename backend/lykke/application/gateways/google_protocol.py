@@ -1,5 +1,6 @@
 """Protocol for Google Calendar gateway."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
@@ -13,7 +14,14 @@ from lykke.domain.entities import (
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from google_auth_oauthlib.flow import Flow
+
+@dataclass(frozen=True)
+class GoogleCalendarInfo:
+    """A calendar as listed by Google."""
+
+    platform_id: str
+    name: str
+    is_primary: bool
 
 
 class GoogleCalendarGatewayProtocol(Protocol):
@@ -54,13 +62,10 @@ class GoogleCalendarGatewayProtocol(Protocol):
         """
         ...
 
-    def get_flow(self, flow_name: str) -> "Flow":
-        """Get OAuth flow for Google authentication.
+    async def list_calendars(self, token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
+        """List every calendar the account can see."""
+        ...
 
-        Args:
-            flow_name: The name of the flow (e.g., 'login', 'calendar').
-
-        Returns:
-            The OAuth flow object.
-        """
+    async def revoke(self, token: AuthTokenEntity) -> bool:
+        """Ask Google to forget the sign-in. Returns whether it confirmed that."""
         ...

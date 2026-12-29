@@ -29,16 +29,12 @@ interface CalendarFormProps {
 
 const CalendarForm: Component<CalendarFormProps> = (props) => {
   const [name, setName] = createSignal(props.initialData?.name ?? "");
-  const [authTokenId, setAuthTokenId] = createSignal(
-    props.initialData?.auth_token_id ?? ""
-  );
   const [defaultEventCategory, setDefaultEventCategory] = createSignal<
     EventCategory | ""
   >(props.initialData?.default_event_category ?? "");
 
   const buildCalendar = (): Partial<CalendarWithCategory> => ({
     name: name().trim(),
-    auth_token_id: authTokenId().trim() || undefined,
     default_event_category: (defaultEventCategory() || undefined) as
       | EventCategory
       | undefined,
@@ -101,26 +97,6 @@ const CalendarForm: Component<CalendarFormProps> = (props) => {
               placeholder="Select category"
             />
           </div>
-        </div>
-      </div>
-
-      <div class="rounded-xl border border-amber-100/80 bg-white/90 p-5 shadow-sm space-y-4">
-        <div>
-          <h2 class="text-lg font-semibold text-stone-800">Connection</h2>
-          <p class="text-sm text-stone-500">
-            Optional token for connecting and syncing.
-          </p>
-        </div>
-        <div class="space-y-1">
-          <label class="text-xs font-medium text-neutral-600" for="calendar-auth-token">
-            Auth token ID
-          </label>
-          <Input
-            id="calendar-auth-token"
-            placeholder="Auth token ID"
-            value={authTokenId}
-            onChange={setAuthTokenId}
-          />
         </div>
       </div>
 

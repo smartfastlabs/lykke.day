@@ -56,105 +56,6 @@
         }
       }
     },
-    "/google/login": {
-      "get": {
-        "tags": [
-          "google",
-          "auth"
-        ],
-        "summary": "Google Login",
-        "operationId": "google_login_google_login_get",
-        "parameters": [
-          {
-            "name": "auth_token_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Auth Token Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/google/callback/login": {
-      "get": {
-        "tags": [
-          "google",
-          "auth"
-        ],
-        "summary": "Google Login Callback",
-        "operationId": "google_login_callback_google_callback_login_get",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "State"
-            }
-          },
-          {
-            "name": "code",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Code"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/me": {
       "get": {
         "tags": [
@@ -6357,18 +6258,6 @@
               }
             ],
             "title": "Name"
-          },
-          "auth_token_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Auth Token Id"
           },
           "default_event_category": {
             "anyOf": [

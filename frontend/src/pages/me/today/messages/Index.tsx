@@ -76,7 +76,7 @@ const TodayMessagesPage: Component = () => {
       </Show>
 
       <form
-        class="flex items-end gap-2"
+        class="mt-6 flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void handleSend();

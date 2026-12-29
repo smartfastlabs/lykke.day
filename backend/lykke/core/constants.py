@@ -25,9 +25,6 @@ repairs anything a change-only sync missed."""
 CALENDAR_STALE_AFTER: datetime.timedelta = datetime.timedelta(minutes=1)
 """How old calendar data may be when the app is opened."""
 
-OAUTH_STATE_EXPIRY: datetime.timedelta = datetime.timedelta(minutes=10)
-"""Expiry time for OAuth state tokens."""
-
 # Time values
 DEFAULT_END_OF_DAY_TIME: datetime.time = datetime.time(23, 59)
 """Default time used for tasks without a schedule start time (end of day)."""

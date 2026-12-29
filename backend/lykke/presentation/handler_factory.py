@@ -14,7 +14,7 @@ from lykke.application.commands.calendar import (
 from lykke.application.commands.day import AddAlarmToDayHandler, UpdateDayHandler
 from lykke.application.commands.day.reschedule_day import RescheduleDayHandler
 from lykke.application.commands.day.schedule_day import ScheduleDayHandler
-from lykke.application.commands.google import HandleGoogleLoginCallbackHandler
+from lykke.application.commands.google import ConnectGoogleHandler, DisconnectGoogleHandler
 from lykke.application.commands.message import ProcessChatMessageHandler
 from lykke.application.commands.notifications import (
     CalendarEntryNotificationHandler,
@@ -264,10 +264,22 @@ def _build_send_push_notification_handler(
     )
 
 
-def _build_google_login_callback_handler(
+def _build_connect_google_handler(
     factory: CommandHandlerFactory,
-) -> HandleGoogleLoginCallbackHandler:
-    return HandleGoogleLoginCallbackHandler(
+) -> ConnectGoogleHandler:
+    return ConnectGoogleHandler(
+        user=factory.user,
+        uow_factory=factory.uow_factory,
+        command_factory=factory,
+        gateway_factory=factory,
+        repository_factory=factory.ro_repo_factory,
+    )
+
+
+def _build_disconnect_google_handler(
+    factory: CommandHandlerFactory,
+) -> DisconnectGoogleHandler:
+    return DisconnectGoogleHandler(
         user=factory.user,
         uow_factory=factory.uow_factory,
         command_factory=factory,
@@ -357,7 +369,8 @@ DEFAULT_COMMAND_HANDLER_REGISTRY: dict[
     SyncCalendarHandler: _build_sync_calendar_handler,
     SyncAllCalendarsHandler: _build_sync_all_calendars_handler,
     SendPushNotificationHandler: _build_send_push_notification_handler,
-    HandleGoogleLoginCallbackHandler: _build_google_login_callback_handler,
+    ConnectGoogleHandler: _build_connect_google_handler,
+    DisconnectGoogleHandler: _build_disconnect_google_handler,
     SmartNotificationHandler: _build_smart_notification_handler,
     CalendarEntryNotificationHandler: _build_calendar_entry_notification_handler,
     MorningOverviewHandler: _build_morning_overview_handler,
@@ -460,8 +473,13 @@ class CommandHandlerFactory:
 
     @overload
     def create(
-        self, handler_class: type[HandleGoogleLoginCallbackHandler]
-    ) -> HandleGoogleLoginCallbackHandler: ...
+        self, handler_class: type[ConnectGoogleHandler]
+    ) -> ConnectGoogleHandler: ...
+
+    @overload
+    def create(
+        self, handler_class: type[DisconnectGoogleHandler]
+    ) -> DisconnectGoogleHandler: ...
 
     @overload
     def create(

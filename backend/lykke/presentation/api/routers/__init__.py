@@ -9,7 +9,6 @@ from . import (
     day_templates,
     days,
     factoids,
-    google,
     me,
     push_notifications,
     push_subscriptions,
@@ -31,14 +30,6 @@ public_router = APIRouter()
 public_router.include_router(auth.public_router, prefix="/auth", tags=["auth"])
 
 router.include_router(auth.router, prefix="/auth", tags=["auth"])
-router.include_router(
-    google.router,
-    prefix="/google",
-    tags=[
-        "google",
-        "auth",
-    ],
-)
 router.include_router(
     me.router,
     prefix="/me",

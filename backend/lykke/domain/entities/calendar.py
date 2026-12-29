@@ -61,6 +61,29 @@ class CalendarEntity(BaseEntityObject[CalendarUpdateObject, "CalendarUpdatedEven
             and self.auth_token_id is not None
         )
 
+    @property
+    def is_syncing_fine(self) -> bool:
+        """Whether this calendar is in use and its last sync worked."""
+        return self.can_sync and self.sync_error is None
+
+    def connect(self, auth_token_id: UUID) -> CalendarEntity:
+        """Use this sign-in from now on, starting with a sync right away."""
+        return self._with_sync_state(
+            auth_token_id=auth_token_id,
+            next_sync_at=None,
+            sync_error=None,
+            sync_failures=0,
+        )
+
+    def disconnect(self) -> CalendarEntity:
+        """Stop syncing and let go of the sign-in. Events stay."""
+        return self._with_sync_state(
+            auth_token_id=None,
+            sync_enabled=False,
+            sync_error=None,
+            sync_failures=0,
+        )
+
     def is_sync_due(self, now: datetime, max_age: timedelta | None = None) -> bool:
         """Whether it's time to sync, or the data is older than max_age.
 

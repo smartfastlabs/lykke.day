@@ -1,11 +1,16 @@
-"""Google command handlers."""
+"""Google command handlers. Only the `lykke` command uses these, never the API."""
 
-from .handle_google_login_callback import (
-    HandleGoogleLoginCallbackCommand,
-    HandleGoogleLoginCallbackHandler,
+from .connect_google import (
+    ConnectGoogleCommand,
+    ConnectGoogleHandler,
+    ConnectGoogleResult,
 )
+from .disconnect_google import DisconnectGoogleCommand, DisconnectGoogleHandler
 
 __all__ = [
-    "HandleGoogleLoginCallbackCommand",
-    "HandleGoogleLoginCallbackHandler",
+    "ConnectGoogleCommand",
+    "ConnectGoogleHandler",
+    "ConnectGoogleResult",
+    "DisconnectGoogleCommand",
+    "DisconnectGoogleHandler",
 ]

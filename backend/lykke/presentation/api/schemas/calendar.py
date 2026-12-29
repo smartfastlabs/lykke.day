@@ -32,7 +32,6 @@ class CalendarUpdateSchema(BaseSchema):
     """API schema for Calendar update requests."""
 
     name: str | None = None
-    auth_token_id: UUID | None = None
     default_event_category: EventCategory | None = None
     sync_enabled: bool | None = None
 
