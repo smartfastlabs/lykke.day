@@ -108,7 +108,6 @@ class UserUpdateObject(BaseUpdateObject):
     """Update object for User entity."""
 
     name: str | None = None
-    phone_number: str | None = None
     settings_update: UserSettingUpdate | None = None
 
 

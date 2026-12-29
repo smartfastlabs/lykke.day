@@ -35,10 +35,10 @@ from .google import (
     HandleGoogleLoginCallbackResult,
 )
 from .message import (
-    ProcessInboundSmsCommand,
-    ProcessInboundSmsHandler,
-    ReceiveSmsMessageCommand,
-    ReceiveSmsMessageHandler,
+    ProcessChatMessageCommand,
+    ProcessChatMessageHandler,
+    ReceiveChatMessageCommand,
+    ReceiveChatMessageHandler,
 )
 from .notifications import (
     CalendarEntryNotificationCommand,
@@ -88,10 +88,10 @@ __all__ = [
     "HandleGoogleLoginCallbackResult",
     "ProcessBrainDumpCommand",
     "ProcessBrainDumpHandler",
-    "ProcessInboundSmsCommand",
-    "ProcessInboundSmsHandler",
-    "ReceiveSmsMessageCommand",
-    "ReceiveSmsMessageHandler",
+    "ProcessChatMessageCommand",
+    "ProcessChatMessageHandler",
+    "ReceiveChatMessageCommand",
+    "ReceiveChatMessageHandler",
     "RecordRoutineActionCommand",
     "RecordRoutineActionHandler",
     "RecordTaskActionCommand",

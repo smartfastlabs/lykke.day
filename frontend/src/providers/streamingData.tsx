@@ -29,6 +29,7 @@ import {
   alarmAPI,
   authAPI,
   brainDumpAPI,
+  messageAPI,
   routineAPI,
   TaskActionPayload,
   taskAPI,
@@ -110,7 +111,7 @@ interface StreamingDataContextValue {
   ) => Promise<void>;
   removeBrainDump: (itemId: string) => Promise<void>;
   loadNotifications: () => Promise<void>;
-  loadMessages: () => Promise<void>;
+  sendMessage: (content: string) => Promise<void>;
   updateEventAttendanceStatus: (
     event: Event,
     status: import("@/types/api").CalendarEntryAttendanceStatus | null,
@@ -216,8 +217,6 @@ export function StreamingDataProvider(props: ParentProps) {
     [],
   );
   const [notificationsLoading, setNotificationsLoading] = createSignal(false);
-  const [messages, setMessages] = createSignal<Message[]>([]);
-  const [messagesLoading, setMessagesLoading] = createSignal(false);
   const [lastProcessedTimestamp, setLastProcessedTimestamp] = createSignal<
     string | null
   >(null);
@@ -457,6 +456,8 @@ export function StreamingDataProvider(props: ParentProps) {
 
   // Derived values from the store
   const dayContext = createMemo(() => dayContextStore.data);
+  const messages = createMemo(() => dayContextStore.data?.messages ?? []);
+  const messagesLoading = () => isPartLoading("messages");
   const tasks = createMemo(() => dayContextStore.data?.tasks ?? []);
   const isPartLoading = (part: DayContextPartKey): boolean =>
     dayContextLoading[part];
@@ -1084,7 +1085,6 @@ export function StreamingDataProvider(props: ParentProps) {
     );
     updateBrainDumpsLocally(normalized);
     setNotifications(context?.push_notifications ?? []);
-    setMessages(context?.messages ?? []);
   };
 
   const addReminder = async (name: string): Promise<void> => {
@@ -1309,18 +1309,15 @@ export function StreamingDataProvider(props: ParentProps) {
     }
   };
 
-  const loadMessages = async () => {
-    if (messagesLoading()) {
-      return;
-    }
-    setMessagesLoading(true);
-    try {
-      setMessages(dayContextStore.data?.messages ?? []);
-    } catch (err) {
-      console.error("StreamingDataProvider: Failed to load messages", err);
-    } finally {
-      setMessagesLoading(false);
-    }
+  const sendMessage = async (content: string): Promise<void> => {
+    const message = await messageAPI.send(content);
+    setDayContextStore((current) => {
+      // Live updates may have delivered it already.
+      if (!current.data || messages().some((m) => m.id === message.id)) {
+        return current;
+      }
+      return { data: { ...current.data, messages: [...messages(), message] } };
+    });
   };
 
   const subscribeToTopic = (
@@ -1429,7 +1426,7 @@ export function StreamingDataProvider(props: ParentProps) {
     updateBrainDumpStatus,
     removeBrainDump,
     loadNotifications,
-    loadMessages,
+    sendMessage,
     updateEventAttendanceStatus,
     subscribeToTopic,
     unsubscribeFromTopic,

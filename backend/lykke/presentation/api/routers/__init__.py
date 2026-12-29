@@ -20,7 +20,6 @@ from . import (
     tasks,
     time_block_definitions,
     triggers,
-    twilio,
     usecase_config,
     user_check_ins,
 )
@@ -31,7 +30,6 @@ public_router = APIRouter()
 
 public_router.include_router(auth.public_router, prefix="/auth", tags=["auth"])
 public_router.include_router(google.webhook_router, prefix="/google", tags=["google"])
-public_router.include_router(twilio.router, prefix="/twilio", tags=["twilio"])
 
 router.include_router(auth.router, prefix="/auth", tags=["auth"])
 router.include_router(

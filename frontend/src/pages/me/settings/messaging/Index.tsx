@@ -76,8 +76,8 @@ const MessagingConfigPage: Component = () => {
             Acknowledgment replies
           </h2>
           <p class="text-sm text-gray-600">
-            Control whether Lykke sends a brief SMS confirmation when it takes
-            action on your inbound messages.
+            Control whether Lykke confirms in the chat when it takes action on
+            your messages.
           </p>
         </div>
 

@@ -1,7 +1,7 @@
 import type { AlarmPreset } from "./utils";
 
 export type LLMProvider = "anthropic" | "openai";
-export type CalendarEntryNotificationChannel = "PUSH" | "TEXT" | "KIOSK_ALARM";
+export type CalendarEntryNotificationChannel = "PUSH" | "KIOSK_ALARM";
 
 export interface CalendarEntryNotificationRule {
   channel: CalendarEntryNotificationChannel;

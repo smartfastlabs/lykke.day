@@ -14,10 +14,10 @@ class WorkersToScheduleProtocol(Protocol):
         """Schedule post-commit processing for a brain dump item."""
         pass
 
-    def schedule_process_inbound_sms_message(
+    def schedule_process_chat_message(
         self, *, user_id: UUID, message_id: UUID
     ) -> None:
-        """Schedule post-commit processing for an inbound SMS message."""
+        """Schedule post-commit processing for a chat message."""
         pass
 
     async def flush(self) -> None:
@@ -34,7 +34,7 @@ class NoOpWorkersToSchedule:
         """No-op."""
         _ = (user_id, day_date, item_id)
 
-    def schedule_process_inbound_sms_message(
+    def schedule_process_chat_message(
         self, *, user_id: UUID, message_id: UUID
     ) -> None:
         """No-op."""

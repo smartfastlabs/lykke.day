@@ -24,7 +24,6 @@ class UserEntity(BaseEntityObject[UserUpdateObject, "UserUpdatedEvent"]):
     """
 
     name: str | None = None
-    phone_number: str | None = None
     settings: value_objects.UserSetting = field(
         default_factory=value_objects.UserSetting
     )

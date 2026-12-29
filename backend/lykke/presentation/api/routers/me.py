@@ -30,6 +30,10 @@ from lykke.application.commands.day import (
     UpdateAlarmStatusCommand,
     UpdateAlarmStatusHandler,
 )
+from lykke.application.commands.message import (
+    ReceiveChatMessageCommand,
+    ReceiveChatMessageHandler,
+)
 from lykke.application.commands.user import UpdateUserCommand, UpdateUserHandler
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.application.llm import render_general_system_prompt
@@ -60,11 +64,16 @@ from lykke.presentation.api.schemas import (
     UserUpdateSchema,
 )
 from lykke.presentation.api.schemas.admin import DomainEventSchema
+from lykke.presentation.api.schemas.message import (
+    MessageSchema,
+    SendMessageRequestSchema,
+)
 from lykke.presentation.api.schemas.mappers import (
     map_alarm_to_schema,
     map_brain_dump_to_schema,
     map_calendar_entry_to_schema,
     map_day_to_schema,
+    map_message_to_schema,
     map_routine_to_schema,
     map_task_to_schema,
     map_user_to_schema,
@@ -169,7 +178,6 @@ async def update_current_user_profile(
 
     update_object = UserUpdateObject(
         name=update_data.name,
-        phone_number=update_data.phone_number,
         settings_update=settings_update,
     )
     updated_user = await handler.handle(
@@ -508,6 +516,24 @@ async def remove_brain_dump_from_today(
     date = get_current_date(user.settings.timezone)
     item = await handler.handle(DeleteBrainDumpCommand(date=date, item_id=item_id))
     return map_brain_dump_to_schema(item)
+
+
+# ============================================================================
+# Chat
+# ============================================================================
+
+
+@router.post("/messages", response_model=MessageSchema, status_code=201)
+async def send_message(
+    data: SendMessageRequestSchema,
+    handler: Annotated[
+        ReceiveChatMessageHandler,
+        Depends(create_command_handler(ReceiveChatMessageHandler)),
+    ],
+) -> MessageSchema:
+    """Send the assistant a message. Its reply arrives through live updates."""
+    message = await handler.handle(ReceiveChatMessageCommand(content=data.content))
+    return map_message_to_schema(message)
 
 
 # ============================================================================

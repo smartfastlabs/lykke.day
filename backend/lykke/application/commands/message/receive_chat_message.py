@@ -1,47 +1,39 @@
-"""Command to store inbound SMS messages."""
+"""Command to store a message sent from the app."""
 
 from dataclasses import dataclass
-from typing import Any
 
 from loguru import logger
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.worker_schedule import get_current_workers_to_schedule
+from lykke.core.utils.dates import get_current_date
 from lykke.domain import value_objects
 from lykke.domain.entities import MessageEntity
 from lykke.domain.events.ai_chat_events import MessageReceivedEvent
 
 
 @dataclass(frozen=True)
-class ReceiveSmsMessageCommand(Command):
-    """Command to persist an inbound SMS message."""
+class ReceiveChatMessageCommand(Command):
+    """Command to save a message and have the assistant answer it."""
 
-    from_number: str
-    to_number: str | None
-    body: str
-    payload: dict[str, Any]
+    content: str
 
 
-class ReceiveSmsMessageHandler(
-    BaseCommandHandler[ReceiveSmsMessageCommand, MessageEntity]
+class ReceiveChatMessageHandler(
+    BaseCommandHandler[ReceiveChatMessageCommand, MessageEntity]
 ):
-    """Persist an inbound SMS message and emit domain events."""
+    """Save a message from the user, and schedule the assistant once it is stored."""
 
-    async def handle(self, command: ReceiveSmsMessageCommand) -> MessageEntity:
-        """Store the inbound message and emit domain events."""
+    async def handle(self, command: ReceiveChatMessageCommand) -> MessageEntity:
+        """Store the message and emit domain events."""
         async with self.new_uow() as uow:
             message = MessageEntity(
                 user_id=self.user.id,
                 role=value_objects.MessageRole.USER,
-                type=value_objects.MessageType.SMS_INBOUND,
-                content=command.body,
-                meta={
-                    "provider": "twilio",
-                    "from_number": command.from_number,
-                    "to_number": command.to_number,
-                    "payload": command.payload,
-                },
-                triggered_by="sms_inbound",
+                type=value_objects.MessageType.CHAT_INBOUND,
+                content=command.content,
+                triggered_by="chat",
+                date=get_current_date(self.user.settings.timezone),
             )
             message.create()
             message.add_event(
@@ -52,19 +44,16 @@ class ReceiveSmsMessageHandler(
                     content_preview=message.get_content_preview(),
                 )
             )
-
             uow.add(message)
 
             workers_to_schedule = get_current_workers_to_schedule()
             if workers_to_schedule is None:
                 logger.warning(
-                    f"No post-commit worker scheduler available for user {self.user.id} message {message.id}",
+                    f"No post-commit worker scheduler available for message {message.id}",
                 )
                 return message
-
-            workers_to_schedule.schedule_process_inbound_sms_message(
+            workers_to_schedule.schedule_process_chat_message(
                 user_id=self.user.id,
                 message_id=message.id,
             )
-
             return message

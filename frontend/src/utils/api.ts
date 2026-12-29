@@ -22,6 +22,7 @@ import {
   Alarm,
   BrainDump,
   PushNotification,
+  Message,
   Factoid,
   Tactic,
   Trigger,
@@ -735,7 +736,7 @@ export const usecaseConfigAPI = {
 
   // Typed methods for messaging usecase
   getMessagingConfig: (): Promise<MessagingUseCaseConfig> =>
-    getUseCaseConfigOrDefault<MessagingUseCaseConfig>("process_inbound_sms", {
+    getUseCaseConfigOrDefault<MessagingUseCaseConfig>("process_chat_message", {
       user_amendments: [],
       send_acknowledgment: true,
     }),
@@ -743,13 +744,21 @@ export const usecaseConfigAPI = {
   updateMessagingConfig: (
     config: MessagingUseCaseConfig,
   ): Promise<MessagingUseCaseConfig> =>
-    fetchData<MessagingUseCaseConfig>("/api/usecase-configs/process_inbound_sms", {
+    fetchData<MessagingUseCaseConfig>("/api/usecase-configs/process_chat_message", {
       method: "PUT",
       body: JSON.stringify(config),
     }),
 
   getMessagingLLMSnapshotPreview: (): Promise<LLMRunResultSnapshot | null> =>
-    getUseCaseLLMSnapshotPreviewOrNull("process_inbound_sms"),
+    getUseCaseLLMSnapshotPreviewOrNull("process_chat_message"),
+};
+
+export const messageAPI = {
+  send: (content: string): Promise<Message> =>
+    fetchData<Message>("/api/me/messages", {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
 };
 
 export const routineAPI = {

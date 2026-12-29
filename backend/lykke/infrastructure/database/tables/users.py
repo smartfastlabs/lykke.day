@@ -17,7 +17,6 @@ class User(Base):
 
     id = Column(PGUUID, primary_key=True)
     name = Column(String, nullable=True)
-    phone_number = Column(String, nullable=True, unique=True, index=True)
     hashed_password = Column(String(length=1024), nullable=True)
     settings = Column(JSONB)  # UserSetting as JSONB
     created_at = Column(DateTime, nullable=False)

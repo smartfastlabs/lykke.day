@@ -42,7 +42,6 @@ def _user_row_to_entity(row: dict[str, Any]) -> UserEntity:
     data: dict[str, Any] = {
         "id": row["id"],
         "name": row.get("name"),
-        "phone_number": row.get("phone_number"),
         "settings": settings,
         "created_at": row.get("created_at") or datetime.now(UTC),
         "updated_at": row.get("updated_at"),
@@ -55,7 +54,6 @@ def _user_entity_to_row(user: UserEntity) -> dict[str, Any]:
     return {
         "id": user.id,
         "name": user.name,
-        "phone_number": user.phone_number,
         "settings": dataclass_to_json_dict(user.settings),
         "created_at": user.created_at or datetime.now(UTC),
         "updated_at": user.updated_at,
@@ -85,15 +83,6 @@ class UnauthenticatedIdentityAccess(UnauthenticatedIdentityAccessProtocol):
         engine = get_engine()
         async with engine.connect() as conn:
             result = await conn.execute(select(users_tbl).where(users_tbl.c.id == user_id))
-            row = result.mappings().first()
-            return _user_row_to_entity(dict(row)) if row is not None else None
-
-    async def get_user_by_phone_number(self, phone_number: str) -> UserEntity | None:
-        engine = get_engine()
-        async with engine.connect() as conn:
-            result = await conn.execute(
-                select(users_tbl).where(users_tbl.c.phone_number == phone_number)
-            )
             row = result.mappings().first()
             return _user_row_to_entity(dict(row)) if row is not None else None
 

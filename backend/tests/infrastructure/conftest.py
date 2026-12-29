@@ -21,7 +21,6 @@ async def test_user():
     user = UserEntity(
         id=uid,
         name="Test",
-        phone_number=f"+1{uid.int % 10**10:010d}",
         settings=UserSetting(),
     )
     await identity_access.create_user(user)

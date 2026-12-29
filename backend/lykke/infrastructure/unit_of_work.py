@@ -897,7 +897,7 @@ def _should_emit_entity_change(entity: BaseEntityObject) -> bool:
     """Return True if entity should emit change stream events."""
     return isinstance(
         entity,
-        (TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity),
+        (TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity, MessageEntity),
     )
 
 

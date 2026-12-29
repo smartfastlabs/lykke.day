@@ -8,7 +8,6 @@ from inspect import get_annotations
 from typing import TYPE_CHECKING, Any, cast
 
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
-from lykke.application.gateways.sms_provider_protocol import SMSProviderProtocol
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.application.unit_of_work import ReadOnlyRepositories
 
@@ -101,18 +100,6 @@ class BaseHandler:
     @web_push_gateway.setter
     def web_push_gateway(self, gateway: WebPushGatewayProtocol) -> None:
         self._gateway_overrides[WebPushGatewayProtocol] = gateway
-
-    @property
-    def sms_gateway(self) -> SMSProviderProtocol:
-        """Return the configured SMS gateway."""
-        return cast(
-            "SMSProviderProtocol",
-            self._get_gateway(SMSProviderProtocol),
-        )
-
-    @sms_gateway.setter
-    def sms_gateway(self, gateway: SMSProviderProtocol) -> None:
-        self._gateway_overrides[SMSProviderProtocol] = gateway
 
     def _get_gateway(self, dependency_type: type[object]) -> object:
         if dependency_type in self._gateway_overrides:

@@ -24,9 +24,6 @@ class UnauthenticatedIdentityAccessProtocol(Protocol):
     async def get_user_by_id(self, user_id: UUID) -> UserEntity | None:
         ...
 
-    async def get_user_by_phone_number(self, phone_number: str) -> UserEntity | None:
-        ...
-
     async def create_user(self, user: UserEntity) -> UserEntity:
         ...
 

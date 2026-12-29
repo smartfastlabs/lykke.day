@@ -51,7 +51,7 @@ class _WorkersToSchedule:
             }
         )
 
-    def schedule_process_inbound_sms_message(
+    def schedule_process_chat_message(
         self, *, user_id: object, message_id: object
     ) -> None:
         _ = (user_id, message_id)

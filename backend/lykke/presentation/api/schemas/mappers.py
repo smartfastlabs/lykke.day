@@ -536,7 +536,6 @@ def map_user_to_schema(user: UserEntity) -> UserSchema:
     return UserSchema(
         id=user.id,
         name=user.name,
-        phone_number=user.phone_number,
         settings=settings_schema,
         created_at=user.created_at,
         updated_at=user.updated_at,

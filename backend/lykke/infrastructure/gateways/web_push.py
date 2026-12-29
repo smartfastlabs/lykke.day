@@ -14,7 +14,7 @@ from lykke.domain.entities import PushSubscriptionEntity
 wp = WebPush(
     public_key=settings.VAPID_PUBLIC_KEY.encode("utf-8"),
     private_key=settings.VAPID_SECRET_KEY.encode("utf-8"),
-    subscriber="todd@smartfast.com",
+    subscriber=settings.VAPID_CONTACT_EMAIL,
 )
 
 

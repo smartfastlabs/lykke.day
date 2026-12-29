@@ -1,6 +1,7 @@
-"""LLM-driven processing for inbound SMS messages.
+"""The assistant's side of the chat: turn a message into actions and a reply.
 
-Triggered asynchronously after an inbound SMS is persisted.
+Runs in the background once the message has been saved. Replies reach open apps
+through live updates.
 """
 
 from __future__ import annotations
@@ -27,13 +28,13 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
 from lykke.application.gateways.llm_protocol import LLMTool
-from lykke.application.gateways.sms_provider_protocol import SMSProviderProtocol
 from lykke.application.llm import LLMHandlerMixin, LLMRunResult, UseCasePromptInput
 from lykke.application.queries.get_llm_prompt_context import (
     GetLLMPromptContextHandler,
     GetLLMPromptContextQuery,
 )
 from lykke.application.repositories import MessageRepositoryReadOnlyProtocol
+from lykke.core.utils.dates import get_current_date
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.domain import value_objects
 from lykke.domain.entities import MessageEntity, UserEntity
@@ -43,17 +44,23 @@ if TYPE_CHECKING:
     from datetime import date as dt_date, datetime
 
 
+NO_MODEL_REPLY = (
+    "I can't answer yet: pick an AI model for me in Settings first, then try again."
+)
+FAILED_REPLY = "Something went wrong and I couldn't handle that. Please try again."
+
+
 @dataclass(frozen=True)
-class ProcessInboundSmsCommand(Command):
-    """Command to process a stored inbound SMS message via LLM."""
+class ProcessChatMessageCommand(Command):
+    """Command to process a stored chat message message via LLM."""
 
     message_id: UUID
 
 
-class ProcessInboundSmsHandler(
-    LLMHandlerMixin, BaseCommandHandler[ProcessInboundSmsCommand, None]
+class ProcessChatMessageHandler(
+    LLMHandlerMixin, BaseCommandHandler[ProcessChatMessageCommand, None]
 ):
-    """Process an inbound SMS message into follow-up actions (reply, task, alarm, etc.)."""
+    """Process a chat message into follow-up actions (reply, task, alarm, etc.)."""
 
     message_ro_repo: MessageRepositoryReadOnlyProtocol
     llm_gateway_factory: LLMGatewayFactoryProtocol
@@ -61,13 +68,13 @@ class ProcessInboundSmsHandler(
     create_adhoc_task_handler: CreateAdhocTaskHandler
     record_task_action_handler: RecordTaskActionHandler
     add_alarm_to_day_handler: AddAlarmToDayHandler
-    sms_gateway: SMSProviderProtocol
-    name = "process_inbound_sms"
-    template_usecase = "process_inbound_sms"
+    name = "process_chat_message"
+    template_usecase = "process_chat_message"
     _inbound_message: MessageEntity | None = None
     _send_acknowledgment = True
+    _has_replied = False
 
-    async def handle(self, command: ProcessInboundSmsCommand) -> None:
+    async def handle(self, command: ProcessChatMessageCommand) -> None:
         """Run LLM processing for an inbound message and apply actions."""
         try:
             message = await self.message_ro_repo.get(command.message_id)
@@ -82,19 +89,49 @@ class ProcessInboundSmsHandler(
             )
             return
 
-        from_number = message.meta.get("from_number")
-        if not isinstance(from_number, str) or not from_number.strip():
-            logger.debug(
-                f"Skipping inbound message {message.id}: missing from_number metadata"
-            )
+        self._inbound_message = message
+        if not self.user.settings.llm_provider:
+            await self._send_reply(NO_MODEL_REPLY)
             return
 
-        self._inbound_message = message
-        llm_run_result = await self.run_llm()
-        if llm_run_result is not None:
-            await self._record_llm_run_result(
-                message_id=message.id, result=llm_run_result
+        # Somebody is waiting for an answer, so a failure has to be visible to them.
+        try:
+            llm_run_result = await self.run_llm()
+        except Exception:  # pylint: disable=broad-except
+            logger.exception(f"Failed to answer message {message.id}")
+            llm_run_result = None
+        if llm_run_result is None:
+            if not self._has_replied:
+                await self._send_reply(FAILED_REPLY)
+            return
+        await self._record_llm_run_result(message_id=message.id, result=llm_run_result)
+
+    async def _send_reply(self, content: str) -> None:
+        """Save a reply; saving it is what delivers it to open apps."""
+        body = content.strip()
+        if not body or self._inbound_message is None:
+            return
+        reply = MessageEntity(
+            user_id=self.user.id,
+            role=value_objects.MessageRole.ASSISTANT,
+            type=value_objects.MessageType.CHAT_OUTBOUND,
+            content=body,
+            meta={"in_reply_to_message_id": str(self._inbound_message.id)},
+            triggered_by=self.name,
+            date=get_current_date(self.user.settings.timezone),
+        )
+        reply.create()
+        reply.add_event(
+            MessageSentEvent(
+                user_id=self.user.id,
+                message_id=reply.id,
+                role=reply.role.value,
+                content_preview=reply.get_content_preview(),
             )
+        )
+        async with self.new_uow() as uow:
+            uow.add(reply)
+        self._has_replied = True
 
     async def build_prompt_input(self, date: dt_date) -> UseCasePromptInput:
         if self._inbound_message is None:
@@ -159,46 +196,7 @@ class ProcessInboundSmsHandler(
         _ = current_time
         _ = llm_provider
 
-        from_number = inbound_message.meta.get("from_number")
-        if not isinstance(from_number, str) or not from_number.strip():
-            raise RuntimeError("Inbound message has no from_number")
-
         day_date = prompt_context.day.date
-
-        async def _send_sms(message: str) -> None:
-            body = message.strip()
-            if not body:
-                return
-
-            # Persist the outgoing message first, then send SMS.
-            async with self.new_uow() as uow:
-                outgoing = MessageEntity(
-                    user_id=self.user.id,
-                    role=value_objects.MessageRole.ASSISTANT,
-                    type=value_objects.MessageType.SMS_OUTBOUND,
-                    content=body,
-                    meta={
-                        "provider": "twilio",
-                        "to_number": from_number,
-                        "in_reply_to_message_id": str(inbound_message.id),
-                    },
-                    triggered_by="process_inbound_sms",
-                )
-                outgoing.create()
-                outgoing.add_event(
-                    MessageSentEvent(
-                        user_id=self.user.id,
-                        message_id=outgoing.id,
-                        role=outgoing.role.value,
-                        content_preview=outgoing.get_content_preview(),
-                    )
-                )
-                uow.add(outgoing)
-
-            try:
-                await self.sms_gateway.send_message(from_number, body)
-            except Exception as exc:  # pylint: disable=broad-except
-                logger.error(f"Failed sending SMS reply to {from_number}: {exc}")
 
         async def _maybe_send_acknowledgment(message: str | None) -> None:
             if not self._send_acknowledgment:
@@ -208,18 +206,15 @@ class ProcessInboundSmsHandler(
                     f"Expected acknowledgment message for inbound message {inbound_message.id}",
                 )
                 return
-            await _send_sms(message)
+            await self._send_reply(message)
 
-        async def reply(message: str | None = None) -> None:
-            """Reply to the user via SMS (optional message for no action).
+        async def reply(message: str) -> None:
+            """Reply to the user.
 
             Notes:
-            - Use when you want to respond or when no action is needed.
-            - Leave message empty to take no action.
+            - Use when you want to respond, or when no action is needed.
             """
-            if message is None or not message.strip():
-                return
-            await _send_sms(message)
+            await self._send_reply(message)
 
         async def ask_question(message: str) -> None:
             """Ask the user a follow-up question.
@@ -227,7 +222,7 @@ class ProcessInboundSmsHandler(
             Notes:
             - Use when you need more information.
             """
-            await _send_sms(message)
+            await self._send_reply(message)
 
         async def add_task(
             name: str,
@@ -240,10 +235,10 @@ class ProcessInboundSmsHandler(
             tags: list[value_objects.TaskTag] | None = None,
             message: str | None = None,
         ) -> None:
-            """Create a new task based on the inbound SMS.
+            """Create a new task based on the message.
 
             Notes:
-            - Use when the SMS contains a to-do or action.
+            - Use when the message contains a to-do or action.
             - category must be one of the TaskCategory enum values (UPPERCASE).
             - Time fields should be 24h format HH:MM.
             - Include an acknowledgment message when required.
@@ -270,7 +265,7 @@ class ProcessInboundSmsHandler(
             await _maybe_send_acknowledgment(message)
 
         async def add_reminder(reminder: str, message: str | None = None) -> None:
-            """Create a new reminder (task type REMINDER) based on the inbound SMS.
+            """Create a new reminder (task type REMINDER) based on the message.
 
             Notes:
             - Use for simple, quick reminders.
@@ -291,10 +286,10 @@ class ProcessInboundSmsHandler(
             action: Literal["complete", "punt"],
             message: str | None = None,
         ) -> None:
-            """Update an existing task when the inbound SMS implies a status change.
+            """Update an existing task when the message implies a status change.
 
             Notes:
-            - Use only when the SMS refers to an existing task.
+            - Use only when the message refers to an existing task.
             - action must be "complete" or "punt".
             - Never invent task IDs; only use IDs shown in the context.
             - Include an acknowledgment message when required.

@@ -15,7 +15,6 @@ from lykke.application.commands.notifications import (
     CalendarEntryNotificationHandler,
 )
 from lykke.application.repositories import (
-    MessageRepositoryReadOnlyProtocol,
     PushNotificationRepositoryReadOnlyProtocol,
 )
 from lykke.domain import value_objects
@@ -56,19 +55,10 @@ class _Recorder:
         self.commands.append(command)
 
 
-class _SmsGateway:
-    def __init__(self) -> None:
-        self.sent: list[tuple[str, str]] = []
-
-    async def send_message(self, phone_number: str, message: str) -> None:
-        self.sent.append((phone_number, message))
-
-
 def _build_user(
     user_id: UUID,
     *,
     timezone: str | None = "UTC",
-    phone_number: str | None = "+15555550100",
     rules: list[value_objects.CalendarEntryNotificationRule],
 ) -> UserEntity:
     settings = value_objects.UserSetting(
@@ -82,7 +72,6 @@ def _build_user(
     return UserEntity(
         id=user_id,
         name="Test",
-        phone_number=phone_number,
         settings=settings,
     )
 
@@ -152,14 +141,10 @@ async def test_calendar_entry_push_sends_notification() -> None:
     )
     allow(push_notification_repo).search.and_return([])
 
-    message_repo = create_repo_double(MessageRepositoryReadOnlyProtocol)
-    allow(message_repo).search.and_return([])
-
     ro_repos = create_read_only_repos_double(
         calendar_entry_repo=calendar_entry_repo,
         push_subscription_repo=push_subscription_repo,
         push_notification_repo=push_notification_repo,
-        message_repo=message_repo,
     )
     uow = create_uow_double()
     uow_factory = create_uow_factory_double(uow)
@@ -171,7 +156,6 @@ async def test_calendar_entry_push_sends_notification() -> None:
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.send_push_notification_handler = recorder
-    handler.sms_gateway = _SmsGateway()
 
     await handler.handle(CalendarEntryNotificationCommand(user=user))
 
@@ -199,7 +183,7 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
             minutes_before=5,
         ),
         value_objects.CalendarEntryNotificationRule(
-            channel=value_objects.CalendarEntryNotificationChannel.TEXT,
+            channel=value_objects.CalendarEntryNotificationChannel.PUSH,
             minutes_before=5,
         ),
         value_objects.CalendarEntryNotificationRule(
@@ -229,9 +213,6 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
     )
     allow(push_notification_repo).search.and_return([])
 
-    message_repo = create_repo_double(MessageRepositoryReadOnlyProtocol)
-    allow(message_repo).search.and_return([])
-
     day_repo = create_day_repo_double()
     allow(day_repo).get.and_raise(AssertionError("Day repo should not be used"))
 
@@ -239,26 +220,22 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
         calendar_entry_repo=calendar_entry_repo,
         push_subscription_repo=push_subscription_repo,
         push_notification_repo=push_notification_repo,
-        message_repo=message_repo,
         day_repo=day_repo,
     )
     uow = create_uow_double()
     uow_factory = create_uow_factory_double(uow)
 
     recorder = _Recorder(commands=[])
-    sms_gateway = _SmsGateway()
     handler = CalendarEntryNotificationHandler(
         user=user,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.send_push_notification_handler = recorder
-    handler.sms_gateway = sms_gateway
 
     await handler.handle(CalendarEntryNotificationCommand(user=user))
 
     assert recorder.commands == []
-    assert sms_gateway.sent == []
     assert uow.added == []
 
 
@@ -278,7 +255,7 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
             minutes_before=5,
         ),
         value_objects.CalendarEntryNotificationRule(
-            channel=value_objects.CalendarEntryNotificationChannel.TEXT,
+            channel=value_objects.CalendarEntryNotificationChannel.PUSH,
             minutes_before=5,
         ),
         value_objects.CalendarEntryNotificationRule(
@@ -308,9 +285,6 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
     )
     allow(push_notification_repo).search.and_return([])
 
-    message_repo = create_repo_double(MessageRepositoryReadOnlyProtocol)
-    allow(message_repo).search.and_return([])
-
     day_repo = create_day_repo_double()
     allow(day_repo).get.and_raise(AssertionError("Day repo should not be used"))
 
@@ -318,26 +292,22 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
         calendar_entry_repo=calendar_entry_repo,
         push_subscription_repo=push_subscription_repo,
         push_notification_repo=push_notification_repo,
-        message_repo=message_repo,
         day_repo=day_repo,
     )
     uow = create_uow_double()
     uow_factory = create_uow_factory_double(uow)
 
     recorder = _Recorder(commands=[])
-    sms_gateway = _SmsGateway()
     handler = CalendarEntryNotificationHandler(
         user=user,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.send_push_notification_handler = recorder
-    handler.sms_gateway = sms_gateway
 
     await handler.handle(CalendarEntryNotificationCommand(user=user))
 
     assert recorder.commands == []
-    assert sms_gateway.sent == []
     assert uow.added == []
 
 
@@ -386,56 +356,10 @@ async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.send_push_notification_handler = recorder
-    handler.sms_gateway = _SmsGateway()
 
     await handler.handle(CalendarEntryNotificationCommand(user=user))
 
     assert recorder.commands == []
-
-
-@pytest.mark.asyncio
-@freeze_time("2026-02-01 10:00:00")
-async def test_calendar_entry_text_creates_message_and_sends_sms() -> None:
-    user_id = uuid4()
-    now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
-    entry = _build_entry(user_id, now + timedelta(minutes=10))
-    rules = [
-        value_objects.CalendarEntryNotificationRule(
-            channel=value_objects.CalendarEntryNotificationChannel.TEXT,
-            minutes_before=10,
-        )
-    ]
-    user = _build_user(user_id, rules=rules)
-
-    calendar_entry_repo = create_calendar_entry_repo_double()
-    _allow_calendar_entry_search(calendar_entry_repo, now.date(), entry)
-
-    message_repo = create_repo_double(MessageRepositoryReadOnlyProtocol)
-    allow(message_repo).search.and_return([])
-
-    ro_repos = create_read_only_repos_double(
-        calendar_entry_repo=calendar_entry_repo,
-        message_repo=message_repo,
-    )
-    uow = create_uow_double()
-    uow_factory = create_uow_factory_double(uow)
-    sms_gateway = _SmsGateway()
-
-    handler = CalendarEntryNotificationHandler(
-        user=user,
-        uow_factory=uow_factory,
-        repository_factory=_RepositoryFactory(ro_repos),
-    )
-    handler.send_push_notification_handler = _Recorder(commands=[])
-    handler.sms_gateway = sms_gateway
-
-    await handler.handle(CalendarEntryNotificationCommand(user=user))
-
-    assert sms_gateway.sent
-    assert uow.added
-    message = uow.added[0]
-    assert message.triggered_by is not None
-    assert message.triggered_by.startswith("calendar_entry_reminder:")
 
 
 @pytest.mark.asyncio
@@ -474,7 +398,6 @@ async def test_calendar_entry_kiosk_alarm_emits_event_without_persisting() -> No
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
-    handler.sms_gateway = _SmsGateway()
 
     await handler.handle(CalendarEntryNotificationCommand(user=user))
 

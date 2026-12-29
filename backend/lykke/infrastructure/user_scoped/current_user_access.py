@@ -34,7 +34,6 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
                 .where(users_tbl.c.id == self._user_id)
                 .values(
                     name=updated.name,
-                    phone_number=updated.phone_number,
                     settings=dataclass_to_json_dict(updated.settings),
                     updated_at=updated_at,
                 )

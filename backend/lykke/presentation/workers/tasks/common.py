@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         SyncCalendarHandler,
     )
     from lykke.application.commands.day import TriggerAlarmsForUserHandler
-    from lykke.application.commands.message import ProcessInboundSmsHandler
+    from lykke.application.commands.message import ProcessChatMessageHandler
     from lykke.application.commands.notifications import (
         CalendarEntryNotificationHandler,
         MorningOverviewHandler,
@@ -265,13 +265,13 @@ def get_process_brain_dump_handler(
     return factory.create(ProcessBrainDumpHandler)
 
 
-def get_process_inbound_sms_handler(
+def get_process_chat_message_handler(
     user: UserEntity,
     uow_factory: UnitOfWorkFactory,
     ro_repo_factory: ReadOnlyRepositoryFactory,
-) -> ProcessInboundSmsHandler:
-    """Get a ProcessInboundSmsHandler instance for a user."""
-    from lykke.application.commands.message import ProcessInboundSmsHandler
+) -> ProcessChatMessageHandler:
+    """Get a ProcessChatMessageHandler instance for a user."""
+    from lykke.application.commands.message import ProcessChatMessageHandler
     from lykke.presentation.handler_factory import CommandHandlerFactory
 
     factory = CommandHandlerFactory(
@@ -279,7 +279,7 @@ def get_process_inbound_sms_handler(
         ro_repo_factory=ro_repo_factory,
         uow_factory=uow_factory,
     )
-    return factory.create(ProcessInboundSmsHandler)
+    return factory.create(ProcessChatMessageHandler)
 
 
 def get_trigger_alarms_for_user_handler(

@@ -51,7 +51,6 @@ async def test_update_user_updates_fields_and_settings():
     handler.current_user_access = fake_access  # type: ignore[assignment]
 
     update_data = UserUpdateObject(
-        phone_number="(978) 844-4177",
         name="Sam",
         settings_update=UserSettingUpdate.from_dict(
             {"template_defaults": ["a", "b", "c", "d", "e", "f", "g"]}
@@ -60,7 +59,6 @@ async def test_update_user_updates_fields_and_settings():
 
     updated = await handler.handle(UpdateUserCommand(update_data=update_data))
 
-    assert updated.phone_number == "+19788444177"
     assert updated.name == "Sam"
     assert updated.settings.template_defaults == ["a", "b", "c", "d", "e", "f", "g"]
     assert fake_access.last_updated == updated
@@ -84,14 +82,12 @@ async def test_update_user_skips_none_fields():
     handler.current_user_access = fake_access  # type: ignore[assignment]
 
     update_data = UserUpdateObject(
-        phone_number=None,
         name=None,
         settings_update=None,
     )
 
     updated = await handler.handle(UpdateUserCommand(update_data=update_data))
 
-    assert updated.phone_number == user.phone_number
     assert updated.name == user.name
     assert updated.settings.template_defaults == user.settings.template_defaults
     assert fake_access.last_updated == updated

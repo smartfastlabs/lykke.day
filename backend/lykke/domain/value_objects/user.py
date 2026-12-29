@@ -13,7 +13,6 @@ class CalendarEntryNotificationChannel(str, Enum):
     """Notification delivery channel for calendar entry reminders."""
 
     PUSH = "PUSH"
-    TEXT = "TEXT"
     KIOSK_ALARM = "KIOSK_ALARM"
 
 
@@ -50,7 +49,7 @@ class CalendarEntryNotificationRule(BaseValueObject):
 def _default_calendar_entry_notification_rules() -> list[CalendarEntryNotificationRule]:
     return [
         CalendarEntryNotificationRule(
-            channel=CalendarEntryNotificationChannel.TEXT,
+            channel=CalendarEntryNotificationChannel.PUSH,
             minutes_before=10,
         ),
         CalendarEntryNotificationRule(

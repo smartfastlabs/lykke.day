@@ -1,5 +1,5 @@
 import { useParams } from "@solidjs/router";
-import { Component, Show, createMemo, onMount } from "solid-js";
+import { Component, Show, createMemo } from "solid-js";
 import SettingsPage from "@/components/shared/SettingsPage";
 import { useStreamingData } from "@/providers/streamingData";
 import type { Message } from "@/types/api";
@@ -26,11 +26,7 @@ const formatDateTime = (value: string): string => {
 
 const TodayMessageDetailPage: Component = () => {
   const params = useParams();
-  const { messages, messagesLoading, loadMessages } = useStreamingData();
-
-  onMount(() => {
-    void loadMessages();
-  });
+  const { messages, messagesLoading } = useStreamingData();
 
   const message = createMemo<Message | undefined>(() => {
     if (!params.id) return undefined;

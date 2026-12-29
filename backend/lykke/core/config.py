@@ -31,15 +31,10 @@ class Settings(BaseSettings):
     # The address you open Lykke at. Use https:// for anything beyond this machine.
     WEB_DOMAIN: str = "http://localhost:8888"
     DEBUG: bool = False
-    DEFAULT_PHONE_REGION: str = "US"
+    # Where push services can reach you if your notifications cause trouble.
+    VAPID_CONTACT_EMAIL: str = "owner@example.com"
     VAPID_SECRET_KEY: str = ""
     VAPID_PUBLIC_KEY: str = ""
-    TWILIO_ACCOUNT_SID: str = ""
-    TWILIO_AUTH_TOKEN: str = ""
-    TWILIO_FROM_NUMBER: str = ""
-    TWILIO_MESSAGING_SERVICE_SID: str = ""
-    SENDGRID_API_KEY: str = ""
-    SENDGRID_FROM_EMAIL: str = "noreply@lykke.day"
     GOOGLE_CREDENTIALS_JSON: str = ""
     ENVIRONMENT: str = "production"
     DATA_PATH: str = "../data"

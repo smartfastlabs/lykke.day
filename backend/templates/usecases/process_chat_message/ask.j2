@@ -1,11 +1,11 @@
-# Inbound SMS:
+# Message:
 - received_at: {{ fmt_datetime(inbound_message.created_at) }}
 - content: {{ inbound_message.content }}
 
 # Rules:
-- Choose the single best tool call to handle the user's inbound SMS.
+- Choose the single best tool call to handle the user's chat message.
 - If you need more information, call ask_question with a concise question.
-- Use reply when you want to respond without taking action. Leave message empty to take no action.
+- Use reply when you want to respond without taking action.
 {%- if send_acknowledgment is defined and not send_acknowledgment %}
 - Acknowledgment replies are disabled unless you need to ask a question.
 {%- endif %}

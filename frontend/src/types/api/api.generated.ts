@@ -58,26 +58,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/twilio/webhook/sms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Twilio Sms Webhook
-         * @description Webhook endpoint for inbound Twilio SMS messages.
-         */
-        post: operations["twilio_sms_webhook_twilio_webhook_sms_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -450,6 +430,26 @@ export interface paths {
          * @description Update a brain dump's status for today.
          */
         patch: operations["update_brain_dump_status_me_today_brain_dump__item_id__patch"];
+        trace?: never;
+    };
+    "/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Send the assistant a message. Its reply arrives through live updates.
+         */
+        post: operations["send_message_me_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me/today/routines": {
@@ -2109,7 +2109,7 @@ export interface components {
          * @description Notification delivery channel for calendar entry reminders.
          * @enum {string}
          */
-        CalendarEntryNotificationChannel: "PUSH" | "TEXT" | "KIOSK_ALARM";
+        CalendarEntryNotificationChannel: "PUSH" | "KIOSK_ALARM";
         /**
          * CalendarEntryNotificationRuleSchema
          * @description Schema for a single calendar entry notification rule.
@@ -3451,6 +3451,14 @@ export interface components {
             next_available_time?: string | null;
         };
         /**
+         * SendMessageRequestSchema
+         * @description API schema for sending a message.
+         */
+        SendMessageRequestSchema: {
+            /** Content */
+            content: string;
+        };
+        /**
          * StatusSignalGoalSchema
          * @description Goal guidance for a user status signal.
          */
@@ -3908,8 +3916,6 @@ export interface components {
             id: string;
             /** Name */
             name?: string | null;
-            /** Phone Number */
-            phone_number?: string | null;
             settings: components["schemas"]["UserSettingsSchema"];
             /**
              * Created At
@@ -3985,8 +3991,6 @@ export interface components {
         UserUpdateSchema: {
             /** Name */
             name?: string | null;
-            /** Phone Number */
-            phone_number?: string | null;
             settings?: components["schemas"]["UserSettingsUpdateSchema"] | null;
         };
         /** ValidationError */
@@ -4069,26 +4073,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    twilio_sms_webhook_twilio_webhook_sms_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
         };
@@ -4706,6 +4690,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrainDumpSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_me_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequestSchema"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSchema"];
                 };
             };
             /** @description Validation Error */

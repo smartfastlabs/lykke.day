@@ -8,7 +8,6 @@ from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProt
 from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
-from lykke.application.gateways.sms_provider_protocol import SMSProviderProtocol
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 
 if TYPE_CHECKING:
@@ -58,10 +57,6 @@ class GatewayFactoryProtocol(BaseFactory, Protocol):
     @property
     def web_push_gateway(self) -> WebPushGatewayProtocol:
         """Web push gateway."""
-
-    @property
-    def sms_gateway(self) -> SMSProviderProtocol:
-        """SMS provider gateway."""
 
     @property
     def llm_gateway_factory(self) -> LLMGatewayFactoryProtocol:

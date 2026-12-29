@@ -1,11 +1,11 @@
 """Message-related command handlers."""
 
-from .process_inbound_sms import ProcessInboundSmsCommand, ProcessInboundSmsHandler
-from .receive_sms import ReceiveSmsMessageCommand, ReceiveSmsMessageHandler
+from .process_chat_message import ProcessChatMessageCommand, ProcessChatMessageHandler
+from .receive_chat_message import ReceiveChatMessageCommand, ReceiveChatMessageHandler
 
 __all__ = [
-    "ProcessInboundSmsCommand",
-    "ProcessInboundSmsHandler",
-    "ReceiveSmsMessageCommand",
-    "ReceiveSmsMessageHandler",
+    "ProcessChatMessageCommand",
+    "ProcessChatMessageHandler",
+    "ReceiveChatMessageCommand",
+    "ReceiveChatMessageHandler",
 ]

@@ -1124,6 +1124,10 @@ def _entity_load_result_to_data(
         return map_day_to_schema(cast(DayEntity, result.entity)).model_dump(
             mode="json"
         )
+    if result.entity_type == "message":
+        return map_message_to_schema(cast(MessageEntity, result.entity)).model_dump(
+            mode="json"
+        )
     return {}
 
 

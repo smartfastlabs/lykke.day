@@ -29,6 +29,8 @@ export const buildChangeNotification = (
   const counts = new Map<string, number>();
 
   for (const change of changes) {
+    // Chat messages show up in the conversation itself.
+    if (change.entity_type === "message") continue;
     const key = `${getEntityLabel(change.entity_type)}|${getChangeVerb(
       change.change_type,
     )}`;

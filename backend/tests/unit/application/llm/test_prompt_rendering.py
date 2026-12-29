@@ -42,14 +42,13 @@ def test_render_context_prompt_serializes_llm_prompt_context() -> None:
     inbound_message = MessageEntity(
         user_id=user_id,
         role=value_objects.MessageRole.USER,
-        type=value_objects.MessageType.SMS_INBOUND,
-        content="Hello from SMS",
-        meta={"provider": "twilio", "from_number": "+15551234567"},
+        type=value_objects.MessageType.CHAT_INBOUND,
+        content="Hello from chat",
         created_at=current_time,
     )
 
     rendered = render_context_prompt(
-        usecase="process_inbound_sms",
+        usecase="process_chat_message",
         prompt_context=prompt_context,
         current_time=current_time,
         extra_template_vars={"inbound_message": inbound_message},

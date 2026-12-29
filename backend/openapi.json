@@ -125,26 +125,6 @@
         }
       }
     },
-    "/twilio/webhook/sms": {
-      "post": {
-        "tags": [
-          "twilio"
-        ],
-        "summary": "Twilio Sms Webhook",
-        "description": "Webhook endpoint for inbound Twilio SMS messages.",
-        "operationId": "twilio_sms_webhook_twilio_webhook_sms_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/logout": {
       "post": {
         "tags": [
@@ -1165,6 +1145,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BrainDumpSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/messages": {
+      "post": {
+        "tags": [
+          "auth",
+          "user"
+        ],
+        "summary": "Send Message",
+        "description": "Send the assistant a message. Its reply arrives through live updates.",
+        "operationId": "send_message_me_messages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageSchema"
                 }
               }
             }
@@ -5766,7 +5789,6 @@
         "type": "string",
         "enum": [
           "PUSH",
-          "TEXT",
           "KIOSK_ALARM"
         ],
         "title": "CalendarEntryNotificationChannel",
@@ -9659,6 +9681,22 @@
         "title": "RoutineSchema",
         "description": "API schema for Routine entity."
       },
+      "SendMessageRequestSchema": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "SendMessageRequestSchema",
+        "description": "API schema for sending a message."
+      },
       "StatusSignalGoalSchema": {
         "properties": {
           "text": {
@@ -11080,17 +11118,6 @@
             ],
             "title": "Name"
           },
-          "phone_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone Number"
-          },
           "settings": {
             "$ref": "#/components/schemas/UserSettingsSchema"
           },
@@ -11357,17 +11384,6 @@
               }
             ],
             "title": "Name"
-          },
-          "phone_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone Number"
           },
           "settings": {
             "anyOf": [

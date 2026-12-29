@@ -37,7 +37,6 @@ def setup_test_user_day_template():
         identity_access = UnauthenticatedIdentityAccess()
         test_user = UserEntity(
             name="Test",
-            phone_number=f"+1{uuid4().int % 10**10:010d}",
             settings=UserSetting(),
         )
         await identity_access.create_user(test_user)

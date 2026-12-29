@@ -15,8 +15,8 @@ class MessageType(str, Enum):
     """Type of message (channel/direction)."""
 
     UNKNOWN = "UNKNOWN"
-    SMS_INBOUND = "SMS_INBOUND"
-    SMS_OUTBOUND = "SMS_OUTBOUND"
+    CHAT_INBOUND = "CHAT_INBOUND"
+    CHAT_OUTBOUND = "CHAT_OUTBOUND"
 
 
 class FactoidType(str, Enum):

@@ -71,7 +71,7 @@ class PreviewLLMSnapshotHandler(
         if query.usecase not in {
             "notification",
             "morning_overview",
-            "process_inbound_sms",
+            "process_chat_message",
             "user_status_use_case",
         }:
             return None
@@ -101,18 +101,17 @@ class PreviewLLMSnapshotHandler(
             }
         else:
             send_acknowledgment = await self._get_send_acknowledgment(query.usecase)
-            tools = self._build_inbound_sms_tools(send_acknowledgment)
+            tools = self._build_chat_tools(send_acknowledgment)
         if query.usecase in {"notification", "morning_overview"}:
             tools_prompt = render_tools_prompt(tools)
             extra_template_vars = {"tools_prompt": tools_prompt}
-        elif query.usecase == "process_inbound_sms":
+        elif query.usecase == "process_chat_message":
             tools_prompt = render_tools_prompt(tools)
             inbound_message = MessageEntity(
                 user_id=self.user.id,
                 role=value_objects.MessageRole.USER,
-                type=value_objects.MessageType.SMS_INBOUND,
+                type=value_objects.MessageType.CHAT_INBOUND,
                 content="Reminder: call the vet tomorrow at 9am.",
-                meta={"provider": "twilio", "from_number": "+15555550123"},
                 created_at=current_time,
             )
             extra_template_vars = {
@@ -256,15 +255,14 @@ class PreviewLLMSnapshotHandler(
         return [LLMTool(callback=decide_morning_overview)]
 
     @staticmethod
-    def _build_inbound_sms_tools(send_acknowledgment: bool) -> list[LLMTool]:
+    def _build_chat_tools(send_acknowledgment: bool) -> list[LLMTool]:
         _ = send_acknowledgment
 
-        async def reply(message: str | None = None) -> None:
-            """Reply to the user via SMS (optional message for no action).
+        async def reply(message: str) -> None:
+            """Reply to the user.
 
             Notes:
-            - Use when you want to respond or when no action is needed.
-            - Leave message empty to take no action.
+            - Use when you want to respond, or when no action is needed.
             """
             _ = message
             return None
@@ -289,10 +287,10 @@ class PreviewLLMSnapshotHandler(
             tags: list[value_objects.TaskTag] | None = None,
             message: str | None = None,
         ) -> None:
-            """Create a new task based on the inbound SMS.
+            """Create a new task based on the message.
 
             Notes:
-            - Use when the SMS contains a to-do or action.
+            - Use when the message contains a to-do or action.
             - category must be one of the TaskCategory enum values (UPPERCASE).
             - Time fields should be 24h format HH:MM.
             - Include an acknowledgment message when required.
@@ -311,7 +309,7 @@ class PreviewLLMSnapshotHandler(
             return None
 
         async def add_reminder(reminder: str, message: str | None = None) -> None:
-            """Create a new reminder (task type REMINDER) based on the inbound SMS.
+            """Create a new reminder (task type REMINDER) based on the message.
 
             Notes:
             - Use for simple, quick reminders.
@@ -325,10 +323,10 @@ class PreviewLLMSnapshotHandler(
             action: Literal["complete", "punt"],
             message: str | None = None,
         ) -> None:
-            """Update an existing task when the inbound SMS implies a status change.
+            """Update an existing task when the message implies a status change.
 
             Notes:
-            - Use only when the SMS refers to an existing task.
+            - Use only when the message refers to an existing task.
             - action must be "complete" or "punt".
             - Never invent task IDs; only use IDs shown in the context.
             - Include an acknowledgment message when required.

@@ -1,8 +1,10 @@
 """Message schema."""
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
+
+from pydantic import StringConstraints
 
 from .base import BaseEntitySchema, BaseSchema
 
@@ -21,7 +23,9 @@ class MessageSchema(BaseEntitySchema):
 class SendMessageRequestSchema(BaseSchema):
     """API schema for sending a message."""
 
-    content: str
+    content: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
+    ]
 
 
 class SendMessageResponseSchema(BaseSchema):

@@ -22,7 +22,7 @@ from .common import (
     get_identity_access,
     get_morning_overview_handler,
     get_process_brain_dump_handler,
-    get_process_inbound_sms_handler,
+    get_process_chat_message_handler,
     get_read_only_repository_factory,
     get_schedule_day_handler,
     get_smart_notification_handler,
@@ -32,7 +32,7 @@ from .common import (
     get_user_status_use_case_handler,
     get_unit_of_work_factory,
 )
-from .inbound_sms import process_inbound_sms_message_task
+from .chat import process_chat_message_task
 from .misc import example_triggered_task, heartbeat_task
 from .new_day import (
     emit_new_day_event_for_all_users_task,
@@ -87,7 +87,7 @@ __all__ = [
     "get_identity_access",
     "get_morning_overview_handler",
     "get_process_brain_dump_handler",
-    "get_process_inbound_sms_handler",
+    "get_process_chat_message_handler",
     "get_read_only_repository_factory",
     "get_schedule_day_handler",
     "get_smart_notification_handler",
@@ -101,7 +101,7 @@ __all__ = [
     "run_user_status_use_case_task",
     "heartbeat_task",
     "process_brain_dump_item_task",
-    "process_inbound_sms_message_task",
+    "process_chat_message_task",
     "register_worker_event_handlers",
     "resubscribe_calendar_task",
     "schedule_all_users_day_task",
