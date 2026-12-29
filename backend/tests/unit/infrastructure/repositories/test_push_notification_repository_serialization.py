@@ -12,7 +12,7 @@ from lykke.infrastructure.repositories.push_notification import (
 
 
 def test_push_notification_referenced_entities_json_serializable() -> None:
-    user = UserEntity(email="test@example.com", hashed_password="!")
+    user = UserEntity(name="Test")
     repo = PushNotificationRepository(user=user)
     user_id = uuid4()
     referenced_entities = [

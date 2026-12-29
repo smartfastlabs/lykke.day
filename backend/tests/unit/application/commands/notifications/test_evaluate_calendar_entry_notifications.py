@@ -81,8 +81,7 @@ def _build_user(
     )
     return UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         phone_number=phone_number,
         settings=settings,
     )

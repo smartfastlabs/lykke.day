@@ -34,7 +34,7 @@ if TYPE_CHECKING:
         TimeBlockCategory,
         TimeBlockType,
     )
-    from .user import UserSettingUpdate, UserStatus
+    from .user import UserSettingUpdate
 
 
 @dataclass(kw_only=True)
@@ -107,14 +107,9 @@ class RoutineDefinitionUpdateObject(BaseUpdateObject):
 class UserUpdateObject(BaseUpdateObject):
     """Update object for User entity."""
 
-    email: str | None = None
+    name: str | None = None
     phone_number: str | None = None
-    hashed_password: str | None = None
-    is_active: bool | None = None
-    is_superuser: bool | None = None
-    is_verified: bool | None = None
     settings_update: UserSettingUpdate | None = None
-    status: UserStatus | None = None
 
 
 @dataclass(kw_only=True)

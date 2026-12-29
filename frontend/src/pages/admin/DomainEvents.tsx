@@ -11,13 +11,6 @@ import SettingsPage from "@/components/shared/SettingsPage";
 import { DomainEventItem } from "@/utils/api";
 import { getWebSocketBaseUrl, getWebSocketProtocol } from "@/utils/config";
 
-function getCookie(name: string): string | undefined {
-  const value = `; ${document.cookie}`;
-  const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop()?.split(";").shift();
-  return undefined;
-}
-
 function formatEventType(eventType: string): string {
   const parts = eventType.split(".");
   return parts[parts.length - 1];
@@ -73,14 +66,7 @@ const DomainEventsPage: Component = () => {
   const connectWebSocket = () => {
     const protocol = getWebSocketProtocol();
     const baseUrl = getWebSocketBaseUrl();
-    const token = getCookie("lykke_auth");
-
-    // Build WebSocket URL - same pattern as days websocket
-    let wsUrl = `${protocol}//${baseUrl}/me/admin/domain-events`;
-    if (token) {
-      wsUrl += `?token=${encodeURIComponent(token)}`;
-    }
-    ws = new WebSocket(wsUrl);
+    ws = new WebSocket(`${protocol}//${baseUrl}/me/admin/domain-events`);
 
     ws.onopen = () => {
       setIsConnected(true);

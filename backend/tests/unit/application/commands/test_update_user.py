@@ -7,7 +7,6 @@ from lykke.domain.entities import UserEntity
 from lykke.domain.value_objects import (
     UserSetting,
     UserSettingUpdate,
-    UserStatus,
     UserUpdateObject,
 )
 from tests.support.dobles import (
@@ -37,8 +36,7 @@ class _FakeCurrentUserAccess:
 @pytest.mark.asyncio
 async def test_update_user_updates_fields_and_settings():
     user = UserEntity(
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double()
@@ -54,7 +52,7 @@ async def test_update_user_updates_fields_and_settings():
 
     update_data = UserUpdateObject(
         phone_number="(978) 844-4177",
-        status=UserStatus.NEW_LEAD,
+        name="Sam",
         settings_update=UserSettingUpdate.from_dict(
             {"template_defaults": ["a", "b", "c", "d", "e", "f", "g"]}
         ),
@@ -63,7 +61,7 @@ async def test_update_user_updates_fields_and_settings():
     updated = await handler.handle(UpdateUserCommand(update_data=update_data))
 
     assert updated.phone_number == "+19788444177"
-    assert updated.status == UserStatus.NEW_LEAD
+    assert updated.name == "Sam"
     assert updated.settings.template_defaults == ["a", "b", "c", "d", "e", "f", "g"]
     assert fake_access.last_updated == updated
 
@@ -71,8 +69,7 @@ async def test_update_user_updates_fields_and_settings():
 @pytest.mark.asyncio
 async def test_update_user_skips_none_fields():
     user = UserEntity(
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double()
@@ -88,13 +85,13 @@ async def test_update_user_skips_none_fields():
 
     update_data = UserUpdateObject(
         phone_number=None,
-        status=None,
+        name=None,
         settings_update=None,
     )
 
     updated = await handler.handle(UpdateUserCommand(update_data=update_data))
 
     assert updated.phone_number == user.phone_number
-    assert updated.status == user.status
+    assert updated.name == user.name
     assert updated.settings.template_defaults == user.settings.template_defaults
     assert fake_access.last_updated == updated

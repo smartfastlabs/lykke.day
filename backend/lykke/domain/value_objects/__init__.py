@@ -47,7 +47,6 @@ from .query import (
     PushSubscriptionQuery,
     RoutineDefinitionQuery,
     RoutineQuery,
-    SmsLoginCodeQuery,
     TacticQuery,
     TaskDefinitionQuery,
     TaskQuery,
@@ -55,7 +54,6 @@ from .query import (
     TriggerQuery,
     UseCaseConfigQuery,
     UserCheckInQuery,
-    UserQuery,
 )
 from .routine_definition import (
     DayOfWeek,
@@ -107,7 +105,6 @@ from .user import (
     StatusSignalGoal,
     UserSetting,
     UserSettingUpdate,
-    UserStatus,
 )
 from .user_check_in import CheckInScoreStats, UserCheckInSource
 
@@ -182,7 +179,6 @@ __all__ = [
     "RoutineDefinitionTask",
     "RoutineDefinitionUpdateObject",
     "RoutineQuery",
-    "SmsLoginCodeQuery",
     "SyncSubscription",
     "TacticQuery",
     "TacticUpdateObject",
@@ -207,9 +203,7 @@ __all__ = [
     "UseCaseConfigQuery",
     "UserCheckInQuery",
     "UserCheckInSource",
-    "UserQuery",
     "UserSetting",
     "UserSettingUpdate",
-    "UserStatus",
     "UserUpdateObject",
 ]

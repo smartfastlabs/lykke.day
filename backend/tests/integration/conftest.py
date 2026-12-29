@@ -41,20 +41,16 @@ async def create_test_user():
     """Factory to create unique test users."""
 
     async def _create_user(
-        email: str | None = None,
         phone_number: str | None = None,
         **kwargs,
     ) -> UserEntity:
-        """Create a test user with unique email and phone."""
-        if email is None:
-            email = f"test-{uuid4()}@example.com"
+        """Create a test user with a unique phone number."""
         if phone_number is None:
             phone_number = f"+1{uuid4().int % 10**10:010d}"
 
         user = UserEntity(
-            email=email,
+            name="Test",
             phone_number=phone_number,
-            hashed_password="test_hash",
             settings=kwargs.pop("settings", UserSetting()),
             **kwargs,
         )

@@ -39,14 +39,9 @@ class UpdateUserHandler(BaseCommandHandler[UpdateUserCommand, UserEntity]):
         update_data = command.update_data
         if update_data.phone_number is not None:
             update_data = UserUpdateObject(
-                email=update_data.email,
+                name=update_data.name,
                 phone_number=normalize_phone_number(update_data.phone_number),
-                hashed_password=update_data.hashed_password,
-                is_active=update_data.is_active,
-                is_superuser=update_data.is_superuser,
-                is_verified=update_data.is_verified,
                 settings_update=update_data.settings_update,
-                status=update_data.status,
             )
 
         # Apply updates using domain method (adds UserUpdatedEvent)

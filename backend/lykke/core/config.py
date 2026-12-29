@@ -28,6 +28,7 @@ def normalize_postgres_url(url: str) -> str:
 class Settings(BaseSettings):
     API_PREFIX: str = ""
     API_BASE_URL: str = "https://localhost:8080"
+    # The address you open Lykke at. Use https:// for anything beyond this machine.
     WEB_DOMAIN: str = "http://localhost:8888"
     DEBUG: bool = False
     DEFAULT_PHONE_REGION: str = "US"
@@ -40,12 +41,11 @@ class Settings(BaseSettings):
     SENDGRID_API_KEY: str = ""
     SENDGRID_FROM_EMAIL: str = "noreply@lykke.day"
     GOOGLE_CREDENTIALS_JSON: str = ""
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     DATA_PATH: str = "../data"
-    DATABASE_URL: str = "postgresql+psycopg://localhost/lykke"
+    DATABASE_URL: str = "postgresql+psycopg://lykke:password@localhost:5432/lykke_dev"
     REDIS_URL: str = "redis://localhost:6379"
     REDIS_MAX_CONNECTIONS: int = 50  # Maximum connections in the pool
-    SESSION_SECRET: str = ""
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = (
         "claude-sonnet-4-6"  # Default Sonnet; override via ANTHROPIC_MODEL env

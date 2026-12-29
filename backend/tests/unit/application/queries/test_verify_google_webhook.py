@@ -50,7 +50,7 @@ async def test_verify_google_webhook_returns_true_for_valid_token():
     allow(calendar_repo).get.with_args(calendar.id).and_return(calendar)
 
     ro_repos = create_read_only_repos_double(calendar_repo=calendar_repo)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = VerifyGoogleWebhookHandler(
         user=user,
         repository_factory=_RepositoryFactory(ro_repos),
@@ -89,7 +89,7 @@ async def test_verify_google_webhook_returns_false_for_missing_token():
     allow(calendar_repo).get.with_args(calendar.id).and_return(calendar)
 
     ro_repos = create_read_only_repos_double(calendar_repo=calendar_repo)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = VerifyGoogleWebhookHandler(
         user=user,
         repository_factory=_RepositoryFactory(ro_repos),

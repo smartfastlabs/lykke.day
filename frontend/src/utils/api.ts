@@ -86,7 +86,7 @@ async function fetchJSON<T>(
     }
     if (
       !suppressAuthRedirect &&
-      !["/login", "/register"].includes(window.location.pathname)
+      window.location.pathname !== "/login"
     ) {
       window.location.href = "/login";
     }
@@ -437,62 +437,20 @@ export const authAPI = {
     }
   },
 
-  login: async (email: string, password: string): Promise<void> => {
-    const formData = new URLSearchParams();
-    formData.append("username", email);
-    formData.append("password", password);
-
+  login: async (password: string): Promise<void> => {
     const response = await fetch("/api/auth/login", {
       method: "POST",
-      body: formData,
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      credentials: "include",
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new ApiRequestError(
-        errorData.detail || "Login failed",
-        response.status,
-        errorData.detail,
-      );
-    }
-  },
-
-  register: async (
-    email: string,
-    password: string,
-    phone_number: string,
-  ): Promise<unknown> => {
-    return fetchData("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email, password, phone_number }),
-      suppressAuthRedirect: true,
-    });
-  },
-
-  requestSmsCode: async (phone_number: string): Promise<void> => {
-    await fetchData<{ status: string }>("/api/auth/sms/request", {
-      method: "POST",
-      body: JSON.stringify({ phone_number }),
-      suppressAuthRedirect: true,
-    });
-  },
-
-  verifySmsCode: async (phone_number: string, code: string): Promise<void> => {
-    const response = await fetch("/api/auth/sms/verify", {
-      method: "POST",
-      body: JSON.stringify({ phone_number, code }),
+      body: JSON.stringify({ password }),
       headers: DEFAULT_HEADERS,
       credentials: "include",
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+      const errorData = (await response.json().catch(() => ({}))) as Partial<ApiError>;
       throw new ApiRequestError(
-        (errorData as ApiError).detail || "Invalid or expired code",
+        errorData.detail || "Unable to sign in",
         response.status,
-        (errorData as ApiError).detail,
+        errorData.detail,
       );
     }
   },
@@ -503,7 +461,8 @@ export const authAPI = {
       credentials: "include",
     });
 
-    if (!response.ok) {
+    // 401 means this device was already signed out.
+    if (!response.ok && response.status !== 401) {
       throw new ApiRequestError("Logout failed", response.status);
     }
   },
@@ -1035,19 +994,6 @@ export const calendarEntryAPI = {
     fetchData<import("@/types/api").Event>(`/api/calendar-entries/${id}`, {
       method: "PUT",
       body: JSON.stringify(patch),
-    }),
-};
-
-export const marketingAPI = {
-  requestEarlyAccess: (payload: {
-    email?: string;
-    phone_number?: string;
-  }): Promise<void> =>
-    fetchData<void>("/api/early-access", {
-      method: "POST",
-      body: JSON.stringify(payload),
-      suppressAuthRedirect: true,
-      suppressError: true,
     }),
 };
 

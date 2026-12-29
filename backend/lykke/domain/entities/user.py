@@ -17,15 +17,14 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class UserEntity(BaseEntityObject[UserUpdateObject, "UserUpdatedEvent"]):
-    """User entity compatible with fastapi-users."""
+    """The person this install belongs to.
 
-    email: str
+    Credentials are deliberately not part of the entity: background jobs load and
+    save users, and must never be able to write back a stale password hash.
+    """
+
+    name: str | None = None
     phone_number: str | None = None
-    hashed_password: str
-    status: value_objects.UserStatus = value_objects.UserStatus.ACTIVE
-    is_active: bool = True
-    is_superuser: bool = False
-    is_verified: bool = False
     settings: value_objects.UserSetting = field(
         default_factory=value_objects.UserSetting
     )

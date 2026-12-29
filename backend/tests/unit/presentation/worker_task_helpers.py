@@ -107,8 +107,7 @@ def build_user(
 ) -> UserEntity:
     return UserEntity(
         id=user_id,
-        email="user@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(
             llm_provider=llm_provider,
             morning_overview_time=morning_overview_time,

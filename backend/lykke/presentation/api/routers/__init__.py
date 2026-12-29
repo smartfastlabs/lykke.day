@@ -1,14 +1,13 @@
 from fastapi import APIRouter
 
 from . import (
-    auth_sms,
+    auth,
     brain_dump,
     calendar_entries,
     calendar_entry_series,
     calendars,
     day_templates,
     days,
-    early_access,
     factoids,
     google,
     me,
@@ -26,11 +25,15 @@ from . import (
     user_check_ins,
 )
 
+# Everything on `router` needs a signed-in device; app.py enforces that once for all of it.
 router = APIRouter()
-router.include_router(
-    early_access.router,
-    tags=["public"],
-)
+public_router = APIRouter()
+
+public_router.include_router(auth.public_router, prefix="/auth", tags=["auth"])
+public_router.include_router(google.webhook_router, prefix="/google", tags=["google"])
+public_router.include_router(twilio.router, prefix="/twilio", tags=["twilio"])
+
+router.include_router(auth.router, prefix="/auth", tags=["auth"])
 router.include_router(
     google.router,
     prefix="/google",
@@ -139,9 +142,4 @@ router.include_router(
 router.include_router(
     usecase_config.router,
     tags=["usecase-configs"],
-)
-router.include_router(
-    twilio.router,
-    prefix="/twilio",
-    tags=["twilio", "sms"],
 )

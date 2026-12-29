@@ -165,7 +165,7 @@ async def test_handle_google_login_callback_updates_auth_token_and_calendars(
     )
 
     handler = HandleGoogleLoginCallbackHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
         gateway_factory=_GatewayFactory(gateway),

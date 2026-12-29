@@ -25,7 +25,7 @@ class _RepositoryFactory:
 async def test_list_base_personalities_includes_defaults() -> None:
     """Ensure base personalities list includes expected slugs."""
     handler = ListBasePersonalitiesHandler(
-        user=UserEntity(id=uuid4(), email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=uuid4(), name="Test"),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
 

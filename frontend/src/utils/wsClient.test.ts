@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { createWsClient, type DomainEventEnvelope } from "./wsClient";
+import {
+  WS_SIGNED_OUT,
+  createWsClient,
+  type DomainEventEnvelope,
+} from "./wsClient";
 
 class ControllableWebSocket {
   static instances: ControllableWebSocket[] = [];
@@ -141,6 +145,19 @@ describe("wsClient", () => {
     ws2.simulateClose();
     await vi.advanceTimersByTimeAsync(2000);
     expect(ControllableWebSocket.instances.length).toBe(2);
+  });
+
+  it("stops reconnecting once the device was signed out", async () => {
+    const onSignedOut = vi.fn();
+    createWsClient({ url: "ws://example.test", onSignedOut }).connect();
+    const ws = ControllableWebSocket.instances[0];
+    ws.simulateOpen();
+
+    ws.onclose?.(new CloseEvent("close", { code: WS_SIGNED_OUT }));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+    expect(ControllableWebSocket.instances.length).toBe(1);
   });
 
   it("sendJson returns false when not open", () => {

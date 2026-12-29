@@ -36,7 +36,7 @@ from lykke.infrastructure.repository_factories import (
 )
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.api.routers.dependencies.user import (
-    get_current_user_from_token,
+    get_current_user,
 )
 from lykke.presentation.handler_factory import QueryHandlerFactory
 from lykke.presentation.workers.tasks.post_commit_workers import WorkersToSchedule
@@ -154,7 +154,7 @@ class DayContextPartHandlers:
 
 
 async def day_context_part_handlers_websocket(
-    user: Annotated[UserEntity, Depends(get_current_user_from_token)],
+    user: Annotated[UserEntity, Depends(get_current_user)],
     ro_repo_factory: Annotated[
         ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
     ],

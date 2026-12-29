@@ -45,8 +45,7 @@ async def test_preview_day_uses_provided_template():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
 
@@ -112,8 +111,7 @@ async def test_preview_day_falls_back_to_user_default_template():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
 
@@ -175,8 +173,7 @@ async def test_preview_day_uses_existing_day_template_if_available():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
 
@@ -237,8 +234,7 @@ async def test_preview_day_returns_calendar_entries():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
 

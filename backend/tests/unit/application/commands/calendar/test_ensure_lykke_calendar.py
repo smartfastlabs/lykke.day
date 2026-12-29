@@ -49,7 +49,7 @@ async def test_ensure_lykke_calendar_returns_existing_calendar() -> None:
 
     uow = create_uow_double(calendar_repo=calendar_repo)
     handler = EnsureLykkeCalendarHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -73,7 +73,7 @@ async def test_ensure_lykke_calendar_creates_calendar_when_missing() -> None:
 
     uow = create_uow_double(calendar_repo=calendar_repo)
     handler = EnsureLykkeCalendarHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
     )

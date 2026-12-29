@@ -100,23 +100,22 @@ const FAQ: Component = () => {
             <div class="flex flex-col md:flex-row md:items-center gap-5 md:gap-8">
               <div class="space-y-2 flex-1">
                 <p class="text-xs uppercase tracking-[0.25em] text-amber-200/80">
-                  early access
+                  open source
                 </p>
                 <p class="text-2xl font-semibold">
-                  Ready for a gentler day? Join the waitlist.
+                  Ready for a gentler day? Run it yourself.
                 </p>
                 <p class="text-amber-50/80 text-sm md:text-base leading-relaxed">
-                  Get first access to lykke.day, gentle reminders, and calm
-                  routines built for busy, changing seasons.
+                  Lykke runs on your own computer, so your days stay yours.
                 </p>
               </div>
-              <A
-                href="/early-access"
+              <a
+                href="https://github.com/smartfastlabs/lykke.day"
                 class="group relative inline-flex items-center justify-center px-8 py-3 bg-amber-100 text-stone-900 rounded-xl font-medium tracking-wide hover:bg-amber-200 transition-all duration-300 shadow-md shadow-stone-900/20 hover:-translate-y-0.5"
               >
-                <span class="relative z-10">Get early access</span>
+                <span class="relative z-10">Get it on GitHub</span>
                 <div class="absolute inset-0 rounded-xl bg-amber-400/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              </A>
+              </a>
             </div>
           </div>
 

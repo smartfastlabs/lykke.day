@@ -12,14 +12,9 @@ import { NotificationProvider } from "@/providers/notifications";
 import { LoadingIndicator, LoadingProvider } from "@/providers/loading";
 import { AuthProvider } from "@/providers/auth";
 import { AuthGuard } from "@/providers/authGuard";
-import { AdminGuard } from "@/providers/adminGuard";
 import CookieDisclaimer from "@/components/shared/CookieDisclaimer";
 
 import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import ForgotPassword from "@/pages/ForgotPassword";
-import ResetPassword from "@/pages/ResetPassword";
-import EarlyAccess from "@/pages/EarlyAccess";
 import Landing from "@/pages/Landing";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
@@ -278,10 +273,6 @@ export default function App() {
               <Route path="/resources" component={Resources} />
               <Route path="/install" component={Install} />
               <Route path="/login" component={Login} />
-              <Route path="/register" component={Register} />
-              <Route path="/forgot-password" component={ForgotPassword} />
-              <Route path="/reset-password" component={ResetPassword} />
-              <Route path="/early-access" component={EarlyAccess} />
               <Route
                 path="/home"
                 component={() => <Navigate href="/me/today" />}
@@ -355,12 +346,10 @@ export default function App() {
                   <Route path="/" component={NavPage} />
                   <Route path="/calendar" component={CalendarPage} />
                 </Route>
-                <Route path="/admin" component={AdminGuard}>
-                  <Route path="/" component={AdminLayout}>
-                    <Route path="/" component={AdminIndexPage} />
-                    <Route path="/events" component={DomainEventsPage} />
-                    <Route path="/sync" component={StreamingSyncPage} />
-                  </Route>
+                <Route path="/admin" component={AdminLayout}>
+                  <Route path="/" component={AdminIndexPage} />
+                  <Route path="/events" component={DomainEventsPage} />
+                  <Route path="/sync" component={StreamingSyncPage} />
                 </Route>
                 <Route path="/settings" component={SettingsLayout}>
                   <Route path="/" component={SettingsIndexPage} />

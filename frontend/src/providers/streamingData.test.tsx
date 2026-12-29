@@ -5,6 +5,9 @@ import type { Alarm, DayContext, Task, TaskStatus } from "@/types/api";
 
 // Mock the API and config modules
 vi.mock("@/utils/api", () => ({
+  authAPI: {
+    me: vi.fn().mockResolvedValue({ id: "test-user" }),
+  },
   taskAPI: {
     setTaskStatus: vi.fn(),
     recordTaskAction: vi.fn(),
@@ -103,14 +106,12 @@ describe("StreamingDataProvider", () => {
     (
       global as unknown as { WebSocket: typeof ControllableWebSocket }
     ).WebSocket = ControllableWebSocket;
-    document.cookie = "lykke_auth=test-token";
     vi.useFakeTimers();
   });
 
   afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
-    document.cookie = "";
   });
 
   const TestComponent = () => {
@@ -143,7 +144,8 @@ describe("StreamingDataProvider", () => {
 
       const ws = ControllableWebSocket.instances[0];
       expect(ws.url).toContain("ws://localhost:8080/days/today/context");
-      expect(ws.url).toContain("token=test-token");
+      // The token lives in an HttpOnly cookie, never in the address.
+      expect(ws.url).not.toContain("token");
     });
 
     it("should set isConnected to true when WebSocket opens", async () => {

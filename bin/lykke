@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs on the machine itself, not in Docker, so nothing here is reachable from outside.
+set -e
+cd "$(dirname "$0")/../backend"
+exec poetry run python -m lykke.cli "$@"

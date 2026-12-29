@@ -11,7 +11,6 @@ DateQuery = value_objects.DateQuery
 DayTemplateQuery = value_objects.DayTemplateQuery
 TaskQuery = value_objects.TaskQuery
 UseCaseConfigQuery = value_objects.UseCaseConfigQuery
-UserQuery = value_objects.UserQuery
 
 __all__ = [
     "AuthTokenQuery",
@@ -22,6 +21,5 @@ __all__ = [
     "DayTemplateQuery",
     "TaskQuery",
     "UseCaseConfigQuery",
-    "UserQuery",
     "UserScopedBaseRepository",
 ]

@@ -30,7 +30,6 @@ from .day_template import (
     DayTemplateTimeBlockSchema,
     DayTemplateUpdateSchema,
 )
-from .early_access import EarlyAccessRequestSchema, StatusResponseSchema
 from .factoid import FactoidCreateSchema, FactoidSchema, FactoidUpdateSchema
 from .high_level_plan import HighLevelPlanSchema
 from .message import MessageSchema, SendMessageRequestSchema, SendMessageResponseSchema
@@ -52,7 +51,6 @@ from .routine_definition import (
     RoutineDefinitionUpdateSchema,
     TimeWindowSchema,
 )
-from .sms_login_code import SmsLoginCodeSchema
 from .tactic import TacticCreateSchema, TacticSchema, TacticUpdateSchema
 from .task import AdhocTaskCreateSchema, TaskRescheduleSchema, TaskSchema
 from .task_definition import (
@@ -154,7 +152,6 @@ MessageSchema.model_rebuild()
 SendMessageRequestSchema.model_rebuild()
 SendMessageResponseSchema.model_rebuild()
 BasePersonalitySchema.model_rebuild()
-SmsLoginCodeSchema.model_rebuild()
 WebSocketUserMessageSchema.model_rebuild()
 WebSocketMessageEventSchema.model_rebuild()
 WebSocketConnectionAckSchema.model_rebuild()
@@ -194,7 +191,6 @@ __all__ = [
     "DayTemplateTimeBlockSchema",
     "DayTemplateUpdateSchema",
     "DayUpdateSchema",
-    "EarlyAccessRequestSchema",
     "EntityChangeSchema",
     "FactoidCreateSchema",
     "FactoidSchema",
@@ -218,8 +214,6 @@ __all__ = [
     "RoutineSchema",
     "SendMessageRequestSchema",
     "SendMessageResponseSchema",
-    "SmsLoginCodeSchema",
-    "StatusResponseSchema",
     "SyncSubscriptionSchema",
     "TacticCreateSchema",
     "TacticSchema",

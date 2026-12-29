@@ -26,7 +26,6 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
             raise AuthorizationError("Cannot update another user")
 
         engine = get_engine()
-        status_val = updated.status.value if hasattr(updated.status, "value") else str(updated.status)
         updated_at = updated.updated_at or datetime.now(UTC)
 
         async with engine.begin() as conn:
@@ -34,13 +33,8 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
                 update(users_tbl)
                 .where(users_tbl.c.id == self._user_id)
                 .values(
-                    email=updated.email,
+                    name=updated.name,
                     phone_number=updated.phone_number,
-                    hashed_password=updated.hashed_password,
-                    status=status_val,
-                    is_active=updated.is_active,
-                    is_superuser=updated.is_superuser,
-                    is_verified=updated.is_verified,
                     settings=dataclass_to_json_dict(updated.settings),
                     updated_at=updated_at,
                 )

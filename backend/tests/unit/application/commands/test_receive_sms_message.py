@@ -61,7 +61,7 @@ async def test_receive_sms_sets_message_type_to_inbound() -> None:
     uow = create_uow_double()
     uow_factory = create_uow_factory_double(uow)
 
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = ReceiveSmsMessageHandler(
         user=user,
         uow_factory=uow_factory,

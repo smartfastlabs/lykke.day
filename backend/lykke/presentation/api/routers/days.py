@@ -58,6 +58,7 @@ from lykke.domain.entities import (
 )
 from lykke.domain.events.day_events import NewDayEvent
 from lykke.domain.value_objects import DayUpdateObject
+from lykke.infrastructure.auth import AuthenticatedDevice
 from lykke.presentation.api.schemas import DayContextSchema, DaySchema, DayUpdateSchema
 from lykke.presentation.api.schemas.mappers import (
     map_brain_dump_to_schema,
@@ -91,7 +92,11 @@ from .dependencies.services import (
     get_pubsub_gateway,
     get_read_only_repository_factory,
 )
-from .dependencies.user import get_current_user
+from .dependencies.user import (
+    authenticate_device,
+    close_when_signed_out,
+    get_current_user,
+)
 
 router = APIRouter()
 
@@ -581,6 +586,7 @@ async def _send_day_context_parts(
 @router.websocket("/today/context")
 async def days_context_websocket(
     websocket: WebSocket,
+    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     day_context_handler: Annotated[
         GetDayContextHandler,
@@ -677,8 +683,12 @@ async def days_context_websocket(
                 )
             )
 
+            signed_out_task = asyncio.create_task(
+                close_when_signed_out(websocket, device.session_id)
+            )
+
             done, pending = await asyncio.wait(
-                [message_task, domain_events_task, change_stream_task],
+                [message_task, domain_events_task, change_stream_task, signed_out_task],
                 return_when=asyncio.FIRST_COMPLETED,
             )
 

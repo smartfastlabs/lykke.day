@@ -56,11 +56,7 @@ describe("LLMSettingsPage base personality select", () => {
 
     currentUser = {
       id: "user-1",
-      email: "test@example.com",
-      status: "active",
-      is_active: true,
-      is_superuser: false,
-      is_verified: true,
+      name: "Test",
       settings: {
         template_defaults: [],
         llm_provider: "anthropic",

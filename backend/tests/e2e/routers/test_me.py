@@ -21,7 +21,7 @@ async def test_get_current_user_profile(authenticated_client):
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == str(user.id)
-    assert data["email"] == user.email
+    assert data["name"] == user.name
     assert data["settings"]["template_defaults"] == user.settings.template_defaults
 
 
@@ -38,10 +38,7 @@ async def test_update_current_user_profile(authenticated_client):
     expected_e164 = f"+1{national}"
     payload = {
         "phone_number": phone_number,
-        "status": "new-lead",
-        "is_active": True,
-        "is_superuser": False,
-        "is_verified": True,
+        "name": "Sam",
         "settings": {
             "template_defaults": ["m", "t", "w", "th", "f", "sa", "su"],
         },
@@ -52,8 +49,7 @@ async def test_update_current_user_profile(authenticated_client):
     assert response.status_code == 200
     data = response.json()
     assert data["phone_number"] == expected_e164
-    assert data["status"] == "new-lead"
-    assert data["is_verified"] is True
+    assert data["name"] == "Sam"
     assert data["settings"]["template_defaults"] == [
         "m",
         "t",
@@ -63,8 +59,6 @@ async def test_update_current_user_profile(authenticated_client):
         "sa",
         "su",
     ]
-    # email should remain unchanged
-    assert data["email"] == user.email
 
 
 @pytest.mark.asyncio

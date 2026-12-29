@@ -1,28 +1,14 @@
-import { Component, Show, createSignal } from "solid-js";
+import { Component } from "solid-js";
 import { A } from "@solidjs/router";
 import SEO from "@/components/shared/SEO";
 import Footer from "@/components/shared/layout/Footer";
-import {
-  PhoneInput,
-  SubmitButton,
-  FormError,
-  type CountryCode,
-  COUNTRY_CONFIGS,
-} from "@/components/forms";
 import { Quote } from "@/components/shared/Quote";
 import { useAuth } from "@/providers/auth";
-import { marketingAPI } from "@/utils/api";
 import { usePageAnimation } from "@/utils/navigation";
 
 const Landing: Component = () => {
   const { isAuthenticated } = useAuth();
   const mounted = usePageAnimation("landing");
-
-  const [country, setCountry] = createSignal<CountryCode>("US");
-  const [phoneNumber, setPhoneNumber] = createSignal("");
-  const [error, setError] = createSignal("");
-  const [isLoading, setIsLoading] = createSignal(false);
-  const [success, setSuccess] = createSignal(false);
 
   const AccountLink: Component = () => (
     <a
@@ -32,40 +18,6 @@ const Landing: Component = () => {
       {isAuthenticated() ? "My LYKKE" : "Log in"}
     </a>
   );
-
-  const handleSubmit = async (e: Event) => {
-    e.preventDefault();
-    const value = phoneNumber().trim();
-    const digits = value.replace(/\D/g, "");
-    const config = COUNTRY_CONFIGS[country()];
-
-    if (!value) {
-      setError("Please enter a phone number.");
-      return;
-    }
-    if (digits.length < config.digitsMin) {
-      setError(`Please enter a valid ${config.label} phone number.`);
-      return;
-    }
-
-    const e164 = `+${config.dialCode}${digits}`;
-
-    setError("");
-    setIsLoading(true);
-
-    try {
-      await marketingAPI.requestEarlyAccess({ phone_number: e164 });
-      setSuccess(true);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Please enter a valid phone number.";
-      setError(message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   return (
     <>
@@ -139,66 +91,12 @@ const Landing: Component = () => {
                   </p>
                 </div>
 
-                <Show
-                  when={!success()}
-                  fallback={
-                    <div class="text-center">
-                      <p class="text-stone-800 font-semibold mb-1.5">
-                        You&apos;re in.
-                      </p>
-                    </div>
-                  }
+                <a
+                  href="https://github.com/smartfastlabs/lykke.day"
+                  class="inline-flex items-center justify-center px-8 py-3 bg-stone-900 text-white rounded-xl font-medium tracking-wide shadow-sm hover:bg-stone-800 transition-colors"
                 >
-                  <form
-                    onSubmit={handleSubmit}
-                    class="inline-flex flex-col gap-3 items-stretch"
-                  >
-                    <div class="flex flex-wrap gap-3 items-center justify-center">
-                      <select
-                        id="country"
-                        value={country()}
-                        onChange={(e) => {
-                          setCountry(e.currentTarget.value as CountryCode);
-                          setPhoneNumber("");
-                          setError("");
-                        }}
-                        class="px-3 py-3 bg-white border border-neutral-300 rounded-lg text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-transparent transition-shadow"
-                        aria-label="Country"
-                      >
-                        {(Object.keys(COUNTRY_CONFIGS) as CountryCode[]).map(
-                          (code) => (
-                            <option value={code}>
-                              {COUNTRY_CONFIGS[code].label} +
-                              {COUNTRY_CONFIGS[code].dialCode}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                      <PhoneInput
-                        id="phone-number"
-                        country={country()}
-                        value={phoneNumber}
-                        onChange={(value) => {
-                          setPhoneNumber(value);
-                          setError("");
-                        }}
-                      />
-                    </div>
-                    <SubmitButton
-                      isLoading={isLoading()}
-                      loadingText="Sending..."
-                      text="Get Started"
-                    />
-
-                    <div class="mt-3">
-                      <FormError error={error()} />
-                    </div>
-
-                    <p class="mt-4 text-stone-400 text-xs text-center">
-                      We only text about lykke.day. Unsubscribe anytime.
-                    </p>
-                  </form>
-                </Show>
+                  Run it on your own computer
+                </a>
 
                 <div class="mt-10">
                   <Quote

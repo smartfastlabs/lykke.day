@@ -183,7 +183,7 @@ async def test_process_brain_dump_add_task_creates_adhoc_task() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -256,7 +256,7 @@ async def test_process_brain_dump_update_task_records_action() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -327,7 +327,7 @@ async def test_process_brain_dump_update_reminder_records_task_action() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -397,7 +397,7 @@ async def test_process_brain_dump_marks_item_as_command_on_tool_call() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),

@@ -1,30 +1,43 @@
-"""FastAPI Users authentication setup."""
+"""Sign-in for a single-owner install: one password, one session per device."""
 
-from .config import (
-    auth_backend,
-    cookie_transport,
-    current_active_user,
-    fastapi_users,
-    get_async_session,
-    get_jwt_strategy,
-    get_user_db,
-    get_user_manager,
+from .devices import (
+    COOKIE_MAX_AGE_SECONDS,
+    COOKIE_NAME,
+    AuthenticatedDevice,
+    Device,
+    authenticate_token,
+    create_device_session,
+    device_session_exists,
+    list_devices,
+    remove_all_devices,
+    remove_device,
 )
-from .schemas import UserCreate, UserRead, UserUpdate
+from .owner import (
+    AlreadySetUpError,
+    NotSetUpError,
+    OwnerCandidate,
+    list_owner_candidates,
+    reset_owner_password,
+    set_up_owner,
+    verify_owner_password,
+)
 
 __all__ = [
-    # Schemas
-    "UserCreate",
-    "UserRead",
-    "UserUpdate",
-    # Core configuration
-    "auth_backend",
-    "cookie_transport",
-    # Dependencies
-    "current_active_user",
-    "fastapi_users",
-    "get_async_session",
-    "get_jwt_strategy",
-    "get_user_db",
-    "get_user_manager",
+    "COOKIE_MAX_AGE_SECONDS",
+    "COOKIE_NAME",
+    "AlreadySetUpError",
+    "AuthenticatedDevice",
+    "Device",
+    "NotSetUpError",
+    "OwnerCandidate",
+    "authenticate_token",
+    "create_device_session",
+    "device_session_exists",
+    "list_devices",
+    "list_owner_candidates",
+    "remove_all_devices",
+    "remove_device",
+    "reset_owner_password",
+    "set_up_owner",
+    "verify_owner_password",
 ]

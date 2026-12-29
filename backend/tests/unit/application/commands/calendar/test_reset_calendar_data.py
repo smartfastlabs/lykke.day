@@ -116,7 +116,7 @@ async def test_reset_calendar_data_skips_unsubscribed_calendars() -> None:
     google_gateway = create_google_gateway_double()
 
     handler = ResetCalendarDataHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
         gateway_factory=_GatewayFactory(google_gateway),
@@ -206,7 +206,7 @@ async def test_reset_calendar_data_refreshes_subscriptions() -> None:
     google_gateway.subscribe_to_calendar = subscribe_to_calendar
 
     handler = ResetCalendarDataHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
         gateway_factory=_GatewayFactory(google_gateway),
@@ -240,7 +240,7 @@ async def test_reset_calendar_data_rejects_unknown_platform() -> None:
     ro_repos = create_read_only_repos_double()
 
     handler = ResetCalendarDataHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
         gateway_factory=_GatewayFactory(create_google_gateway_double()),

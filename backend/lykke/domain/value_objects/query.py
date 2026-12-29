@@ -31,14 +31,6 @@ class DateQuery(BaseQuery):
 
 
 @dataclass(kw_only=True)
-class UserQuery(BaseQuery):
-    """Query class for User entities."""
-
-    email: str | None = None
-    phone_number: str | None = None
-
-
-@dataclass(kw_only=True)
 class DayTemplateQuery(BaseQuery):
     """Query class for DayTemplate entities."""
 
@@ -51,14 +43,6 @@ class AuthTokenQuery(BaseQuery):
 
     user_id: UUID | None = None
     platform: str | None = None
-
-
-@dataclass(kw_only=True)
-class SmsLoginCodeQuery(BaseQuery):
-    """Query class for SmsLoginCode entities."""
-
-    phone_number: str | None = None
-    consumed: bool | None = None  # False = only non-consumed (consumed_at is null)
 
 
 @dataclass(kw_only=True)

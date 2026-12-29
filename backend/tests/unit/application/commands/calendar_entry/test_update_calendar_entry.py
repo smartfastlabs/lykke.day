@@ -55,7 +55,7 @@ async def test_update_calendar_entry_attendance_status():
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -100,7 +100,7 @@ async def test_cannot_mark_missed_before_meeting_starts() -> None:
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -140,7 +140,7 @@ async def test_cannot_mark_not_going_after_meeting_starts() -> None:
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -181,7 +181,7 @@ async def test_update_calendar_entry_name():
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

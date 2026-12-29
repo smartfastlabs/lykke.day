@@ -56,7 +56,7 @@ def _build_subscription(user_id: Any) -> PushSubscriptionEntity:
 async def test_send_push_notification_skips_without_subscriptions() -> None:
     user_id = uuid4()
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(create_web_push_gateway_double()),
@@ -80,7 +80,7 @@ async def test_send_push_notification_tracks_success() -> None:
     web_push_gateway.send_notification = send_notification
     subscription = _build_subscription(user_id)
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -119,7 +119,7 @@ async def test_send_push_notification_tracks_partial_failures() -> None:
 
     web_push_gateway.send_notification = send_notification
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -151,7 +151,7 @@ async def test_send_push_notification_tracks_all_failures() -> None:
     web_push_gateway.send_notification = send_notification
     subscription = _build_subscription(user_id)
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -184,7 +184,7 @@ async def test_send_push_notification_deletes_invalid_subscriptions() -> None:
 
     web_push_gateway.send_notification = send_notification
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -223,7 +223,7 @@ async def test_send_push_notification_includes_click_target_url() -> None:
     web_push_gateway.send_notification = send_notification
     subscription = _build_subscription(user_id)
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),

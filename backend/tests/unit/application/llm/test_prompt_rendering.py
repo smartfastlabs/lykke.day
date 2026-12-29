@@ -64,8 +64,7 @@ async def test_render_system_prompt_uses_base_personality_slug() -> None:
     user_id = uuid4()
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(
             template_defaults=["default"] * 7,
             base_personality_slug="direct",
@@ -92,8 +91,7 @@ def test_render_general_system_prompt_excludes_usecase_specific_instructions() -
     user_id = uuid4()
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(
             template_defaults=["default"] * 7,
             base_personality_slug="direct",

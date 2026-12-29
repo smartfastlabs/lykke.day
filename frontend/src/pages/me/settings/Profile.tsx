@@ -19,11 +19,7 @@ const ProfileSettingsPage: Component = () => {
   const serializeProfile = (payload: UserProfileUpdate) => {
     const settings = payload.settings;
     return JSON.stringify({
-      phone_number: payload.phone_number ?? null,
-      status: payload.status,
-      is_active: payload.is_active,
-      is_superuser: payload.is_superuser,
-      is_verified: payload.is_verified,
+      name: payload.name ?? null,
       settings: {
         timezone: settings?.timezone ?? null,
         template_defaults: settings?.template_defaults ?? [],
@@ -35,11 +31,7 @@ const ProfileSettingsPage: Component = () => {
     const current = user();
     if (!current) return null;
     const payload: UserProfileUpdate = {
-      phone_number: current.phone_number ?? null,
-      status: current.status,
-      is_active: current.is_active,
-      is_superuser: current.is_superuser,
-      is_verified: current.is_verified,
+      name: current.name ?? null,
       settings: {
         timezone: current.settings.timezone ?? null,
         template_defaults: current.settings.template_defaults ?? [],
@@ -107,7 +99,7 @@ const ProfileSettingsPage: Component = () => {
                     Profile
                   </div>
                   <div class="text-lg font-semibold text-stone-800">
-                    {current().email}
+                    {current().name || "Your profile"}
                   </div>
                   <Show
                     when={isDirty()}

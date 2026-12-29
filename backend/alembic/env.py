@@ -23,7 +23,6 @@ target_metadata = metadata
 
 def get_url() -> str:
     """Get database URL from settings."""
-    print(settings.DATABASE_URL)
     return settings.DATABASE_URL
 
 

@@ -78,7 +78,7 @@ async def test_get_unit_of_work_factory_requires_pubsub_gateway():
 
     # Verify the factory has the pubsub_gateway configured
     # by checking that it passes it through when creating a UoW
-    user = UserEntity(email="test@example.com", hashed_password="!")
+    user = UserEntity(name="Test")
     uow = factory.create(user=user)
 
     # The UoW should have the pubsub_gateway set
@@ -101,7 +101,7 @@ def test_unit_of_work_factory_requires_pubsub_gateway():
     factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=stub_gateway)
 
     # Create a UoW
-    user = UserEntity(email="test@example.com", hashed_password="!")
+    user = UserEntity(name="Test")
     uow = factory.create(user=user)
 
     # The UoW should have the pubsub_gateway set

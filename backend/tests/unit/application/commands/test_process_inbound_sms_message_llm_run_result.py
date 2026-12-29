@@ -83,7 +83,7 @@ async def test_process_inbound_sms_records_llm_run_result_on_message() -> None:
     uow_factory = create_uow_factory_double(uow)
 
     handler = ProcessInboundSmsHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

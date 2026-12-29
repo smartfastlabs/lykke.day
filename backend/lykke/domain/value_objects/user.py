@@ -403,10 +403,3 @@ class UserSettingUpdate(BaseRequestObject):
             calendar_entry_notification_settings=calendar_entry_notification_settings,
             status_signals=cast("list[StatusSignal]", status_signals),
         )
-
-
-class UserStatus(str, Enum):
-    """Lifecycle status for a user/account record."""
-
-    ACTIVE = "active"
-    NEW_LEAD = "new-lead"

@@ -82,8 +82,7 @@ async def test_create_brain_dump_creates_item():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double(
@@ -142,8 +141,7 @@ async def test_create_brain_dump_day_not_found():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double(

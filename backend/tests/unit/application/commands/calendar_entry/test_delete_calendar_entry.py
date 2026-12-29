@@ -50,7 +50,7 @@ async def test_delete_calendar_entry_marks_entry_deleted() -> None:
 
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     handler = DeleteCalendarEntryHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
     )

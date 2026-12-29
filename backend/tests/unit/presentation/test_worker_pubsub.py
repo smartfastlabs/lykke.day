@@ -39,7 +39,7 @@ class TestWorkerPubSubGateway:
 
         # The factory should have a RedisPubSubGateway, not StubPubSubGateway
         # We check this by creating a UoW and inspecting its gateway
-        user = UserEntity(email="test@example.com", hashed_password="!")
+        user = UserEntity(name="Test")
         uow = factory.create(user=user)
         assert hasattr(uow, "_pubsub_gateway")
         assert isinstance(uow._pubsub_gateway, RedisPubSubGateway), (
@@ -52,7 +52,7 @@ class TestWorkerPubSubGateway:
         custom_gateway = RedisPubSubGateway()
         factory = get_unit_of_work_factory(pubsub_gateway=custom_gateway)
 
-        user = UserEntity(email="test@example.com", hashed_password="!")
+        user = UserEntity(name="Test")
         uow = factory.create(user=user)
         assert uow._pubsub_gateway is custom_gateway
 
@@ -108,7 +108,7 @@ class TestSyncTaskPubSubBroadcast:
 
         try:
             factory = get_unit_of_work_factory(pubsub_gateway=gateway)
-            user = UserEntity(email="test@example.com", hashed_password="!")
+            user = UserEntity(name="Test")
             uow = factory.create(user=user)
 
             # Verify the gateway is properly connected
@@ -124,7 +124,7 @@ class TestSyncTaskPubSubBroadcast:
         never in production workers.
         """
         factory = get_unit_of_work_factory()
-        user = UserEntity(email="test@example.com", hashed_password="!")
+        user = UserEntity(name="Test")
         uow = factory.create(user=user)
 
         # The gateway should NOT be a StubPubSubGateway

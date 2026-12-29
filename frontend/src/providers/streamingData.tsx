@@ -27,6 +27,7 @@ import {
 } from "@/types/api";
 import {
   alarmAPI,
+  authAPI,
   brainDumpAPI,
   routineAPI,
   TaskActionPayload,
@@ -555,29 +556,17 @@ export function StreamingDataProvider(props: ParentProps) {
     };
   });
 
-  // Get auth token from cookie
-  const getCookie = (name: string): string | null => {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) return parts.pop()?.split(";").shift() || null;
-    return null;
-  };
-
   const getWebSocketUrl = (): string | null => {
     if (typeof window === "undefined" || typeof document === "undefined") {
       return null;
     }
 
-    const protocol = getWebSocketProtocol();
-    const baseUrl = getWebSocketBaseUrl();
-    const token = getCookie("lykke_auth");
+    return `${getWebSocketProtocol()}//${getWebSocketBaseUrl()}/days/today/context`;
+  };
 
-    let wsUrl = `${protocol}//${baseUrl}/days/today/context`;
-    if (token) {
-      wsUrl += `?token=${encodeURIComponent(token)}`;
-    }
-
-    return wsUrl;
+  const redirectIfSignedOut = async () => {
+    const user = await authAPI.me().catch(() => undefined);
+    if (user === null) window.location.assign("/login");
   };
 
   const getOrCreateWsClient = (): WsClient<DomainEventEnvelope> | null => {
@@ -601,9 +590,13 @@ export function StreamingDataProvider(props: ParentProps) {
         }
       },
       onClose: () => {
+        const neverOpened = !isConnected();
         setIsConnected(false);
         logDebugEvent("state", "socket_closed");
+        // Browsers hide why a connection was refused, so ask over HTTP.
+        if (neverOpened) void redirectIfSignedOut();
       },
+      onSignedOut: () => window.location.assign("/login"),
       onError: (err) => {
         console.error("StreamingDataProvider: WebSocket error:", err);
         setError(new Error("Connection error occurred"));

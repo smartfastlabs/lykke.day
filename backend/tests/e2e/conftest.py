@@ -5,27 +5,27 @@ from datetime import time
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi import WebSocket
 from fastapi.testclient import TestClient
-from passlib.context import CryptContext
+from sqlalchemy import update
 
 from lykke.app import app
 from lykke.application.commands.day import ScheduleDayCommand, ScheduleDayHandler
 from lykke.domain.entities import UserEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.domain.value_objects.user import UserSetting
-from lykke.infrastructure.database.tables import User as UserDB
-from lykke.infrastructure.database.utils import reset_engine
+from lykke.infrastructure.auth import (
+    COOKIE_NAME,
+    create_device_session,
+    set_up_owner,
+)
+from lykke.infrastructure.database.tables import users_tbl
+from lykke.infrastructure.database.utils import get_engine, reset_engine
 from lykke.infrastructure.gateways import RedisPubSubGateway, StubPubSubGateway
 from lykke.infrastructure.repositories import DayTemplateRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.presentation.handler_factory import CommandHandlerFactory
-from lykke.presentation.api.routers.dependencies.user import (
-    get_current_user,
-    get_current_user_from_token,
-)
 
 
 @pytest.fixture
@@ -34,13 +34,10 @@ def setup_test_user_day_template():
 
     async def _setup():
         """Create a test user with default DayTemplate."""
-        pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
         identity_access = UnauthenticatedIdentityAccess()
-        test_user_email = f"test_{uuid4()}@lykke.day"
         test_user = UserEntity(
-            email=test_user_email,
+            name="Test",
             phone_number=f"+1{uuid4().int % 10**10:010d}",
-            hashed_password=pwd_context.hash("test_password"),
             settings=UserSetting(),
         )
         await identity_access.create_user(test_user)
@@ -56,6 +53,19 @@ def setup_test_user_day_template():
         return test_user
 
     return _setup
+
+
+@pytest.fixture
+def owner_password():
+    """Set Lykke up as its owner would, and return the password."""
+
+    async def _owner_password() -> str:
+        await reset_engine()
+        async with get_engine().begin() as conn:
+            await conn.execute(update(users_tbl).values(hashed_password=None))
+        return await set_up_owner(name="Owner")
+
+    return _owner_password
 
 
 @pytest.fixture
@@ -86,31 +96,15 @@ async def schedule_day_for_user(user_id: UUID, date: datetime.date) -> None:
 
 
 @pytest.fixture
-def authenticated_client(test_client, setup_test_user_day_template, request):
-    """Test client with authenticated session."""
-
-    # Register cleanup finalizer
-    def cleanup():
-        app.dependency_overrides.clear()
-
-    request.addfinalizer(cleanup)
+def authenticated_client(test_client, setup_test_user_day_template):
+    """Test client signed in as a new user, through a real device session."""
 
     async def _authenticated_client():
         """Return authenticated test client and user."""
-        # Use setup_test_user_day_template to create user and default template
         await reset_engine()
         user = await setup_test_user_day_template()
-
-        # Override get_current_user dependency to return our test user
-        # This bypasses the actual authentication for testing
-        app.dependency_overrides[get_current_user] = lambda: user
-
-        # Also override get_current_user_from_token for WebSocket endpoints
-        async def _get_user_from_token(websocket: WebSocket) -> UserEntity:
-            return user
-
-        app.dependency_overrides[get_current_user_from_token] = _get_user_from_token
-
+        token = await create_device_session(user_id=user.id, name="Test device")
+        test_client.cookies.set(COOKIE_NAME, token)
         return test_client, user
 
     return _authenticated_client

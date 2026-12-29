@@ -34,6 +34,7 @@ from .dependencies.services import (
 from .dependencies.user import get_current_user
 
 router = APIRouter()
+webhook_router = APIRouter()
 
 
 def _oauth_state_key(state: str) -> str:
@@ -248,7 +249,7 @@ async def google_login_callback(
     return RedirectResponse(url="/me/today")
 
 
-@router.post("/webhook/{user_id}/{calendar_id}")
+@webhook_router.post("/webhook/{user_id}/{calendar_id}")
 async def google_webhook(
     request: Request,
     user_id: UUID,

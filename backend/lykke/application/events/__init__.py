@@ -18,7 +18,6 @@ from lykke.domain.entities import UserEntity
 from .handlers import (
     DomainEventHandler,
     TaskStatusLoggerHandler,
-    UserForgotPasswordLoggerHandler,
 )
 from .signals import domain_event_signal, send_domain_events
 
@@ -61,7 +60,6 @@ def register_all_handlers(
 __all__ = [
     "DomainEventHandler",
     "TaskStatusLoggerHandler",
-    "UserForgotPasswordLoggerHandler",
     "domain_event_signal",
     "register_all_handlers",
     "send_domain_events",

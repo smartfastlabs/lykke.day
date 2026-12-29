@@ -11,226 +11,14 @@
         "tags": [
           "auth"
         ],
-        "summary": "Auth:Cookie.Login",
-        "operationId": "auth_cookie_login_auth_login_post",
-        "requestBody": {
-          "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_auth_cookie_login_auth_login_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                },
-                "examples": {
-                  "LOGIN_BAD_CREDENTIALS": {
-                    "summary": "Bad credentials or the user is inactive.",
-                    "value": {
-                      "detail": "LOGIN_BAD_CREDENTIALS"
-                    }
-                  },
-                  "LOGIN_USER_NOT_VERIFIED": {
-                    "summary": "The user is not verified.",
-                    "value": {
-                      "detail": "LOGIN_USER_NOT_VERIFIED"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "No Content"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/auth/logout": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Auth:Cookie.Logout",
-        "operationId": "auth_cookie_logout_auth_logout_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "401": {
-            "description": "Missing token or inactive user."
-          },
-          "204": {
-            "description": "No Content"
-          }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
-      }
-    },
-    "/auth/register": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Register:Register",
-        "operationId": "register_register_auth_register_post",
+        "summary": "Login",
+        "description": "Sign this device in with the owner's password.",
+        "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserRead"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                },
-                "examples": {
-                  "REGISTER_USER_ALREADY_EXISTS": {
-                    "summary": "A user with this email already exists.",
-                    "value": {
-                      "detail": "REGISTER_USER_ALREADY_EXISTS"
-                    }
-                  },
-                  "REGISTER_INVALID_PASSWORD": {
-                    "summary": "Password validation failed.",
-                    "value": {
-                      "detail": {
-                        "code": "REGISTER_INVALID_PASSWORD",
-                        "reason": "Password should beat least 3 characters"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/auth/sms/request": {
-      "post": {
-        "tags": [
-          "auth",
-          "sms"
-        ],
-        "summary": "Request Sms Code",
-        "description": "Request an SMS login code. Always returns success (no info leak).",
-        "operationId": "request_sms_code_auth_sms_request_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestSmsCodeSchema"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Request Sms Code Auth Sms Request Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/auth/sms/verify": {
-      "post": {
-        "tags": [
-          "auth",
-          "sms"
-        ],
-        "summary": "Verify Sms Code",
-        "description": "Verify SMS code and set auth cookie. Returns 204 on success.",
-        "operationId": "verify_sms_code_auth_sms_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifySmsCodeSchema"
+                "$ref": "#/components/schemas/LoginSchema"
               }
             }
           },
@@ -253,157 +41,10 @@
         }
       }
     },
-    "/early-access": {
-      "post": {
-        "tags": [
-          "public"
-        ],
-        "summary": "Request Early Access",
-        "description": "Capture lead contact as a user with status NEW_LEAD.",
-        "operationId": "request_early_access_early_access_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EarlyAccessRequestSchema"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatusResponseSchema"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/google/login": {
-      "get": {
-        "tags": [
-          "google",
-          "auth"
-        ],
-        "summary": "Google Login",
-        "operationId": "google_login_google_login_get",
-        "parameters": [
-          {
-            "name": "auth_token_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Auth Token Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/google/callback/login": {
-      "get": {
-        "tags": [
-          "google",
-          "auth"
-        ],
-        "summary": "Google Login Callback",
-        "operationId": "google_login_callback_google_callback_login_get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "State"
-            }
-          },
-          {
-            "name": "code",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Code"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/google/webhook/{user_id}/{calendar_id}": {
       "post": {
         "tags": [
-          "google",
-          "auth"
+          "google"
         ],
         "summary": "Google Webhook",
         "description": "Webhook endpoint for Google Calendar push notifications.\n\nGoogle sends notifications to this endpoint when calendar events change.\nThe actual sync is performed asynchronously via a background task.\n\nArgs:\n    user_id: The user ID extracted from the webhook URL.\n    calendar_id: The calendar ID extracted from the webhook URL.\n\nHeaders:\n    X-Goog-Channel-Token: Secret token for webhook verification.\n    X-Goog-Resource-State: The type of change (sync, exists, not_exists).\n\nReturns:\n    Empty 200 response to acknowledge receipt.",
@@ -484,6 +125,140 @@
         }
       }
     },
+    "/twilio/webhook/sms": {
+      "post": {
+        "tags": [
+          "twilio"
+        ],
+        "summary": "Twilio Sms Webhook",
+        "description": "Webhook endpoint for inbound Twilio SMS messages.",
+        "operationId": "twilio_sms_webhook_twilio_webhook_sms_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Sign this device out.",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/google/login": {
+      "get": {
+        "tags": [
+          "google",
+          "auth"
+        ],
+        "summary": "Google Login",
+        "operationId": "google_login_google_login_get",
+        "parameters": [
+          {
+            "name": "auth_token_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auth Token Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/google/callback/login": {
+      "get": {
+        "tags": [
+          "google",
+          "auth"
+        ],
+        "summary": "Google Login Callback",
+        "operationId": "google_login_callback_google_callback_login_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "State"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -504,12 +279,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       },
       "put": {
         "tags": [
@@ -550,12 +320,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/me/base-personalities": {
@@ -582,12 +347,34 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
+        }
+      }
+    },
+    "/me/llm/system-prompt-preview": {
+      "get": {
+        "tags": [
+          "auth",
+          "user"
+        ],
+        "summary": "Get General Llm System Prompt Preview",
+        "description": "Return the general LLM system prompt preview.",
+        "operationId": "get_general_llm_system_prompt_preview_me_llm_system_prompt_preview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Get General Llm System Prompt Preview Me Llm System Prompt Preview Get"
+                }
+              }
+            }
           }
-        ]
+        }
       }
     },
     "/me/tomorrow/ensure-scheduled": {
@@ -610,12 +397,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/me/tomorrow/reschedule": {
@@ -638,12 +420,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/me/tomorrow/day": {
@@ -666,12 +443,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/me/tomorrow/calendar-entries": {
@@ -698,12 +470,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/me/tomorrow/tasks": {
@@ -730,12 +497,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/me/tomorrow/routines": {
@@ -747,11 +509,6 @@
         "summary": "Get Tomorrow Routines",
         "description": "Get tomorrow's routines (requires it to be scheduled).",
         "operationId": "get_tomorrow_routines_me_tomorrow_routines_get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -777,11 +534,6 @@
         "summary": "Add Routine To Tomorrow",
         "description": "Add a routine's tasks to tomorrow (creates tomorrow's routine if needed).",
         "operationId": "add_routine_to_tomorrow_me_tomorrow_routines_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "routine_definition_id",
@@ -831,11 +583,6 @@
         "summary": "Add Alarm To Today",
         "description": "Add an alarm to today.",
         "operationId": "add_alarm_to_today_me_today_alarms_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "time",
@@ -914,11 +661,6 @@
         "summary": "Remove Alarm From Today",
         "description": "Remove an alarm from today.",
         "operationId": "remove_alarm_from_today_me_today_alarms_delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "name",
@@ -1005,11 +747,6 @@
         "summary": "Add Alarm To Tomorrow",
         "description": "Add an alarm to tomorrow.",
         "operationId": "add_alarm_to_tomorrow_me_tomorrow_alarms_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "time",
@@ -1088,11 +825,6 @@
         "summary": "Remove Alarm From Tomorrow",
         "description": "Remove an alarm from tomorrow.",
         "operationId": "remove_alarm_from_tomorrow_me_tomorrow_alarms_delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "name",
@@ -1179,11 +911,6 @@
         "summary": "Update Alarm Status For Tomorrow",
         "description": "Update an alarm's status for tomorrow.",
         "operationId": "update_alarm_status_for_tomorrow_me_tomorrow_alarms__alarm_id__patch",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "alarm_id",
@@ -1254,11 +981,6 @@
         "summary": "Update Alarm Status For Today",
         "description": "Update an alarm's status for today.",
         "operationId": "update_alarm_status_for_today_me_today_alarms__alarm_id__patch",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "alarm_id",
@@ -1329,11 +1051,6 @@
         "summary": "Add Brain Dump To Today",
         "description": "Add a brain dump to today.",
         "operationId": "add_brain_dump_to_today_me_today_brain_dump_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "text",
@@ -1378,11 +1095,6 @@
         "summary": "Update Brain Dump Status",
         "description": "Update a brain dump's status for today.",
         "operationId": "update_brain_dump_status_me_today_brain_dump__item_id__patch",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "item_id",
@@ -1434,11 +1146,6 @@
         "summary": "Remove Brain Dump From Today",
         "description": "Remove a brain dump from today.",
         "operationId": "remove_brain_dump_from_today_me_today_brain_dump__item_id__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "item_id",
@@ -1484,11 +1191,6 @@
         "summary": "Add Routine To Today",
         "description": "Add a routine's tasks to today (creates today's routine if needed).",
         "operationId": "add_routine_to_today_me_today_routines_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "routine_definition_id",
@@ -1529,6 +1231,49 @@
         }
       }
     },
+    "/me/check-ins/": {
+      "post": {
+        "tags": [
+          "check-ins",
+          "user"
+        ],
+        "summary": "Create User Check In",
+        "description": "Create a user-authored check-in (scores and/or free-form text).",
+        "operationId": "create_user_check_in_me_check_ins__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCheckInCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCheckInSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/brain-dump/{uuid}": {
       "get": {
         "tags": [
@@ -1537,11 +1282,6 @@
         "summary": "Get Brain Dump",
         "description": "Get a single brain dump by ID.",
         "operationId": "get_brain_dump_brain_dump__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1584,11 +1324,6 @@
         "summary": "Update Brain Dump",
         "description": "Update a brain dump's status or type.",
         "operationId": "update_brain_dump_brain_dump__uuid__patch",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1641,11 +1376,6 @@
         "summary": "Delete Brain Dump",
         "description": "Delete a brain dump.",
         "operationId": "delete_brain_dump_brain_dump__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1714,12 +1444,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/brain-dump/create": {
@@ -1761,12 +1486,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/factoids/{uuid}": {
@@ -1777,11 +1497,6 @@
         "summary": "Get Factoid",
         "description": "Get a single factoid by ID.",
         "operationId": "get_factoid_factoids__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1824,11 +1539,6 @@
         "summary": "Update Factoid",
         "description": "Update a factoid.",
         "operationId": "update_factoid_factoids__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1881,11 +1591,6 @@
         "summary": "Delete Factoid",
         "description": "Delete a factoid.",
         "operationId": "delete_factoid_factoids__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1954,12 +1659,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/factoids/create": {
@@ -2001,15 +1701,87 @@
               }
             }
           }
+        }
+      }
+    },
+    "/calendar-entries/": {
+      "post": {
+        "tags": [
+          "calendar-entries"
+        ],
+        "summary": "Create Calendar Entry",
+        "description": "Create a first-party (Lykke) calendar entry. Timed events only.",
+        "operationId": "create_calendar_entry_calendar_entries__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEntryCreateSchema"
+              }
+            }
+          },
+          "required": true
         },
-        "security": [
-          {
-            "APIKeyCookie": []
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEntrySchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        ]
+        }
       }
     },
     "/calendar-entries/{uuid}": {
+      "delete": {
+        "tags": [
+          "calendar-entries"
+        ],
+        "summary": "Delete Calendar Entry",
+        "description": "Delete a calendar entry (user-scoped).",
+        "operationId": "delete_calendar_entry_calendar_entries__uuid__delete",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "calendar-entries"
@@ -2017,11 +1789,6 @@
         "summary": "Update Calendar Entry",
         "description": "Update a calendar entry.",
         "operationId": "update_calendar_entry_calendar_entries__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -2076,11 +1843,6 @@
         "summary": "Get Calendar Entry Series",
         "description": "Get a single calendar entry series by ID.",
         "operationId": "get_calendar_entry_series_calendar_entry_series__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -2123,11 +1885,6 @@
         "summary": "Update Calendar Entry Series",
         "description": "Update a calendar entry series.",
         "operationId": "update_calendar_entry_series_calendar_entry_series__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -2213,12 +1970,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/push-notifications/": {
@@ -2260,12 +2012,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/push-notifications/{notification_id}": {
@@ -2276,11 +2023,6 @@
         "summary": "Get Push Notification",
         "description": "Get a specific push notification by ID.",
         "operationId": "get_push_notification_push_notifications__notification_id__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "notification_id",
@@ -2357,12 +2099,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/push/subscriptions/{subscription_id}": {
@@ -2373,11 +2110,6 @@
         ],
         "summary": "Get Subscription",
         "operationId": "get_subscription_push_subscriptions__subscription_id__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "subscription_id",
@@ -2419,11 +2151,6 @@
         ],
         "summary": "Update Subscription",
         "operationId": "update_subscription_push_subscriptions__subscription_id__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "subscription_id",
@@ -2475,11 +2202,6 @@
         ],
         "summary": "Delete Subscription",
         "operationId": "delete_subscription_push_subscriptions__subscription_id__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "subscription_id",
@@ -2552,12 +2274,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/push/test-push/": {
@@ -2584,12 +2301,55 @@
               }
             }
           }
-        },
-        "security": [
+        }
+      }
+    },
+    "/push/subscriptions/{subscription_id}/test-push/": {
+      "post": {
+        "tags": [
+          "push",
+          "notifications"
+        ],
+        "summary": "Send Test Push To Subscription",
+        "description": "Send a test push notification to a single subscription.",
+        "operationId": "send_test_push_to_subscription_push_subscriptions__subscription_id__test_push__post",
+        "parameters": [
           {
-            "APIKeyCookie": []
+            "name": "subscription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Subscription Id"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Send Test Push To Subscription Push Subscriptions  Subscription Id  Test Push  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/tasks/{_id}/actions": {
@@ -2600,11 +2360,6 @@
         "summary": "Add Task Action",
         "description": "Record an action on a task.",
         "operationId": "add_task_action_tasks___id__actions_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "_id",
@@ -2659,11 +2414,6 @@
         "summary": "Reschedule Task",
         "description": "Reschedule a task to a new date.",
         "operationId": "reschedule_task_tasks___id__reschedule_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "_id",
@@ -2718,11 +2468,6 @@
         "summary": "Delete Task",
         "description": "Delete a task.",
         "operationId": "delete_task_tasks___id__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "_id",
@@ -2791,12 +2536,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/days/today/reschedule": {
@@ -2820,12 +2560,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/days/{day_id}": {
@@ -2838,11 +2573,6 @@
         "summary": "Update Day",
         "description": "Update a day.",
         "operationId": "update_day_days__day_id__patch",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "day_id",
@@ -2897,11 +2627,6 @@
         "summary": "Get Day Template",
         "description": "Get a single day template by ID.",
         "operationId": "get_day_template_day_templates__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -2944,11 +2669,6 @@
         "summary": "Update Day Template",
         "description": "Update a day template.",
         "operationId": "update_day_template_day_templates__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3001,11 +2721,6 @@
         "summary": "Delete Day Template",
         "description": "Delete a day template.",
         "operationId": "delete_day_template_day_templates__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3079,12 +2794,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/day-templates/create": {
@@ -3126,12 +2836,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/day-templates/{uuid}/routine-definitions": {
@@ -3142,11 +2847,6 @@
         "summary": "Add Day Template Routine Definition",
         "description": "Attach a routine definition to a day template.",
         "operationId": "add_day_template_routine_definition_day_templates__uuid__routine_definitions_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3201,11 +2901,6 @@
         "summary": "Remove Day Template Routine Definition",
         "description": "Detach a routine definition from a day template.",
         "operationId": "remove_day_template_routine_definition_day_templates__uuid__routine_definitions__routine_definition_id__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3260,11 +2955,6 @@
         "summary": "Add Day Template Time Block",
         "description": "Add a time block to a day template.",
         "operationId": "add_day_template_time_block_day_templates__uuid__time_blocks_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3319,11 +3009,6 @@
         "summary": "Remove Day Template Time Block",
         "description": "Remove a time block from a day template.",
         "operationId": "remove_day_template_time_block_day_templates__uuid__time_blocks__time_block_definition_id___start_time__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3387,11 +3072,6 @@
         "summary": "Get Task Definition",
         "description": "Get a single task definition by ID.",
         "operationId": "get_task_definition_task_definitions__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3434,11 +3114,6 @@
         "summary": "Update Task Definition",
         "description": "Update a task definition.",
         "operationId": "update_task_definition_task_definitions__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3491,11 +3166,6 @@
         "summary": "Delete Task Definition",
         "description": "Delete a task definition.",
         "operationId": "delete_task_definition_task_definitions__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3564,12 +3234,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/task-definitions/create": {
@@ -3611,12 +3276,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/routine-definitions/{uuid}": {
@@ -3627,11 +3287,6 @@
         "summary": "Get Routine Definition",
         "description": "Get a single routine definition by ID.",
         "operationId": "get_routine_definition_routine_definitions__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3674,11 +3329,6 @@
         "summary": "Update Routine Definition",
         "description": "Update an existing routine definition.",
         "operationId": "update_routine_definition_routine_definitions__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3731,11 +3381,6 @@
         "summary": "Delete Routine Definition",
         "description": "Delete a routine definition.",
         "operationId": "delete_routine_definition_routine_definitions__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3804,12 +3449,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/routine-definitions/create": {
@@ -3851,12 +3491,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/routine-definitions/{uuid}/tasks": {
@@ -3867,11 +3502,6 @@
         "summary": "Add Routine Definition Task",
         "description": "Attach a task definition to a routine definition.",
         "operationId": "add_routine_definition_task_routine_definitions__uuid__tasks_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3926,11 +3556,6 @@
         "summary": "Update Routine Definition Task",
         "description": "Update an attached routine definition task (name/schedule).",
         "operationId": "update_routine_definition_task_routine_definitions__uuid__tasks__routine_definition_task_id__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -3993,11 +3618,6 @@
         "summary": "Remove Routine Definition Task",
         "description": "Detach a routine definition task from a routine definition by RoutineDefinitionTask.id.",
         "operationId": "remove_routine_definition_task_routine_definitions__uuid__tasks__routine_definition_task_id__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4052,11 +3672,6 @@
         "summary": "Record Routine Action",
         "description": "Record an action on all tasks in a routine for today.",
         "operationId": "record_routine_action_routines__uuid__actions_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4115,11 +3730,6 @@
         "summary": "Get Time Block Definition",
         "description": "Get a single time block definition by ID.",
         "operationId": "get_time_block_definition_time_block_definitions__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4162,11 +3772,6 @@
         "summary": "Update Time Block Definition",
         "description": "Update an existing time block definition.",
         "operationId": "update_time_block_definition_time_block_definitions__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4219,11 +3824,6 @@
         "summary": "Delete Time Block Definition",
         "description": "Delete a time block definition.",
         "operationId": "delete_time_block_definition_time_block_definitions__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4292,12 +3892,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/time-block-definitions/create": {
@@ -4339,12 +3934,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/triggers/defaults": {
@@ -4396,12 +3986,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/triggers/{uuid}": {
@@ -4412,11 +3997,6 @@
         "summary": "Get Trigger",
         "description": "Get a single trigger by ID.",
         "operationId": "get_trigger_triggers__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4459,11 +4039,6 @@
         "summary": "Update Trigger",
         "description": "Update a trigger.",
         "operationId": "update_trigger_triggers__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4516,11 +4091,6 @@
         "summary": "Delete Trigger",
         "description": "Delete a trigger.",
         "operationId": "delete_trigger_triggers__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4589,12 +4159,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/triggers/create": {
@@ -4636,12 +4201,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/triggers/{uuid}/tactics": {
@@ -4652,11 +4212,6 @@
         "summary": "List Trigger Tactics",
         "description": "List tactics linked to a trigger.",
         "operationId": "list_trigger_tactics_triggers__uuid__tactics_get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4703,11 +4258,6 @@
         "summary": "Update Trigger Tactics",
         "description": "Replace all tactics linked to a trigger.",
         "operationId": "update_trigger_tactics_triggers__uuid__tactics_put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4807,12 +4357,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/tactics/{uuid}": {
@@ -4823,11 +4368,6 @@
         "summary": "Get Tactic",
         "description": "Get a single tactic by ID.",
         "operationId": "get_tactic_tactics__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4870,11 +4410,6 @@
         "summary": "Update Tactic",
         "description": "Update a tactic.",
         "operationId": "update_tactic_tactics__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -4927,11 +4462,6 @@
         "summary": "Delete Tactic",
         "description": "Delete a tactic.",
         "operationId": "delete_tactic_tactics__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5000,12 +4530,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/tactics/create": {
@@ -5047,12 +4572,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/calendars/{uuid}": {
@@ -5063,11 +4583,6 @@
         "summary": "Get Calendar",
         "description": "Get a single calendar by ID.",
         "operationId": "get_calendar_calendars__uuid__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5110,11 +4625,6 @@
         "summary": "Update Calendar",
         "description": "Update a calendar.",
         "operationId": "update_calendar_calendars__uuid__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5167,11 +4677,6 @@
         "summary": "Delete Calendar",
         "description": "Delete a calendar.",
         "operationId": "delete_calendar_calendars__uuid__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5214,11 +4719,6 @@
         "summary": "Subscribe Calendar",
         "description": "Enable push notifications for a calendar.",
         "operationId": "subscribe_calendar_calendars__uuid__subscribe_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5261,11 +4761,6 @@
         "summary": "Unsubscribe Calendar",
         "description": "Disable push notifications for a calendar.",
         "operationId": "unsubscribe_calendar_calendars__uuid__subscribe_delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5310,11 +4805,6 @@
         "summary": "Resync Calendar",
         "description": "Resubscribe and fully resync a calendar.",
         "operationId": "resync_calendar_calendars__uuid__resync_post",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "uuid",
@@ -5374,12 +4864,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/calendars/reset-sync": {
@@ -5405,12 +4890,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/calendars/": {
@@ -5452,12 +4932,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ]
+        }
       }
     },
     "/usecase-configs/{usecase}": {
@@ -5468,11 +4943,6 @@
         "summary": "Get Usecase Config",
         "description": "Get usecase config by usecase key.",
         "operationId": "get_usecase_config_usecase_configs__usecase__get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "usecase",
@@ -5514,11 +4984,6 @@
         "summary": "Update Usecase Config",
         "description": "Create or update usecase config.",
         "operationId": "update_usecase_config_usecase_configs__usecase__put",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "usecase",
@@ -5572,11 +5037,6 @@
         "summary": "Get Llm Snapshot Preview",
         "description": "Build a synthetic LLM snapshot preview for a usecase.",
         "operationId": "get_llm_snapshot_preview_usecase_configs__usecase__llm_preview_get",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "usecase",
@@ -5621,6 +5081,36 @@
         }
       }
     },
+    "/usecase-configs/user_status_use_case/checkin-preview": {
+      "post": {
+        "tags": [
+          "usecase-configs"
+        ],
+        "summary": "Get User Status Checkin Preview",
+        "description": "Run user status use case and return generated check-in without saving.",
+        "operationId": "get_user_status_checkin_preview_usecase_configs_user_status_use_case_checkin_preview_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UserStatusCheckInPreviewSchema"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get User Status Checkin Preview Usecase Configs User Status Use Case Checkin Preview Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/usecase-configs/{usecase_config_id}": {
       "delete": {
         "tags": [
@@ -5629,11 +5119,6 @@
         "summary": "Delete Usecase Config",
         "description": "Delete a usecase config.",
         "operationId": "delete_usecase_config_usecase_configs__usecase_config_id__delete",
-        "security": [
-          {
-            "APIKeyCookie": []
-          }
-        ],
         "parameters": [
           {
             "name": "usecase_config_id",
@@ -5662,27 +5147,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/twilio/webhook/sms": {
-      "post": {
-        "tags": [
-          "twilio",
-          "sms"
-        ],
-        "summary": "Twilio Sms Webhook",
-        "description": "Webhook endpoint for inbound Twilio SMS messages.",
-        "operationId": "twilio_sms_webhook_twilio_webhook_sms_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           }
@@ -6007,65 +5471,6 @@
         "title": "BasePersonalitySchema",
         "description": "Schema for base personality metadata."
       },
-      "Body_auth_cookie_login_auth_login_post": {
-        "properties": {
-          "grant_type": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^password$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grant Type"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "password": {
-            "type": "string",
-            "format": "password",
-            "title": "Password"
-          },
-          "scope": {
-            "type": "string",
-            "title": "Scope",
-            "default": ""
-          },
-          "client_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Id"
-          },
-          "client_secret": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "format": "password",
-            "title": "Client Secret"
-          }
-        },
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "Body_auth_cookie_login_auth_login_post"
-      },
       "BrainDumpCreateSchema": {
         "properties": {
           "date": {
@@ -6320,6 +5725,42 @@
         ],
         "title": "CalendarEntryAttendanceStatus",
         "description": "User-controlled attendance status for calendar entries."
+      },
+      "CalendarEntryCreateSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "CalendarEntryCreateSchema",
+        "description": "API schema for creating a first-party (Lykke) calendar entry. Timed events only."
       },
       "CalendarEntryNotificationChannel": {
         "type": "string",
@@ -6750,18 +6191,6 @@
       },
       "CalendarEntryUpdateSchema": {
         "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
           "name": {
             "anyOf": [
               {
@@ -6981,8 +6410,15 @@
             "title": "Name"
           },
           "auth_token_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Auth Token Id"
           },
           "platform_id": {
@@ -7050,7 +6486,6 @@
         "type": "object",
         "required": [
           "name",
-          "auth_token_id",
           "platform_id",
           "platform",
           "user_id"
@@ -7828,59 +7263,6 @@
         "title": "DayUpdateSchema",
         "description": "API schema for Day update requests."
       },
-      "EarlyAccessRequestSchema": {
-        "properties": {
-          "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "email"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "phone_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone Number"
-          }
-        },
-        "type": "object",
-        "title": "EarlyAccessRequestSchema",
-        "description": "Request body for early access opt-in."
-      },
-      "ErrorModel": {
-        "properties": {
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              }
-            ],
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail"
-        ],
-        "title": "ErrorModel"
-      },
       "EventCategory": {
         "type": "string",
         "enum": [
@@ -8234,6 +7616,22 @@
         ],
         "title": "LLMProvider",
         "description": "LLM provider for generating responses."
+      },
+      "LoginSchema": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "LoginSchema",
+        "description": "The owner's password, the only thing needed to sign in."
       },
       "MessageSchema": {
         "properties": {
@@ -9707,20 +9105,6 @@
         "title": "ReferencedEntitySchema",
         "description": "Schema for a referenced entity snapshot."
       },
-      "RequestSmsCodeSchema": {
-        "properties": {
-          "phone_number": {
-            "type": "string",
-            "title": "Phone Number"
-          }
-        },
-        "type": "object",
-        "required": [
-          "phone_number"
-        ],
-        "title": "RequestSmsCodeSchema",
-        "description": "Request body for requesting an SMS login code."
-      },
       "RoutineDefinitionCreateSchema": {
         "properties": {
           "name": {
@@ -10275,17 +9659,55 @@
         "title": "RoutineSchema",
         "description": "API schema for Routine entity."
       },
-      "StatusResponseSchema": {
+      "StatusSignalGoalSchema": {
         "properties": {
-          "ok": {
-            "type": "boolean",
-            "title": "Ok",
-            "default": true
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           }
         },
         "type": "object",
-        "title": "StatusResponseSchema",
-        "description": "Simple OK response."
+        "title": "StatusSignalGoalSchema",
+        "description": "Goal guidance for a user status signal."
+      },
+      "StatusSignalSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "goal": {
+            "$ref": "#/components/schemas/StatusSignalGoalSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "StatusSignalSchema",
+        "description": "Schema for a user-defined status signal."
       },
       "SyncSubscriptionSchema": {
         "properties": {
@@ -11504,95 +10926,9 @@
         "title": "TriggerUpdateSchema",
         "description": "API schema for Trigger update requests."
       },
-      "UserCreate": {
+      "UserCheckInCreateSchema": {
         "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          },
-          "is_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Active",
-            "default": true
-          },
-          "is_superuser": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Superuser",
-            "default": false
-          },
-          "is_verified": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Verified",
-            "default": false
-          },
-          "phone_number": {
-            "type": "string",
-            "title": "Phone Number"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "password",
-          "phone_number"
-        ],
-        "title": "UserCreate",
-        "description": "Schema for creating a new user."
-      },
-      "UserRead": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          },
-          "is_active": {
-            "type": "boolean",
-            "title": "Is Active",
-            "default": true
-          },
-          "is_superuser": {
-            "type": "boolean",
-            "title": "Is Superuser",
-            "default": false
-          },
-          "is_verified": {
-            "type": "boolean",
-            "title": "Is Verified",
-            "default": false
-          },
-          "phone_number": {
+          "text": {
             "anyOf": [
               {
                 "type": "string"
@@ -11601,16 +10937,130 @@
                 "type": "null"
               }
             ],
-            "title": "Phone Number"
+            "title": "Text"
+          },
+          "scores": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scores"
+          },
+          "checkin_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkin At"
+          }
+        },
+        "type": "object",
+        "title": "UserCheckInCreateSchema",
+        "description": "API schema for creating a user check-in (user-authored)."
+      },
+      "UserCheckInSchema": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/UserCheckInSource"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "source_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Source Metadata"
+          },
+          "checkin_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checkin At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "scores": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Scores"
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "email"
+          "user_id",
+          "source",
+          "checkin_at",
+          "created_at"
         ],
-        "title": "UserRead",
-        "description": "Schema for reading user data."
+        "title": "UserCheckInSchema",
+        "description": "API schema for UserCheckIn entity."
+      },
+      "UserCheckInSource": {
+        "type": "string",
+        "enum": [
+          "user",
+          "llm_use_case",
+          "system"
+        ],
+        "title": "UserCheckInSource",
+        "description": "Who or what created the check-in."
       },
       "UserSchema": {
         "properties": {
@@ -11619,9 +11069,16 @@
             "format": "uuid",
             "title": "Id"
           },
-          "email": {
-            "type": "string",
-            "title": "Email"
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "phone_number": {
             "anyOf": [
@@ -11633,21 +11090,6 @@
               }
             ],
             "title": "Phone Number"
-          },
-          "status": {
-            "$ref": "#/components/schemas/UserStatus"
-          },
-          "is_active": {
-            "type": "boolean",
-            "title": "Is Active"
-          },
-          "is_superuser": {
-            "type": "boolean",
-            "title": "Is Superuser"
-          },
-          "is_verified": {
-            "type": "boolean",
-            "title": "Is Verified"
           },
           "settings": {
             "$ref": "#/components/schemas/UserSettingsSchema"
@@ -11673,11 +11115,6 @@
         "type": "object",
         "required": [
           "id",
-          "email",
-          "status",
-          "is_active",
-          "is_superuser",
-          "is_verified",
           "settings",
           "created_at"
         ],
@@ -11747,6 +11184,13 @@
           },
           "calendar_entry_notification_settings": {
             "$ref": "#/components/schemas/CalendarEntryNotificationSettingsSchema-Output"
+          },
+          "status_signals": {
+            "items": {
+              "$ref": "#/components/schemas/StatusSignalSchema"
+            },
+            "type": "array",
+            "title": "Status Signals"
           }
         },
         "type": "object",
@@ -11856,23 +11300,64 @@
                 "type": "null"
               }
             ]
+          },
+          "status_signals": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StatusSignalSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Signals"
           }
         },
         "type": "object",
         "title": "UserSettingsUpdateSchema",
         "description": "Schema for updating user settings."
       },
-      "UserStatus": {
-        "type": "string",
-        "enum": [
-          "active",
-          "new-lead"
-        ],
-        "title": "UserStatus",
-        "description": "Lifecycle status for a user/account record."
+      "UserStatusCheckInPreviewSchema": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Scores"
+          }
+        },
+        "type": "object",
+        "title": "UserStatusCheckInPreviewSchema",
+        "description": "Schema for generated user status check-in previews."
       },
       "UserUpdateSchema": {
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "phone_number": {
             "anyOf": [
               {
@@ -11883,49 +11368,6 @@
               }
             ],
             "title": "Phone Number"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "is_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Active"
-          },
-          "is_superuser": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Superuser"
-          },
-          "is_verified": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Verified"
           },
           "settings": {
             "anyOf": [
@@ -11974,32 +11416,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "VerifySmsCodeSchema": {
-        "properties": {
-          "phone_number": {
-            "type": "string",
-            "title": "Phone Number"
-          },
-          "code": {
-            "type": "string",
-            "title": "Code"
-          }
-        },
-        "type": "object",
-        "required": [
-          "phone_number",
-          "code"
-        ],
-        "title": "VerifySmsCodeSchema",
-        "description": "Request body for verifying an SMS login code."
-      }
-    },
-    "securitySchemes": {
-      "APIKeyCookie": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "lykke_auth"
       }
     }
   }

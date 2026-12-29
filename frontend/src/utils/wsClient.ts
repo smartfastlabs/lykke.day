@@ -48,12 +48,17 @@ export interface CreateWsClientOptions<TInboundMessage = unknown> {
   shouldReconnect?: () => boolean;
   onOpen?: () => void;
   onClose?: () => void;
+  /** The server refused this device, or signed it out. */
+  onSignedOut?: () => void;
   onError?: (event: Event) => void;
   onMessage?: (message: TInboundMessage) => void | Promise<void>;
   onParseError?: (error: unknown) => void;
   onProtocolError?: (message: unknown) => void;
   logger?: Pick<typeof console, "log" | "warn" | "error">;
 }
+
+/** Close code the server uses once a device has been signed out. */
+export const WS_SIGNED_OUT = 4401;
 
 export const createWsClient = <
   TInboundMessage = unknown,
@@ -134,9 +139,14 @@ export const createWsClient = <
         options.onError?.(event);
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         options.onClose?.();
         ws = null;
+
+        if (event?.code === WS_SIGNED_OUT) {
+          options.onSignedOut?.();
+          return;
+        }
 
         if (!shouldReconnect()) return;
 

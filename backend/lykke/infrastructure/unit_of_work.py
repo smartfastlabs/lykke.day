@@ -229,7 +229,7 @@ class SqlAlchemyUnitOfWork:
         ) = None
         self._trigger_rw_repo: TriggerRepositoryReadWriteProtocol | None = None
         self._user_check_in_rw_repo: UserCheckInRepositoryReadWriteProtocol | None = None
-        # Note: UserEntity and SmsLoginCodeEntity persistence is intentionally *not*
+        # Note: UserEntity persistence is intentionally *not*
         # handled by the UnitOfWork. Cross-user identity access is isolated in
         # infrastructure/unauthenticated/identity_access.py.
 

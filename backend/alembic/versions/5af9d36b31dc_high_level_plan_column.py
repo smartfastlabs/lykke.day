@@ -9,7 +9,6 @@ Create Date: 2026-01-19 07:54:43.058914
 from collections.abc import Sequence
 from typing import Union
 
-import fastapi_users_db_sqlalchemy
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
