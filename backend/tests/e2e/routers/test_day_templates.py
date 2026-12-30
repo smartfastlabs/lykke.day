@@ -92,6 +92,22 @@ async def test_create_day_template(authenticated_client):
 
 
 @pytest.mark.asyncio
+async def test_a_name_can_be_used_again_after_renaming(authenticated_client):
+    client = await authenticated_client()
+    created = client.post("/day-templates/create", json={"slug": "office"}).json()
+
+    taken = client.post("/day-templates/create", json={"slug": "office"})
+    assert taken.status_code == 400
+    assert taken.json()["detail"] == 'There is already a template called "office"'
+
+    client.put(f"/day-templates/{created['id']}", json={"slug": "at home"})
+    again = client.post("/day-templates/create", json={"slug": "office"})
+
+    assert again.status_code == 201, again.json()
+    assert again.json()["id"] != created["id"]
+
+
+@pytest.mark.asyncio
 async def test_update_day_template(authenticated_client):
     """Test updating an existing day template."""
     client = await authenticated_client()
