@@ -758,7 +758,7 @@ export interface paths {
          * @description Send a test push notification to all user's subscribed devices.
          *
          *     Returns:
-         *         A dict with the count of devices that will receive the notification.
+         *         The number of devices that will receive the notification.
          */
         post: operations["send_test_push_push_test_push__post"];
         delete?: never;
@@ -2625,6 +2625,36 @@ export interface components {
          */
         LLMProvider: "anthropic" | "openai";
         /**
+         * LLMRunResultSnapshotSchema
+         * @description API schema for what an LLM run sends to the provider.
+         */
+        LLMRunResultSnapshotSchema: {
+            /**
+             * Current Time
+             * Format: date-time
+             */
+            current_time: string;
+            llm_provider: components["schemas"]["LLMProvider"];
+            /** System Prompt */
+            system_prompt: string;
+            /** Referenced Entities */
+            referenced_entities?: components["schemas"]["ReferencedEntitySchema"][];
+            /** Messages */
+            messages?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Tools */
+            tools?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Tool Choice */
+            tool_choice?: unknown;
+            /** Model Params */
+            model_params?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
          * LoginSchema
          * @description The owner's password, the only thing needed to sign in.
          */
@@ -3388,6 +3418,17 @@ export interface components {
             goal?: components["schemas"]["StatusSignalGoalSchema"];
         };
         /**
+         * SubscriptionTestPushSchema
+         * @description API schema for the result of a test push to one device.
+         */
+        SubscriptionTestPushSchema: {
+            /**
+             * Subscription Id
+             * Format: uuid
+             */
+            subscription_id: string;
+        };
+        /**
          * SyncCalendarsRequestSchema
          * @description API schema for asking for a sync.
          */
@@ -3397,6 +3438,14 @@ export interface components {
              * @default false
              */
             full: boolean;
+        };
+        /**
+         * SystemPromptPreviewSchema
+         * @description API schema for a rendered system prompt.
+         */
+        SystemPromptPreviewSchema: {
+            /** Rendered Prompt */
+            rendered_prompt: string;
         };
         /**
          * TacticCreateSchema
@@ -3585,6 +3634,14 @@ export interface components {
          * @enum {string}
          */
         TaskType: "ADHOC" | "MEAL" | "WORK" | "MEETING" | "EXERCISE" | "EVENT" | "SOCIAL" | "CHORE" | "ERRAND" | "SHOPPING" | "PERSONAL_CARE" | "ACTIVITY" | "ENTERTAINMENT" | "LEARNING" | "COMMUTE" | "TRAVEL" | "APPOINTMENT" | "COMMUNICATION" | "FINANCIAL" | "MAINTENANCE" | "PLANNING" | "TECHNOLOGY" | "REMINDER";
+        /**
+         * TestPushSchema
+         * @description API schema for the result of a test push to all devices.
+         */
+        TestPushSchema: {
+            /** Device Count */
+            device_count: number;
+        };
         /**
          * TimeBlockCategory
          * @enum {string}
@@ -4036,9 +4093,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["SystemPromptPreviewSchema"];
                 };
             };
         };
@@ -4893,7 +4948,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5283,13 +5338,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5350,9 +5403,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["TestPushSchema"];
                 };
             };
         };
@@ -5374,9 +5425,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["SubscriptionTestPushSchema"];
                 };
             };
             /** @description Validation Error */
@@ -5655,13 +5704,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5721,7 +5768,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6017,7 +6064,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7042,13 +7089,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7265,9 +7310,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    } | null;
+                    "application/json": components["schemas"]["LLMRunResultSnapshotSchema"] | null;
                 };
             };
             /** @description Validation Error */
@@ -7313,13 +7356,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -60,6 +60,7 @@ from lykke.presentation.api.schemas import (
     CalendarEntrySchema,
     DaySchema,
     RoutineSchema,
+    SystemPromptPreviewSchema,
     TaskSchema,
     UserSchema,
     UserUpdateSchema,
@@ -208,12 +209,14 @@ async def list_base_personalities(
     ]
 
 
-@router.get("/llm/system-prompt-preview", response_model=dict[str, str])
+@router.get("/llm/system-prompt-preview", response_model=SystemPromptPreviewSchema)
 async def get_general_llm_system_prompt_preview(
     user: Annotated[UserEntity, Depends(get_current_user)],
-) -> dict[str, str]:
+) -> SystemPromptPreviewSchema:
     """Return the general LLM system prompt preview."""
-    return {"rendered_prompt": render_general_system_prompt(user=user)}
+    return SystemPromptPreviewSchema(
+        rendered_prompt=render_general_system_prompt(user=user)
+    )
 
 
 # ============================================================================

@@ -95,3 +95,28 @@ async def test_send_test_push_to_single_subscription(authenticated_client, monke
     assert response.status_code == 200
     assert response.json() == {"subscription_id": str(subscription.id)}
     assert sent_subscription_ids == [str(subscription.id)]
+
+
+@pytest.mark.asyncio
+async def test_delete_subscription_and_test_push_to_all(
+    authenticated_client, monkeypatch
+):
+    client, user = await authenticated_client()
+    subscription = await PushSubscriptionRepository(user=user).put(
+        PushSubscriptionEntity(
+            user_id=user.id,
+            device_name="Test Device",
+            endpoint="https://example.com/push/1",
+            p256dh="p256dh_key",
+            auth="auth_key",
+        )
+    )
+
+    async def _send_notification(**_: object) -> None: ...
+
+    monkeypatch.setattr(web_push, "send_notification", _send_notification)
+
+    assert client.post("/push/test-push/").json() == {"device_count": 1}
+    deleted = client.delete(f"/push/subscriptions/{subscription.id}")
+    assert deleted.status_code == 204
+    assert client.post("/push/test-push/").json() == {"device_count": 0}

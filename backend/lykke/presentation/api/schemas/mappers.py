@@ -44,6 +44,7 @@ from lykke.presentation.api.schemas import (
     DayTemplateTimeBlockSchema,
     FactoidSchema,
     HighLevelPlanSchema,
+    LLMRunResultSnapshotSchema,
     MessageSchema,
     PushSubscriptionSchema,
     RoutineDefinitionSchema,
@@ -408,6 +409,13 @@ def map_push_notification_to_schema(
             for entity in notification.referenced_entities
         ],
     )
+
+
+def map_llm_run_result_snapshot_to_schema(
+    snapshot: value_objects.LLMRunResultSnapshot,
+) -> LLMRunResultSnapshotSchema:
+    """Convert an LLM run snapshot to its schema."""
+    return LLMRunResultSnapshotSchema.model_validate(dataclass_to_json_dict(snapshot))
 
 
 def map_routine_definition_to_schema(

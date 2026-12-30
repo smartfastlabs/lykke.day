@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 
 from lykke.application.commands.calendar import (
     DeleteCalendarCommand,
@@ -122,7 +122,7 @@ async def update_calendar(
     return map_calendar_to_schema(updated)
 
 
-@router.delete("/{uuid}", status_code=200)
+@router.delete("/{uuid}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_calendar(
     uuid: UUID,
     handler: Annotated[DeleteCalendarHandler, Depends(create_command_handler(DeleteCalendarHandler))],
