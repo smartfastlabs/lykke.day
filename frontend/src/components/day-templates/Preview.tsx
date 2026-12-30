@@ -285,10 +285,14 @@ const DayTemplatePreview: Component<DayTemplatePreviewProps> = (props) => {
               >
                 <div class="space-y-3">
                   <div>
-                    <label class="text-xs text-neutral-500 mb-1 block">
+                    <label
+                      class="text-xs text-neutral-500 mb-1 block"
+                      for="time-block-definition"
+                    >
                       Time Block Definition
                     </label>
                     <select
+                      id="time-block-definition"
                       class="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm"
                       value={selectedTimeBlockDefId()}
                       onChange={(e) => setSelectedTimeBlockDefId(e.currentTarget.value)}
@@ -305,10 +309,14 @@ const DayTemplatePreview: Component<DayTemplatePreviewProps> = (props) => {
                   </div>
                   <div class="grid grid-cols-2 gap-3">
                     <div>
-                      <label class="text-xs text-neutral-500 mb-1 block">
-                        Start Time
+                      <label
+                        class="text-xs text-neutral-500 mb-1 block"
+                        for="time-block-start"
+                      >
+                        Block start
                       </label>
                       <input
+                        id="time-block-start"
                         type="time"
                         class="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm"
                         value={startTime()}
@@ -316,10 +324,14 @@ const DayTemplatePreview: Component<DayTemplatePreviewProps> = (props) => {
                       />
                     </div>
                     <div>
-                      <label class="text-xs text-neutral-500 mb-1 block">
-                        End Time
+                      <label
+                        class="text-xs text-neutral-500 mb-1 block"
+                        for="time-block-end"
+                      >
+                        Block end
                       </label>
                       <input
+                        id="time-block-end"
                         type="time"
                         class="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm"
                         value={endTime()}

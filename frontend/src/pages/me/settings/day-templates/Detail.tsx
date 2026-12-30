@@ -31,8 +31,9 @@ const DayTemplateDetailPage: Component = () => {
     JSON.stringify({
       slug: (value.slug ?? "").trim(),
       icon: (value.icon ?? "").trim(),
-      start_time: value.start_time ?? null,
-      end_time: value.end_time ?? null,
+      // The form leaves out seconds.
+      start_time: value.start_time?.slice(0, 5) ?? null,
+      end_time: value.end_time?.slice(0, 5) ?? null,
       alarms: value.alarms ?? [],
       high_level_plan: value.high_level_plan
         ? {
