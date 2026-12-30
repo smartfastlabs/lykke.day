@@ -8,7 +8,7 @@ EOSQL
 
 # Create the test user
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<-EOSQL
-    CREATE USER lykke_test WITH PASSWORD 'password';
+    CREATE USER lykke_test WITH CREATEDB PASSWORD 'password';
 EOSQL
 
 # Grant all privileges on the test database to the test user
