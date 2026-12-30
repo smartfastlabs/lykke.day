@@ -986,12 +986,14 @@ export function StreamingDataProvider(props: ParentProps) {
     routineDefinitionId: string,
     action: TaskActionPayload,
   ): Promise<void> => {
-    // Optimistic update: update all tasks with this routine_definition_id
+    // Optimistic update: update what's left to do in this routine
     const previousTasks = tasks();
     const snoozedUntil =
       action.type === "SNOOZE" ? action.data?.snoozed_until : undefined;
     const updatedTasks = previousTasks.map((t: Task) =>
-      t.routine_definition_id === routineDefinitionId
+      t.routine_definition_id === routineDefinitionId &&
+      t.status !== "COMPLETE" &&
+      t.status !== "PUNT"
         ? {
             ...t,
             status: action.type as TaskStatus,

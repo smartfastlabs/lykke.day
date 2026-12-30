@@ -31,6 +31,10 @@ export const buildChangeNotification = (
   for (const change of changes) {
     // Chat messages show up in the conversation itself.
     if (change.entity_type === "message") continue;
+    // A routine only follows its tasks and the time.
+    if (change.entity_type === "routine" && change.change_type === "updated") {
+      continue;
+    }
     const key = `${getEntityLabel(change.entity_type)}|${getChangeVerb(
       change.change_type,
     )}`;

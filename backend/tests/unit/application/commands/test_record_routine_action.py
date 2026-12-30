@@ -1,6 +1,6 @@
 """Unit tests for routine-wide task actions."""
 
-from datetime import UTC, date as dt_date, datetime
+from datetime import UTC, date as dt_date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -17,6 +17,7 @@ from lykke.domain.entities import (
     RoutineEntity,
     TaskEntity,
 )
+from lykke.domain.events.timing_status_events import RoutineTimingStatusChangedEvent
 from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_day_repo_double,
@@ -91,6 +92,7 @@ def _make_tasks(
     [
         (value_objects.ActionType.PUNT, value_objects.TaskStatus.PUNT),
         (value_objects.ActionType.COMPLETE, value_objects.TaskStatus.COMPLETE),
+        (value_objects.ActionType.SNOOZE, value_objects.TaskStatus.SNOOZE),
     ],
 )
 async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
@@ -138,7 +140,10 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
     )
     uow_factory = create_uow_factory_double(uow)
 
-    action = value_objects.Action(type=action_type)
+    action = value_objects.Action(
+        type=action_type,
+        data={"snoozed_until": datetime.now(UTC) + timedelta(hours=1)},
+    )
 
     settings = Settings(name="Test")
     routine_handler = RecordRoutineActionHandler(
@@ -164,7 +169,9 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
     assert completed_task.actions == []
     assert completed_task.completed_at == completed_at
 
-    # Day is always added; only the eligible task should be added (skipped tasks unchanged)
-    assert len(uow.added) == 2
-    assert any(isinstance(e, DayEntity) for e in uow.added)
-    assert any(isinstance(e, TaskEntity) and e.id == ready_task.id for e in uow.added)
+    # Skipped tasks aren't saved. The routine is no longer something to do now.
+    assert uow.added == [day, ready_task, routine]
+    [event] = routine.collect_events()
+    assert isinstance(event, RoutineTimingStatusChangedEvent)
+    assert event.old_timing_status == value_objects.TimingStatus.AVAILABLE
+    assert event.new_timing_status == value_objects.TimingStatus.HIDDEN

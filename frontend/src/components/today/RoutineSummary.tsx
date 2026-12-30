@@ -5,7 +5,7 @@ import { faLeaf, faPlus } from "@fortawesome/free-solid-svg-icons";
 import type { Routine, Task } from "@/types/api";
 import RoutineGroupsList from "@/components/routines/RoutineGroupsList";
 import { buildRoutineGroups } from "@/components/routines/RoutineGroupsList";
-import { filterVisibleTasks } from "@/utils/tasks";
+import { getRoutineCompletionState } from "@/components/routines/routineStatus";
 import { FuzzyCard, FuzzyLine } from "./FuzzyCard";
 
 export interface RoutineSummaryProps {
@@ -18,17 +18,17 @@ export const RoutineSummary: Component<RoutineSummaryProps> = (props) => {
   const navigate = useNavigate();
 
   const allGroups = createMemo(() =>
-    buildRoutineGroups(filterVisibleTasks(props.tasks), props.routines),
+    buildRoutineGroups(props.tasks, props.routines),
   );
 
   const counts = createMemo(() => {
     const groups = allGroups();
     const total = groups.length;
     const done = groups.filter(
-      (g) => g.totalCount > 0 && g.completedCount === g.totalCount,
+      (g) => getRoutineCompletionState(g) === "complete",
     ).length;
     const hidden = groups.filter(
-      (g) => (g.timing_status ?? "hidden") === "hidden",
+      (g) => g.pendingCount > 0 && (g.timing_status ?? "hidden") === "hidden",
     ).length;
     const showingNow = groups.filter(
       (g) => g.pendingCount > 0 && (g.timing_status ?? "hidden") !== "hidden",

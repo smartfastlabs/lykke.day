@@ -61,7 +61,7 @@ describe("streaming notifications helpers", () => {
         entity_data: { id: "t-1" } as unknown as Task,
       },
       {
-        change_type: "updated",
+        change_type: "created",
         entity_type: "routine",
         entity_id: "r-1",
         entity_data: { id: "r-1" } as unknown as Routine,

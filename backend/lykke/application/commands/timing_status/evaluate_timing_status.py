@@ -12,10 +12,7 @@ from lykke.application.repositories import (
 )
 from lykke.domain import value_objects
 from lykke.domain.entities import TaskEntity
-from lykke.domain.events.timing_status_events import (
-    RoutineTimingStatusChangedEvent,
-    TaskTimingStatusChangedEvent,
-)
+from lykke.domain.events.timing_status_events import TaskTimingStatusChangedEvent
 from lykke.domain.services.timing_status import TimingStatusService
 
 
@@ -56,7 +53,6 @@ class EvaluateTimingStatusHandler(
             tasks_by_routine_definition = self._group_tasks_by_routine_definition(tasks)
 
             updated_task_ids: set[UUID] = set()
-            updated_routine_ids: set[UUID] = set()
 
             for task in tasks:
                 current_status = TimingStatusService.task_status(
@@ -101,26 +97,9 @@ class EvaluateTimingStatusHandler(
                     routine, routine_tasks, previous_time, day_clock=day_clock
                 )
 
-                if current_status.status == previous_status.status:
-                    continue
-
-                if routine.id in updated_routine_ids:
-                    continue
-
-                routine_event = RoutineTimingStatusChangedEvent(
-                    routine_id=routine.id,
-                    old_timing_status=previous_status.status,
-                    new_timing_status=current_status.status,
-                    old_next_available_time=previous_status.next_available_time,
-                    new_next_available_time=current_status.next_available_time,
-                    routine_date=routine.date,
-                    entity_id=routine.id,
-                    entity_type="routine",
-                    entity_date=routine.date,
-                )
-                routine.add_event(routine_event)
-                uow.add(routine)
-                updated_routine_ids.add(routine.id)
+                routine.change_timing_status(previous_status, current_status)
+                if routine.has_events():
+                    uow.add(routine)
 
     @staticmethod
     def _group_tasks_by_routine_definition(

@@ -2,18 +2,19 @@ import type { TimingStatus } from "@/types/api";
 
 export type RoutineCompletionState = "complete" | "punted" | "normal";
 
+/** Whether anything is left to do. What was punted won't be done anymore. */
 export function getRoutineCompletionState(input: {
   totalCount: number;
   completedCount: number;
   puntedCount: number;
 }): RoutineCompletionState {
-  if (input.totalCount > 0 && input.completedCount === input.totalCount) {
-    return "complete";
+  if (
+    input.totalCount === 0 ||
+    input.completedCount + input.puntedCount < input.totalCount
+  ) {
+    return "normal";
   }
-  if (input.totalCount > 0 && input.puntedCount === input.totalCount) {
-    return "punted";
-  }
-  return "normal";
+  return input.completedCount > 0 ? "complete" : "punted";
 }
 
 const defaultFormatTime = (date: Date): string =>
