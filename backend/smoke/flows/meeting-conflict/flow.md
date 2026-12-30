@@ -16,4 +16,5 @@ Lykke doesn't warn about conflicts, so a missing warning isn't a failure.
 4. `advance 09:55`, then `pushes`
    **Expect:** exactly one more notification, for "Budget review".
 5. `advance 10:01`
-   **Expect:** "Budget review" is under "Right now", and "Dentist" is nowhere.
+   **Expect:** "Alarm Triggered" for "Calendar reminder: Budget review". Click "Cancel alarm":
+   "Budget review" is under "Right now", and there's no alarm for "Dentist".

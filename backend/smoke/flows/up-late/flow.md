@@ -14,11 +14,12 @@ meeting after midnight, and a task that runs until 1:30am. When a day starts is 
    **Expect:** "A new day starts at" is 03:00.
 3. Change it to 05:00 and save.
    **Expect:** it goes back to the settings without an error.
-4. `open /me/today`, then `advance 00:35`
+4. `open /me/today`, `advance 00:35`, then click "Evening".
    **Expect:** still Tuesday March 10, with "Call with Tokyo" coming up. "Take out
-   contacts" can be done now.
-5. `advance 01:00`
-   **Expect:** "Alarm Triggered" for "Go to bed".
+   contacts" is in the routine, and can be done now.
+5. `advance 00:46`, click "Cancel alarm", then `advance 01:00`
+   **Expect:** first "Alarm Triggered" for "Calendar reminder: Call with Tokyo", then for "Go to
+   bed".
 6. Click "Cancel alarm", then `advance 01:31`
    **Expect:** "Take out contacts" is late, under "Right now".
 7. Complete it. On the list, that is a swipe to the right.

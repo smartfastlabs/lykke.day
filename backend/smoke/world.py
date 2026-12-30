@@ -14,6 +14,7 @@ from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from sqlalchemy import select
 from starlette.datastructures import State
 
 from lykke.application.commands.auth import SetUpCommand, SetUpHandler
@@ -48,13 +49,19 @@ from lykke.domain.entities import (
     DayEntity,
     DayTemplateEntity,
     DeviceSessionEntity,
+    FactoidEntity,
     PushNotificationEntity,
     PushSubscriptionEntity,
     RoutineDefinitionEntity,
+    TacticEntity,
     TaskDefinitionEntity,
     TaskEntity,
+    TimeBlockDefinitionEntity,
+    TriggerEntity,
     UserCheckInEntity,
 )
+from lykke.infrastructure.database import get_engine
+from lykke.infrastructure.database.tables import brain_dumps_tbl
 from lykke.infrastructure.gateways import (
     CredentialsFile,
     InMemoryPubSubGateway,
@@ -66,11 +73,15 @@ from lykke.infrastructure.repositories import (
     DayRepository,
     DayTemplateRepository,
     DeviceSessionRepository,
+    FactoidRepository,
     PushNotificationRepository,
     PushSubscriptionRepository,
     RoutineDefinitionRepository,
+    TacticRepository,
     TaskDefinitionRepository,
     TaskRepository,
+    TimeBlockDefinitionRepository,
+    TriggerRepository,
     UserCheckInRepository,
 )
 from lykke.infrastructure.repository_factories import (
@@ -380,6 +391,23 @@ class World:
         query = value_objects.BrainDumpQuery(date=self.date(day))
         items = await BrainDumpRepository().search(query)
         return {item.text: item.status.value for item in items}
+
+    async def encrypted_brain_dumps(self) -> list[str]:
+        """Get what the database has for every brain dump."""
+        async with get_engine().connect() as connection:
+            return list(await connection.scalars(select(brain_dumps_tbl.c.text)))
+
+    async def factoids(self) -> list[FactoidEntity]:
+        return await FactoidRepository().all()
+
+    async def tactics(self) -> list[TacticEntity]:
+        return await TacticRepository().all()
+
+    async def triggers(self) -> list[TriggerEntity]:
+        return await TriggerRepository().all()
+
+    async def time_blocks(self) -> list[TimeBlockDefinitionEntity]:
+        return await TimeBlockDefinitionRepository().all()
 
     async def check_ins(self) -> list[UserCheckInEntity]:
         """Get every check-in, oldest first."""

@@ -6,8 +6,9 @@ description: Run or write Lykke's smoke tests, which use the real app in a brows
 # Smoke tests
 
 A flow is a script for you to act out: you use the app, and judge what it shows. Lykke, its
-frontend, database and browser are real. The clock, Google Calendar and the push service
-are stand-ins, so nothing leaves the machine and hours pass in seconds.
+frontend, database and browser are real. The clock and the push service are stand-ins, so
+nothing leaves the machine and hours pass in seconds. No flow uses Google Calendar or an LLM:
+meetings are made in Lykke's own calendar.
 
 Run every command from the repository's root:
 
