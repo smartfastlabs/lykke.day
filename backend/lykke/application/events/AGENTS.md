@@ -1,8 +1,3 @@
----
-globs: backend/lykke/application/events/**/*.py
-alwaysApply: false
----
-
 # Application Domain Events Rules
 
 Domain events are handled in `application/events/`. Event handlers process domain events BEFORE transaction commit.

@@ -1,8 +1,3 @@
----
-globs: backend/lykke/presentation/**/*.py
-alwaysApply: false
----
-
 # Presentation Layer Rules
 
 The Presentation layer is the HTTP API layer that translates between HTTP requests/responses and the application layer. It uses FastAPI for routing, request validation, and response serialization.
@@ -209,7 +204,7 @@ Routers obtain command and query handlers via **dependency factories** that retu
 - **`create_query_handler(handler_class)`** – Returns a FastAPI dependency that builds `QueryHandlerFactory(user, ro_repo_factory)` and returns `factory.create(handler_class)`. Use for read-only handlers.
 - **`create_command_handler(handler_class)`** – Returns a dependency that builds `CommandHandlerFactory(user, ro_repo_factory, uow_factory)` and returns `factory.create(handler_class)`. Use for write handlers.
 - **WebSocket routes** – Use `create_query_handler_websocket(HandlerClass)` and `create_command_handler_websocket(HandlerClass)` (they use `get_current_user_from_token` and, for commands, `get_unit_of_work_factory_websocket`).
-- **Unauthenticated auth routes** – Use `create_unauth_auth_handler(HandlerClass)` in `auth_sms.py` for handlers that take identity_access / uow_factory / sms_gateway (registry-based).
+- **Sign-in routes** – They run before there is a user, so `routers/auth.py` builds those handlers itself from `UnauthenticatedIdentityAccess` and the unit of work factory.
 
 ### Query Handler
 
@@ -257,7 +252,7 @@ When a route needs both a query and a command handler (or several handlers), inj
 
 ```python
 handler: Annotated[GetCalendarHandler, Depends(create_query_handler(GetCalendarHandler))],
-command_handler: Annotated[SubscribeCalendarHandler, Depends(create_command_handler(SubscribeCalendarHandler))],
+command_handler: Annotated[UpdateCalendarHandler, Depends(create_command_handler(UpdateCalendarHandler))],
 ```
 
 ### Key Rules for the Factory Pattern

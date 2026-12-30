@@ -1,8 +1,3 @@
----
-globs: backend/lykke/domain/entities/**/*.py
-alwaysApply: false
----
-
 # Domain Entities Rules
 
 Entities represent business objects with identity and lifecycle. All entities are aggregate roots in this codebase.
@@ -282,17 +277,4 @@ def transition_to(self, new_status: TaskStatus) -> TaskStatus:
     old_status = self.status
     self.status = new_status
     return old_status
-```
-
-### AuditableEntity Marker
-
-Use `AuditableEntity` marker for entities that need full audit trails:
-
-```python
-from lykke.domain.entities.auditable import AuditableEntity
-
-@dataclass(kw_only=True)
-class TaskEntity(BaseEntityObject[TaskUpdateObject, TaskUpdatedEvent], AuditableEntity):
-    """Task entity with automatic audit logging for all CRUD operations."""
-    ...
 ```

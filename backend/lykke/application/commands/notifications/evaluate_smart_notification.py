@@ -407,7 +407,7 @@ class SmartNotificationHandler(
                         f"No push subscriptions found for user {self.user.id}",
                     )
                     content_str = json.dumps(filtered_content)
-                    async with self._uow_factory.create(self.user) as uow:
+                    async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
                             user_id=self.user.id,
                             push_subscription_ids=[],

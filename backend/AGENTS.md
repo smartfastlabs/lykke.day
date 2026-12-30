@@ -1,8 +1,3 @@
----
-globs: backend/**/*.py
-alwaysApply: false
----
-
 # Backend Architecture & Contribution Guide
 
 This codebase follows a **strict Clean Architecture (Hexagonal Architecture)** with **CQRS (Command Query Responsibility Segregation)**. Understanding and respecting layer boundaries is critical. Changes that violate these rules will not be accepted.
@@ -25,6 +20,7 @@ make test-target TARGET=test_name   # Run specific test by name
 make test-target TARGET=path/to/test.py  # Run specific test file
 make typecheck          # Run mypy type checking
 make check-mappers      # Check for missing mappers/schemas
+make check-handlers     # Check command and query handlers against the patterns
 make check              # Run both typecheck and tests
 
 # Type Generation
@@ -107,7 +103,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Emits domain events for side effects
 - Contains no infrastructure or framework code
 
-**For Details:** See `.cursor/rules/domain.mdc`
+**For Details:** See `backend/lykke/domain/AGENTS.md`
 
 ---
 
@@ -125,7 +121,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - `gateways/` - External service protocol definitions (interfaces)
 - `unit_of_work.py` - Unit of Work protocol
 - `events/` - Domain event handlers and signal registration
-- `llm_usecases/` - LLM-based use case implementations
+- `llm/` - Shared code for handlers that use an LLM
 
 **What It Does:**
 
@@ -135,7 +131,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Processes domain events through handlers
 - Never depends on infrastructure implementations
 
-**For Details:** See `.cursor/rules/application.mdc`
+**For Details:** See `backend/lykke/application/AGENTS.md`
 
 ---
 
@@ -162,7 +158,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Handles data serialization/deserialization
 - Provides concrete implementations of abstractions
 
-**For Details:** See `.cursor/rules/infrastructure.mdc`
+**For Details:** See `backend/lykke/infrastructure/AGENTS.md`
 
 ---
 
@@ -189,7 +185,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Handles HTTP concerns (status codes, headers, etc.)
 - Provides WebSocket endpoints for real-time updates
 
-**For Details:** See `.cursor/rules/presentation.mdc`
+**For Details:** See `backend/lykke/presentation/AGENTS.md`
 
 ---
 
@@ -214,7 +210,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Provides reusable utility functions
 - Contains no business logic or layer-specific code
 
-**For Details:** See `.cursor/rules/core.mdc`
+**For Details:** See `backend/lykke/core/AGENTS.md`
 
 ---
 
@@ -236,7 +232,7 @@ The codebase is organized into five layers, with strict dependency rules:
 
 > **⚠️ CRITICAL: Object & Mapper Management**  
 > This codebase has FOUR distinct object types (Entities, Value Objects, SQLAlchemy Tables, API Schemas) that must be kept in sync.  
-> **Before adding/modifying features, read:** `.cursor/commands/object-schema-mapper-guide.md`  
+> **Before adding/modifying features, read:** "Schema Mappers" in `backend/lykke/presentation/AGENTS.md` and `backend/lykke/infrastructure/AGENTS.md`  
 > Missing mappers or using wrong object types are common errors that break the build.
 
 When adding a new feature, work bottom-up through the layers:
@@ -282,7 +278,7 @@ When adding a new feature, work bottom-up through the layers:
 - Repository implementations: `lykke/infrastructure/repositories/base/`
 - Table patterns: `lykke/infrastructure/database/tables/`
 - Migration patterns: `backend/alembic/versions/`
-- **Mapping guide:** `.cursor/commands/object-schema-mapper-guide.md`
+- **Mapping guide:** `backend/lykke/infrastructure/AGENTS.md`
 
 ### 4. Presentation Layer Last
 
@@ -296,7 +292,7 @@ When adding a new feature, work bottom-up through the layers:
 - Router patterns: `lykke/presentation/api/routers/`
 - Schema patterns: `lykke/presentation/api/schemas/base.py`
 - Dependency patterns: `lykke/presentation/api/routers/dependencies/`
-- **Mapping guide:** `.cursor/commands/object-schema-mapper-guide.md`
+- **Mapping guide:** "Schema Mappers" in `backend/lykke/presentation/AGENTS.md`
 
 ---
 
@@ -330,7 +326,7 @@ tests/
 
 ## Event System
 
-The codebase uses a three-tier event system. See `.cursor/rules/events-and-audit-logs.mdc` for comprehensive guide.
+The codebase uses a three-tier event system. See `backend/lykke/AGENTS.md` for comprehensive guide.
 
 ### 1. DomainEvent (In-Memory)
 
@@ -413,7 +409,7 @@ Entity emits event
 ## Getting Help
 
 1. **Check existing code** - Look for similar patterns in the codebase
-2. **Read layer-specific rules** - Each layer has detailed rules in `.cursor/rules/`
+2. **Read layer-specific rules** - Each layer has detailed rules in the `AGENTS.md` of its folder
 3. **Check test examples** - Tests show how to use each layer
 4. **Ask questions** - If unsure about architecture decisions, ask before implementing
 
