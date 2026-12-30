@@ -204,6 +204,7 @@ class CalendarEntryUpdateObject(BaseUpdateObject):
 
     CLEARABLE = frozenset({"attendance_status", "category"})
 
+    platform_id: str | None = None
     name: str | None = None
     status: str | None = None
     attendance_status: CalendarEntryAttendanceStatus | None = None

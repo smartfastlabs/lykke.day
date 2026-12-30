@@ -780,9 +780,10 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     updated_with_series = [
         e
         for e in added_entries
-        if e.calendar_entry_series_id == series_id and e.platform_id == "old-single-id"
+        if e.calendar_entry_series_id == series_id and e.id == standalone_entry.id
     ]
     assert len(updated_with_series) == 1
+    assert updated_with_series[0].platform_id == instance_entry.platform_id
     assert updated_with_series[0].recurring_platform_id == "series-converted"
 
 

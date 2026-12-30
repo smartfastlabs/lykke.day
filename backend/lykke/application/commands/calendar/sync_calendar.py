@@ -272,6 +272,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
 
         # Process entries - create new or update existing
         upsert_platform_ids_by_series: dict[UUID, set[str]] = {}
+        attached_entry_ids: set[UUID] = set()
         for entry in entries_to_upsert:
             if entry.calendar_entry_series_id:
                 upsert_platform_ids_by_series.setdefault(
@@ -297,7 +298,10 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                     ]
                     if standalone_for_attach:
                         to_attach = standalone_for_attach[0]
+                        # Google calls it something else from now on. With the old ID, we
+                        # wouldn't notice when it's moved or cancelled.
                         attach_update = CalendarEntryUpdateObject(
+                            platform_id=entry.platform_id,
                             calendar_entry_series_id=entry.calendar_entry_series_id,
                             recurring_platform_id=entry.recurring_platform_id,
                             ical_uid=entry.ical_uid,
@@ -309,6 +313,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                         upsert_platform_ids_by_series.setdefault(
                             entry.calendar_entry_series_id, set()
                         ).add(to_attach.platform_id)
+                        attached_entry_ids.add(to_attach.id)
                         attached = True
                         logger.info(
                             "Single→series attach: linked standalone entry to series",
@@ -437,6 +442,9 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
             deleted_platform_ids = {entry.platform_id for entry in entries_to_delete}
             deleted_entry_ids = {entry.id for entry in entries_to_delete}
             for entry in entries_to_delete:
+                # Only its old ID is gone.
+                if entry.id in attached_entry_ids:
+                    continue
                 if entry.starts_at < current_time:
                     continue
                 entry_series_id = entry.calendar_entry_series_id
