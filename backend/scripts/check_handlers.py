@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Check that command and query handlers follow the patterns in .cursor/rules.
+Check that command and query handlers follow the patterns in their AGENTS.md files.
 
     python scripts/check_handlers.py            # every handler
     python scripts/check_handlers.py FILE...    # only these files
@@ -43,8 +43,10 @@ class Kind:
 
 
 KINDS = {
-    "commands": Kind("Command", "command", ".cursor/rules/application-commands.mdc"),
-    "queries": Kind("Query", "query", ".cursor/rules/application-queries.mdc"),
+    "commands": Kind(
+        "Command", "command", "backend/lykke/application/commands/AGENTS.md"
+    ),
+    "queries": Kind("Query", "query", "backend/lykke/application/queries/AGENTS.md"),
 }
 
 

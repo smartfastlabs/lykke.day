@@ -239,7 +239,10 @@ def main() -> int:
     else:
         print("❌ CRITICAL ISSUES FOUND - Please add missing mappers/schemas")
         print()
-        print("For guidance, see: .cursor/commands/object-schema-mapper-guide.md")
+        print(
+            "For guidance, see backend/lykke/infrastructure/AGENTS.md\n"
+            "and 'Schema Mappers' in backend/lykke/presentation/AGENTS.md"
+        )
     print("=" * 80)
 
     return 1 if critical_issues_found else 0

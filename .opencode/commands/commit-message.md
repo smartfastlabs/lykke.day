@@ -1,3 +1,7 @@
+---
+description: Review the staged changes and write a commit message
+---
+
 # Write a good commit message
 
 ## How This Works

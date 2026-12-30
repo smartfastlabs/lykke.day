@@ -1,8 +1,3 @@
----
-globs: backend/lykke/domain/value_objects/**/*.py
-alwaysApply: false
----
-
 # Domain Value Objects Rules
 
 Value objects are small domain types with no identity. Treat them as immutable

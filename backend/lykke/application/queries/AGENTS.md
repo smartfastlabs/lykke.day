@@ -1,8 +1,3 @@
----
-globs: backend/lykke/application/queries/**/*.py
-alwaysApply: false
----
-
 # Application Queries Rules
 
 Queries handle read operations that do not change system state. They use read-only repositories created from `ReadOnlyRepositoryFactory` and wired through `BaseHandler`.
@@ -80,7 +75,7 @@ class GetDayContextHandler(BaseQueryHandler[GetDayContextQuery, value_objects.Da
 5. **Use ReadOnlyRepositories** - Queries should use `self.*_ro_repo` dependencies; no writes
 6. **No mutations** - Queries must not modify state
 7. **No `uow.add()`** - Queries don't track entities for persistence
-8. **Return a single typed result** - Return a domain entity, a value object, or a **result dataclass**. Do not return raw tuples or untyped dicts; for multiple values use a frozen dataclass (e.g. `GetIncrementalChangesResult(changes=..., last_timestamp=...)`).
+8. **Return a single typed result** - Return a domain entity, a value object, a list of either, or a **result dataclass**. Do not return tuples or dicts; for multiple values use a frozen dataclass (e.g. `GetIncrementalChangesResult(changes=..., last_timestamp=...)`).
 9. **Use query objects** - Use value objects like `TaskQuery` for filtering
 10. **Side-effect free** - Queries should not trigger side effects
 
@@ -92,9 +87,10 @@ class GetDayContextHandler(BaseQueryHandler[GetDayContextQuery, value_objects.Da
 
 - A **domain entity** (e.g. `TaskEntity`, `DayEntity`)
 - A **value object** from domain (e.g. `DayContext`, `TaskQuery`)
+- A **list** of either (e.g. `list[TaskEntity]`)
 - A **result dataclass** when the result has multiple fields (e.g. `GetIncrementalChangesResult(changes=[], last_timestamp=None)`)
 
-Define result dataclasses in the same module as the handler, frozen and with clear field names. Do **not** return raw `tuple`, `list`, or `dict` as the handler return type.
+Define result dataclasses in the same module as the handler, frozen and with clear field names. `list[SomeEntity]` is fine, since it says exactly what is in it. Do **not** return a `tuple`, a `dict`, or a list that is untyped or holds those.
 
 ---
 

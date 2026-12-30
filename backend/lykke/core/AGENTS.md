@@ -1,8 +1,3 @@
----
-globs: backend/lykke/core/**/*.py
-alwaysApply: false
----
-
 # Core Layer Rules
 
 The Core layer provides shared utilities, configuration, and cross-cutting concerns used by all layers. It contains no business logic and no layer-specific code.

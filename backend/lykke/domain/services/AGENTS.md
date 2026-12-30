@@ -1,8 +1,3 @@
----
-globs: backend/lykke/domain/services/**/*.py
-alwaysApply: false
----
-
 # Domain Services Rules
 
 Domain services contain pure business logic that doesn't naturally belong to a single entity. They have no I/O operations.

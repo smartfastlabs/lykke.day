@@ -1,3 +1,7 @@
+---
+description: Run the tests and fix root causes
+---
+
 # Make Test Command
 
 Run the command `make test` in the terminal.

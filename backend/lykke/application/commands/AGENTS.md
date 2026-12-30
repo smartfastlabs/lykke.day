@@ -1,8 +1,3 @@
----
-globs: backend/lykke/application/commands/**/*.py
-alwaysApply: false
----
-
 # Application Commands Rules
 
 Commands handle write operations (mutations) that change system state. They use Unit of Work for transaction management.
@@ -92,9 +87,9 @@ class ScheduleDayHandler(BaseCommandHandler[ScheduleDayCommand, value_objects.Da
 7. **Use `uow.create()` for new entities** - Marks entity as created and adds to UoW
 8. **Use `uow.add()` for updates** - Track modified entities for persistence
 9. **Use `uow.delete()` for deletions** - Marks entity for deletion
-10. **Return a single typed result** - Return a domain entity, a value object, or a **result dataclass**. Do not return raw tuples or untyped dicts; for multiple values use a frozen dataclass. Never return infrastructure types.
+10. **Return a single typed result** - Return a domain entity, a value object, a list of either, or a **result dataclass**. Do not return tuples or dicts; for multiple values use a frozen dataclass. Never return infrastructure types.
 
-**Result type:** Command handlers must return a single typed value (entity, value object, or a frozen result dataclass). Do not return raw `tuple`, `list`, or `dict` as the handler return type.
+**Result type:** Command handlers must return a single typed value (entity, value object, a list of either, or a frozen result dataclass). `list[SomeEntity]` is fine, since it says exactly what is in it. Do **not** return a `tuple`, a `dict`, or a list that is untyped or holds those.
 
 ---
 

@@ -1,8 +1,3 @@
----
-globs: backend/lykke/application/gateways/**/*.py
-alwaysApply: false
----
-
 # Application Gateway Protocols Rules
 
 Gateway protocols define the interface for external services. They are defined in `application/gateways/`.

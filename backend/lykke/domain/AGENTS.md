@@ -1,8 +1,3 @@
----
-globs: backend/lykke/domain/**/*.py
-alwaysApply: false
----
-
 # Domain Layer Overview
 
 The Domain layer contains pure business logic with **zero external dependencies**. It defines the core business model, entities, value objects, and domain events.
@@ -53,7 +48,6 @@ domain/
 **Key Components:**
 
 - `base.py` - BaseEntityObject, BaseObject
-- `auditable.py` - AuditableEntity marker
 - Entity classes (TaskEntity, DayEntity, UserEntity, etc.)
 
 **What It Does:**
@@ -63,7 +57,7 @@ domain/
 - Emits domain events for important changes
 - Contains business logic methods
 
-**For Details:** See `.cursor/rules/domain-entities.mdc`
+**For Details:** See `backend/lykke/domain/entities/AGENTS.md`
 
 ---
 
@@ -87,7 +81,7 @@ domain/
 - Used for filtering, searching, and updates
 - No business logic, just data structures
 
-**For Details:** See `.cursor/rules/domain-value-objects.mdc`
+**For Details:** See `backend/lykke/domain/value_objects/AGENTS.md`
 
 ---
 
@@ -109,7 +103,7 @@ domain/
 - Immutable and timestamped
 - Collected during UoW processing and dispatched by application handlers before commit
 
-**For Details:** See `.cursor/rules/domain-events.mdc`
+**For Details:** See `backend/lykke/domain/events/AGENTS.md`
 
 ---
 
@@ -126,7 +120,7 @@ domain/
 - No database, HTTP, or file system access
 - Deterministic and side-effect free
 
-**For Details:** See `.cursor/rules/domain-services.mdc`
+**For Details:** See `backend/lykke/domain/services/AGENTS.md`
 
 ---
 

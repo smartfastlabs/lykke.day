@@ -188,4 +188,4 @@ def test_says_where_the_problem_is_and_what_the_rules_are(tmp_path, capsys):
 
     output = capsys.readouterr().out
     assert "backend/lykke/application/commands/task/finish_task.py:" in output
-    assert ".cursor/rules/application-commands.mdc" in output
+    assert "backend/lykke/application/commands/AGENTS.md" in output

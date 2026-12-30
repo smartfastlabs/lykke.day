@@ -1,8 +1,3 @@
----
-globs: backend/lykke/infrastructure/**/*.py
-alwaysApply: false
----
-
 # Infrastructure Layer Rules
 
 The Infrastructure layer implements the protocols defined in the application layer. It handles all I/O operations including database persistence, external API calls, and data serialization.

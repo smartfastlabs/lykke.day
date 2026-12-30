@@ -1,8 +1,3 @@
----
-globs: backend/lykke/domain/events/**/*.py
-alwaysApply: false
----
-
 # Domain Events Rules
 
 Domain events represent something important that happened in the domain. They are immutable and contain all information needed to understand what happened.

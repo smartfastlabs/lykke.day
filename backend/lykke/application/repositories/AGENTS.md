@@ -1,8 +1,3 @@
----
-globs: backend/lykke/application/repositories/**/*.py
-alwaysApply: false
----
-
 # Application Repository Protocols Rules
 
 Repository protocols define the interface for data access. They are defined in `application/repositories/`.

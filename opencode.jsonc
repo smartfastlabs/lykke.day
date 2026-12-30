@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Formats Python files after each edit, like `make fix` does. Keep the version the same as in
+  // backend/poetry.lock.
+  "formatter": {
+    "black": {
+      "command": ["uvx", "--python", "3.14", "black@26.1.0", "--quiet", "$FILE"],
+      "extensions": [".py"],
+    },
+    // Built-in Python formatters, which would otherwise run instead of Black.
+    "ruff": { "disabled": true },
+    "uv": { "disabled": true },
+  },
+}

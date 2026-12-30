@@ -1,8 +1,3 @@
----
-globs: backend/lykke/**/*.py
-alwaysApply: true
----
-
 # Event System & Change Streaming
 
 This guide reflects the current event model in the codebase.

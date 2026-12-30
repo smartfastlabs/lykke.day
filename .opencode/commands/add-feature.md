@@ -1,3 +1,7 @@
+---
+description: Add or change a backend feature, layer by layer
+---
+
 # Add Feature Workflow (Current Backend Architecture)
 
 Use this command when adding or changing backend functionality in this repo.
