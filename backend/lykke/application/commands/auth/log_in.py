@@ -15,6 +15,7 @@ from lykke.core.utils.passwords import (
     verify_password,
 )
 from lykke.domain.entities import DeviceSessionEntity
+from lykke.domain.value_objects import UserCredentials
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,12 @@ class LogInCommand(Command):
 def _unusable_hash() -> str:
     """Checked when there is no owner, so that takes as long as a wrong password."""
     return hash_password(generate_password())
+
+
+def _password_matches(password: str, owner: UserCredentials | None) -> bool:
+    """Check the password. Slow on purpose (bcrypt), so run it in a thread."""
+    hashed_password = owner.hashed_password if owner else _unusable_hash()
+    return verify_password(password, hashed_password)
 
 
 class LogInHandler(CommandHandler[LogInCommand, str]):
@@ -49,11 +56,7 @@ class LogInHandler(CommandHandler[LogInCommand, str]):
     async def handle(self, command: LogInCommand) -> str:
         """Sign the device in, or raise AuthenticationError."""
         owner = await self._identity_access.get_owner_credentials()
-        matches = await asyncio.to_thread(
-            lambda: verify_password(
-                command.password, owner.hashed_password if owner else _unusable_hash()
-            )
-        )
+        matches = await asyncio.to_thread(_password_matches, command.password, owner)
         user = (
             await self._identity_access.get_user_by_id(owner.user_id)
             if owner and matches
