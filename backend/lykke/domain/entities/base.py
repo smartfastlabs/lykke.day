@@ -3,7 +3,7 @@ from __future__ import annotations
 # pylint: disable=protected-access,no-member
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, cast
-from uuid import UUID, uuid4
+from uuid import UUID, uuid7
 
 from lykke.domain.events.base import DomainEvent, EntityCreatedEvent, EntityDeletedEvent
 
@@ -57,7 +57,8 @@ class BaseEntityObject(BaseObject, Generic[UpdateObjectType, UpdateEventType]):
     4. Specify UpdateObjectType and UpdateEventType as type parameters
     """
 
-    id: UUID = field(default_factory=uuid4)
+    # These sort by when they were made, which is the order that lists are in.
+    id: UUID = field(default_factory=uuid7)
     _domain_events: list[DomainEvent] = field(init=False, default_factory=list)
 
     def _add_event(self, event: DomainEvent) -> None:
