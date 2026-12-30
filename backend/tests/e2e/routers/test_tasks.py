@@ -1,12 +1,14 @@
 """E2E tests for task routes."""
 
+from datetime import time
 from uuid import uuid4
 
 import pytest
 from fastapi import status
 
-from lykke.core.utils.dates import ensure_utc
+from lykke.core.utils.dates import DayClock, ensure_utc
 from lykke.domain.entities import TaskEntity
+from lykke.domain.value_objects import TaskQuery
 from lykke.domain.value_objects.task import (
     TaskCategory,
     TaskFrequency,
@@ -146,3 +148,34 @@ async def test_snooze_task_action(authenticated_client, test_date):
     persisted_task = await task_repo.get(test_task.id)
     assert persisted_task.status == TaskStatus.SNOOZE
     assert persisted_task.snoozed_until == ensure_utc(snoozed_until)
+
+
+@pytest.mark.asyncio
+async def test_a_task_is_added_and_moved_to_another_day(authenticated_client):
+    client = await authenticated_client()
+    today, tomorrow = DayClock().today(), DayClock().tomorrow()
+    await schedule_day(today)
+    await schedule_day(tomorrow)
+
+    added = client.post(
+        "/tasks/adhoc",
+        json={
+            "scheduled_date": today.isoformat(),
+            "name": "Pack lunch",
+            "category": "HOUSE",
+            "time_window": {"start_time": "08:00:00"},
+        },
+    )
+    assert added.status_code == status.HTTP_201_CREATED
+    [task] = await TaskRepository().search(TaskQuery(date=today))
+    assert (task.name, task.type) == ("Pack lunch", TaskType.ADHOC)
+    assert task.time_window.start_time == time(8)
+
+    moved = client.post(
+        f"/tasks/{task.id}/reschedule", json={"scheduled_date": tomorrow.isoformat()}
+    )
+    assert moved.status_code == status.HTTP_200_OK
+    assert moved.json()["scheduled_date"] == tomorrow.isoformat()
+    assert await TaskRepository().search(TaskQuery(date=today)) == []
+    [task] = await TaskRepository().search(TaskQuery(date=tomorrow))
+    assert task.name == "Pack lunch"

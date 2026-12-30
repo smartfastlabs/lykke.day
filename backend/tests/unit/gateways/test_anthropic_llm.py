@@ -3,12 +3,13 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import BaseModel, Field
+
 from lykke.application.gateways.llm_protocol import LLMTool
 from lykke.infrastructure.gateways.anthropic_llm import (
     AnthropicLLMGateway,
     _is_model_not_found_error,
 )
-from pydantic import BaseModel, Field
 
 
 def test_is_model_not_found_error_404() -> None:
@@ -214,3 +215,48 @@ async def test_run_assessment_usecase_returns_validated_payload() -> None:
     assert result is not None
     assert result.assessment.text == "Weekly summary"
     assert result.assessment.scores["mood"] == 77
+
+
+@pytest.mark.asyncio
+async def test_run_assessment_usecase_falls_back_when_model_not_found() -> None:
+    """An assessment is asked again, from the fallback model."""
+
+    class AssessmentModel(BaseModel):
+        text: str
+
+    def create_llm(*, model_name: str, **_kwargs: object) -> MagicMock:
+        answer = (
+            AsyncMock(return_value={"text": "Steady"})
+            if model_name == "fallback-model"
+            else AsyncMock(side_effect=ValueError("Error code: 404 - not_found_error"))
+        )
+        llm = MagicMock()
+        llm.with_structured_output.return_value.ainvoke = answer
+        return llm
+
+    with (
+        patch(
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
+            MagicMock(
+                ANTHROPIC_MODEL="retired-model",
+                ANTHROPIC_FALLBACK_MODEL="fallback-model",
+                ANTHROPIC_API_KEY="test-key",
+            ),
+        ),
+        patch(
+            "lykke.infrastructure.gateways.anthropic_llm.ChatAnthropic",
+            side_effect=create_llm,
+        ) as chat,
+    ):
+        result = await AnthropicLLMGateway().run_assessment_usecase(
+            system_prompt="You are a test assistant.",
+            ask_prompt="Return an assessment.",
+            assessment_model=AssessmentModel,
+        )
+
+    assert result is not None
+    assert result.assessment.text == "Steady"
+    assert [call.kwargs["model_name"] for call in chat.call_args_list] == [
+        "retired-model",
+        "fallback-model",
+    ]

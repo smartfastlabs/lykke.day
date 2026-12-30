@@ -402,3 +402,40 @@ async def test_calendar_entry_alarm_rings_as_one_of_the_days_own() -> None:
     assert [alarm.status for alarm in day.alarms] == [
         value_objects.AlarmStatus.CANCELLED
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("hours", "rings"), [(1, True), (24, False)])
+@freeze_time("2026-02-02 00:00:00")
+async def test_nothing_rings_at_midnight_for_what_takes_all_day(
+    hours: int, rings: bool
+) -> None:
+    now = datetime(2026, 2, 2, 0, 0, tzinfo=UTC)
+    entry = _build_entry(now)
+    entry.ends_at = now + timedelta(hours=hours)
+    # It's still the day before, until 3:00am.
+    day = DayEntity.create_for_date(
+        dt_date(2026, 2, 1), DayTemplateEntity(slug="default")
+    )
+    calendar_entry_repo = create_calendar_entry_repo_double()
+    _allow_calendar_entry_search(calendar_entry_repo, day.date, entry)
+    day_repo = create_day_repo_double()
+    allow(day_repo).get.with_args(day.id).and_return(day)
+    ro_repos = create_read_only_repos_double(
+        calendar_entry_repo=calendar_entry_repo, day_repo=day_repo
+    )
+    handler = CalendarEntryNotificationHandler(
+        user_settings=_build_settings(
+            rules=[
+                value_objects.CalendarEntryNotificationRule(
+                    channel=value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM
+                )
+            ]
+        ),
+        uow_factory=create_uow_factory_double(create_uow_double(day_repo=day_repo)),
+        repository_factory=_RepositoryFactory(ro_repos),
+    )
+
+    await handler.handle(CalendarEntryNotificationCommand())
+
+    assert bool(day.alarms) is rings

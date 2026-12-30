@@ -31,8 +31,7 @@ class KeysFileSource(PydanticBaseSettingsSource):
         self, field: FieldInfo, field_name: str
     ) -> tuple[Any, str, bool]:
         """Not used, because __call__ gives all of them at once."""
-        _ = field
-        return None, field_name, False
+        raise NotImplementedError
 
     def __call__(self) -> dict[str, Any]:
         """Get the keys, unless the sources before this one have all of them."""
