@@ -11,7 +11,11 @@ from lykke.application.commands.calendar.sync_calendar import (
     SyncCalendarCommand,
     SyncCalendarHandler,
 )
-from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
+from lykke.application.gateways.google_protocol import (
+    GoogleCalendarChanges,
+    GoogleCalendarGatewayProtocol,
+    GoogleEvent,
+)
 from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
@@ -30,7 +34,6 @@ from lykke.domain.events.calendar_entry_series_events import (
     CalendarEntrySeriesUpdatedEvent,
 )
 from lykke.domain.value_objects import TaskFrequency
-from lykke.infrastructure.gateways.google import GoogleCalendarGateway
 from tests.support.dobles import (
     create_auth_token_repo_double,
     create_calendar_entry_repo_double,
@@ -181,43 +184,50 @@ def mock_uow_factory(mock_uow):
     return create_uow_factory_double(mock_uow)
 
 
-def test_google_event_conversion_includes_series(test_user_id):
-    """Ensure Google events produce series metadata."""
-    calendar = CalendarEntity(
-        id=uuid4(),
-        user_id=test_user_id,
-        name="Test Calendar",
-        platform="google",
-        platform_id="calendar-123",
-        auth_token_id=uuid4(),
-        default_event_category=value_objects.EventCategory.WORK,
-    )
-    gateway = GoogleCalendarGateway()
-    event = {
-        "id": "event-1",
-        "summary": "Weekly Standup",
-        "status": "confirmed",
-        "recurrence": ["RRULE:FREQ=WEEKLY;BYDAY=MO"],
-        "recurringEventId": "series-abc",
-        "start": {"dateTime": "2025-01-05T10:00:00Z", "timeZone": "UTC"},
-        "end": {"dateTime": "2025-01-05T11:00:00Z", "timeZone": "UTC"},
-        "created": "2025-01-01T00:00:00Z",
-        "updated": "2025-01-02T00:00:00Z",
+def _to_google_event(entry: CalendarEntryEntity) -> GoogleEvent:
+    event: GoogleEvent = {
+        "id": entry.platform_id,
+        "summary": entry.name,
+        "status": entry.status,
+        "start": {"dateTime": entry.starts_at.isoformat()},
+        "end": {"dateTime": entry.ends_at.isoformat()},
+        "iCalUID": entry.ical_uid,
+        "recurringEventId": entry.recurring_platform_id,
     }
+    if entry.original_starts_at:
+        event["originalStartTime"] = {"dateTime": entry.original_starts_at.isoformat()}
+    return event
 
-    entry, series = gateway._google_event_to_entity(
-        calendar=calendar,
-        event=event,
-        frequency_cache={},
-        recurrence_lookup=create_calendar_entry_series_repo_double(),
+
+def _answer(
+    gateway: GoogleCalendarGatewayProtocol,
+    entries: list[CalendarEntryEntity],
+    series: CalendarEntrySeriesEntity | None = None,
+    *,
+    cancelled: str | None = None,
+) -> None:
+    """Have Google return these entries of one series, and maybe a cancelled series."""
+    events = [_to_google_event(entry) for entry in entries]
+    recurring_events = {}
+    if series is not None:
+        for event in events:
+            event["recurringEventId"] = series.platform_id
+        recurring_events[series.platform_id] = {
+            "id": series.platform_id,
+            "summary": series.name,
+            "start": {"dateTime": "2025-01-01T09:00:00Z"},
+            "end": {"dateTime": "2025-01-01T10:00:00Z"},
+            "recurrence": series.recurrence
+            or [f"RRULE:FREQ={series.frequency.value}"],
+        }
+    allow(gateway).load_changes.and_return(
+        GoogleCalendarChanges(
+            events=events,
+            cancelled_event_ids={cancelled} if cancelled else set(),
+            next_sync_token="new-sync-token",
+        )
     )
-
-    assert entry.calendar_entry_series_id is not None
-    assert series is not None
-    assert entry.calendar_entry_series_id == series.id
-    assert series.recurrence == ["RRULE:FREQ=WEEKLY;BYDAY=MO"]
-    assert entry.category == value_objects.EventCategory.WORK
-    assert not hasattr(series, "timezone")
+    allow(gateway).load_events.and_return(recurring_events)
 
 
 @pytest.mark.asyncio
@@ -288,8 +298,12 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_return(existing_series)
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([], [], [updated_series], [], "new-sync-token")
+    test_calendar.default_event_category = value_objects.EventCategory.PERSONAL
+    # Google mentions the series because of an occurrence that was cancelled.
+    _answer(
+        mock_google_gateway,
+        [entry_one.clone(platform_id="entry-0", status="cancelled")],
+        updated_series,
     )
 
     async def search_entries(query: object) -> list[CalendarEntryEntity]:
@@ -403,8 +417,10 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_return(existing_series)
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([], [deleted_stub_one, deleted_stub_two], [], [series_id], "new-sync-token")
+    _answer(
+        mock_google_gateway,
+        [deleted_stub_one, deleted_stub_two],
+        cancelled="series-2",
     )
 
     async def search_entries(query: object) -> list[CalendarEntryEntity]:
@@ -502,9 +518,7 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_return(existing_series)
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([], [], [], [series_id], "new-sync-token")
-    )
+    _answer(mock_google_gateway, [], cancelled="series-3")
 
     async def search_entries(query: object) -> list[CalendarEntryEntity]:
         if getattr(query, "calendar_entry_series_id", None) == series_id:
@@ -587,9 +601,7 @@ async def test_sync_calendar_series_creation_emits_single_notification(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_raise(NotFoundError("missing"))
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([entry_one, entry_two], [], [new_series], [], "new-sync-token")
-    )
+    _answer(mock_google_gateway, [entry_one, entry_two], new_series)
 
     async def search_entries(_: object) -> list[CalendarEntryEntity]:
         return []
@@ -673,9 +685,7 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
     )
 
     allow(mock_calendar_entry_series_repo).get.and_raise(NotFoundError("missing"))
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([instance_one, instance_two], [], [new_series], [], "new-sync-token")
-    )
+    _answer(mock_google_gateway, [instance_one, instance_two], new_series)
 
     async def search_entries(_: object) -> list[CalendarEntryEntity]:
         return []
@@ -757,9 +767,7 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_raise(NotFoundError("missing"))
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([instance_entry], [], [new_series], [], "new-sync-token")
-    )
+    _answer(mock_google_gateway, [instance_entry], new_series)
 
     async def search_entries(query: object) -> list[CalendarEntryEntity]:
         if getattr(query, "platform_ids", None) == ["instance-xyz_20250301T090000Z"]:
@@ -854,9 +862,7 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_raise(NotFoundError("missing"))
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([exception_one, exception_two], [], [new_series], [], "new-sync-token")
-    )
+    _answer(mock_google_gateway, [exception_one, exception_two], new_series)
 
     async def search_entries(_: object) -> list[CalendarEntryEntity]:
         return []
@@ -922,9 +928,7 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
     )
 
     allow(mock_calendar_entry_series_repo).get.and_raise(NotFoundError("missing"))
-    allow(mock_google_gateway).load_calendar_events.and_return(
-        ([single_entry], [], [new_series], [], "new-sync-token")
-    )
+    _answer(mock_google_gateway, [single_entry], new_series)
 
     async def search_entries(_: object) -> list[CalendarEntryEntity]:
         return []

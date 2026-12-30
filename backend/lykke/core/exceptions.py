@@ -58,6 +58,13 @@ class ServerError(BaseError):
     _message = "An internal server error occurred"
 
 
+class SyncTokenExpiredError(BaseError):
+    """The provider no longer knows what changed since last time."""
+
+    status_code = 409
+    _message = "Everything has to be read again"
+
+
 class TokenExpiredError(BaseError):
     status_code = 401
     _message = "Token has expired"
