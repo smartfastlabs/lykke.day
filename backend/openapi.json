@@ -12,7 +12,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Sign this device in with the password.",
+        "description": "Sign this device in with a one-time code.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -52,6 +52,91 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/auth/login-codes": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create Login Code",
+        "description": "Get a code for signing in on another device. An earlier code stops working.",
+        "operationId": "create_login_code_auth_login_codes_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginCodeSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/devices": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Devices",
+        "description": "List every signed-in device, most recently used first.",
+        "operationId": "list_devices_auth_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceSessionSchema"
+                  },
+                  "type": "array",
+                  "title": "Response List Devices Auth Devices Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Remove Device",
+        "description": "Sign another device out.",
+        "operationId": "remove_device_auth_devices__device_id__delete",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -2036,6 +2121,29 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/push/application-server-key/": {
+      "get": {
+        "tags": [
+          "push",
+          "notifications"
+        ],
+        "summary": "Get Application Server Key",
+        "description": "Get the key that a browser needs to subscribe to notifications.",
+        "operationId": "get_application_server_key_push_application_server_key__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationServerKeySchema"
                 }
               }
             }
@@ -5174,6 +5282,20 @@
         "title": "AlarmType",
         "description": "Type of alarm behavior."
       },
+      "ApplicationServerKeySchema": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "ApplicationServerKeySchema",
+        "description": "API schema for the key that a browser needs to subscribe."
+      },
       "BasePersonalitySchema": {
         "properties": {
           "slug": {
@@ -6935,6 +7057,49 @@
         "title": "DayUpdateSchema",
         "description": "API schema for Day update requests."
       },
+      "DeviceSessionSchema": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "created_at",
+          "last_seen_at",
+          "is_current"
+        ],
+        "title": "DeviceSessionSchema",
+        "description": "A signed-in device."
+      },
       "EventCategory": {
         "type": "string",
         "enum": [
@@ -7359,21 +7524,52 @@
         "title": "LLMRunResultSnapshotSchema",
         "description": "API schema for what an LLM run sends to the provider."
       },
-      "LoginSchema": {
+      "LoginCodeSchema": {
         "properties": {
-          "password": {
+          "code": {
             "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Password"
+            "title": "Code"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "qr_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code"
           }
         },
         "type": "object",
         "required": [
-          "password"
+          "code",
+          "expires_at"
+        ],
+        "title": "LoginCodeSchema",
+        "description": "A new code for signing in on another device."
+      },
+      "LoginSchema": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
         ],
         "title": "LoginSchema",
-        "description": "The owner's password, the only thing needed to sign in."
+        "description": "A one-time code, the only thing needed to sign in."
       },
       "MessageSchema": {
         "properties": {

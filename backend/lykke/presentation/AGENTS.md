@@ -25,7 +25,7 @@ presentation/
 │       ├── mappers.py     # Functions to convert entities to schemas
 │       └── ...
 ├── background/            # Runs commands in the background and on a schedule
-├── cli/                   # Setup, password, devices and Google, on this machine only
+├── cli/                   # Setup, signing in, devices and Google, on this machine only
 └── handler_factory.py     # QueryHandlerFactory, CommandHandlerFactory
 ```
 

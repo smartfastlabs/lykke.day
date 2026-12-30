@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Sign this device in with the password.
+         * @description Sign this device in with a one-time code.
          */
         post: operations["login_auth_login_post"];
         delete?: never;
@@ -39,6 +39,66 @@ export interface paths {
          */
         post: operations["logout_auth_logout_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Login Code
+         * @description Get a code for signing in on another device. An earlier code stops working.
+         */
+        post: operations["create_login_code_auth_login_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Devices
+         * @description List every signed-in device, most recently used first.
+         */
+        get: operations["list_devices_auth_devices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Device
+         * @description Sign another device out.
+         */
+        delete: operations["remove_device_auth_devices__device_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -722,6 +782,26 @@ export interface paths {
         post?: never;
         /** Delete Subscription */
         delete: operations["delete_subscription_push_subscriptions__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/application-server-key/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Application Server Key
+         * @description Get the key that a browser needs to subscribe to notifications.
+         */
+        get: operations["get_application_server_key_push_application_server_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1892,6 +1972,14 @@ export interface components {
          */
         AlarmType: "URL" | "GENERIC" | "KIOSK";
         /**
+         * ApplicationServerKeySchema
+         * @description API schema for the key that a browser needs to subscribe.
+         */
+        ApplicationServerKeySchema: {
+            /** Key */
+            key: string;
+        };
+        /**
          * BasePersonalitySchema
          * @description Schema for base personality metadata.
          */
@@ -2456,6 +2544,28 @@ export interface components {
             high_level_plan?: components["schemas"]["HighLevelPlanSchema"] | null;
         };
         /**
+         * DeviceSessionSchema
+         * @description A signed-in device.
+         */
+        DeviceSessionSchema: {
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Is Current */
+            is_current: boolean;
+        };
+        /**
          * EventCategory
          * @enum {string}
          */
@@ -2624,12 +2734,27 @@ export interface components {
             } | null;
         };
         /**
+         * LoginCodeSchema
+         * @description A new code for signing in on another device.
+         */
+        LoginCodeSchema: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Qr Code */
+            qr_code?: string | null;
+        };
+        /**
          * LoginSchema
-         * @description The owner's password, the only thing needed to sign in.
+         * @description A one-time code, the only thing needed to sign in.
          */
         LoginSchema: {
-            /** Password */
-            password: string;
+            /** Code */
+            code: string;
         };
         /**
          * MessageSchema
@@ -3895,6 +4020,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    create_login_code_auth_login_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginCodeSchema"];
+                };
+            };
+        };
+    };
+    list_devices_auth_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSessionSchema"][];
+                };
+            };
+        };
+    };
+    remove_device_auth_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -5244,6 +5438,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_application_server_key_push_application_server_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationServerKeySchema"];
                 };
             };
         };

@@ -23,7 +23,7 @@ class DeviceSessionEntity(
         DeviceSessionUpdateObject, "EntityUpdatedEvent[DeviceSessionUpdateObject]"
     ]
 ):
-    """A device that was signed in with the password. Holds a hash of its token, never the token."""
+    """A device that was signed in with a code. Holds a hash of its token, never the token."""
 
     token_hash: str = field(repr=False)
     name: str

@@ -323,13 +323,6 @@ class UserSettings(BaseValueObject):
             self.status_signals = normalized_signals or _default_status_signals()
 
 
-@dataclass(kw_only=True)
-class Credentials(BaseValueObject):
-    """What the password is checked against. Kept apart from UserSettings on purpose."""
-
-    hashed_password: str = field(repr=False)
-
-
 # Settings where null means "not set". For the others, it means "leave it alone".
 _CLEARABLE = {"name", "llm_provider", "timezone", "morning_overview_time"}
 

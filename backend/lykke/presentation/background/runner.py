@@ -48,7 +48,7 @@ from lykke.application.commands.user_check_in import (
 )
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.core.exceptions import ConflictError
-from lykke.infrastructure.gateways import CredentialsFile
+from lykke.infrastructure.gateways import UserSettingsFile
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
@@ -82,7 +82,7 @@ class BackgroundRunner(BackgroundProtocol):
 
     def get_handlers(self) -> CommandHandlerFactory | None:
         """Get handlers with the current settings, or None if Lykke isn't set up yet."""
-        if CredentialsFile().get() is None:
+        if not UserSettingsFile().is_saved():
             return None
         return CommandHandlerFactory.load(
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),

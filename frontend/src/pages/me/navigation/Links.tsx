@@ -11,6 +11,7 @@ import {
 
 import { Icon } from "@/components/shared/Icon";
 import SettingsPage from "@/components/shared/SettingsPage";
+import { useAuth } from "@/providers/auth";
 import { authAPI } from "@/utils/api";
 
 interface NavItem {
@@ -29,6 +30,7 @@ interface NavSection {
 
 const NavPage: Component = () => {
   const navigate = useNavigate();
+  const { refetch } = useAuth();
 
   const navSections: NavSection[] = [
     {
@@ -71,6 +73,8 @@ const NavPage: Component = () => {
           icon: faRightFromBracket,
           onClick: async () => {
             await authAPI.logout();
+            // Otherwise the page to sign in thinks this device still is, and goes back.
+            await refetch();
             navigate("/login");
           },
         },

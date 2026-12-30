@@ -24,15 +24,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    setup = commands.add_parser("setup", help="start here: get a password")
+    setup = commands.add_parser("setup", help="start here: get Lykke ready")
     setup.add_argument("--name", help="what Lykke should call you")
     setup.set_defaults(run=access.set_up)
 
-    reset = commands.add_parser(
-        "reset-password", help="make a new password and sign out every device"
-    )
-    reset.add_argument("--yes", action="store_true", help="don't ask first")
-    reset.set_defaults(run=access.reset_password)
+    login = commands.add_parser("login", help="get a code to sign a device in")
+    login.set_defaults(run=access.log_in)
+
+    sign_out = commands.add_parser("sign-out-all", help="sign every device out")
+    sign_out.add_argument("--yes", action="store_true", help="don't ask first")
+    sign_out.set_defaults(run=access.remove_all_devices)
 
     devices = commands.add_parser("devices", help="list or sign out devices")
     devices.set_defaults(run=access.list_devices)

@@ -1,54 +1,41 @@
-"""Command to sign a device in with the password."""
+"""Command to sign a device in with a one-time code."""
 
-import asyncio
 from dataclasses import dataclass, field
-from functools import lru_cache
+from datetime import UTC, datetime
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.gateways.settings_store_protocol import CredentialsStoreProtocol
+from lykke.application.gateways.settings_store_protocol import LoginCodeStoreProtocol
 from lykke.core.exceptions import AuthenticationError
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
-from lykke.core.utils.passwords import (
-    generate_password,
-    hash_password,
-    verify_password,
-)
 from lykke.domain.entities import DeviceSessionEntity
-from lykke.domain.value_objects import Credentials
 
 
 @dataclass(frozen=True)
 class LogInCommand(Command):
     """Command to sign a device in."""
 
-    password: str = field(repr=False)
+    code: str = field(repr=False)
     device_name: str
 
 
-@lru_cache(maxsize=1)
-def _unusable_hash() -> str:
-    """Checked before setup, so that takes as long as a wrong password."""
-    return hash_password(generate_password())
-
-
-def _password_matches(password: str, credentials: Credentials | None) -> bool:
-    """Check the password. Slow on purpose (bcrypt), so run it in a thread."""
-    hashed_password = credentials.hashed_password if credentials else _unusable_hash()
-    return verify_password(password, hashed_password) and credentials is not None
-
-
 class LogInHandler(BaseCommandHandler[LogInCommand, str]):
-    """Checks the password and returns a token for the device to keep."""
+    """Checks the code and returns a token for the device to keep."""
 
-    credentials_store: CredentialsStoreProtocol
+    login_code_store: LoginCodeStoreProtocol
 
     async def handle(self, command: LogInCommand) -> str:
         """Sign the device in, or raise AuthenticationError."""
-        credentials = self.credentials_store.get()
-        if not await asyncio.to_thread(
-            _password_matches, command.password, credentials
+        login_code = self.login_code_store.get()
+        if (
+            login_code is None
+            or not login_code.accepts(command.code, datetime.now(UTC))
+            # Before signing in, so that two devices can't use the same code.
+            or not self.login_code_store.remove()
         ):
-            raise AuthenticationError("Wrong password")
+            # Doesn't say which it was, or a guess would tell whether there is a code.
+            raise AuthenticationError(
+                "That code doesn't work. A code can be used once, for 10 minutes."
+            )
 
         token = generate_device_token()
         async with self.new_uow() as uow:

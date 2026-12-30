@@ -14,7 +14,6 @@ from lykke.core.config import app_config
 from lykke.core.exceptions import BaseError
 from lykke.core.observability import init_sentry_fastapi
 from lykke.infrastructure.gateways import (
-    CredentialsFile,
     InMemoryPubSubGateway,
     UserSettingsFile,
 )
@@ -47,9 +46,8 @@ async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     """Share what everything in this process uses, and run the background work."""
     with only_instance():
         user_settings_file = UserSettingsFile()
-        # Say so right away if somebody made a mistake in one of these.
+        # Say so right away if somebody made a mistake in it.
         user_settings_file.get()
-        CredentialsFile().get()
 
         pubsub_gateway = InMemoryPubSubGateway()
         background = BackgroundRunner(pubsub_gateway)

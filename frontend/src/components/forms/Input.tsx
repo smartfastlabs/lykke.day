@@ -6,7 +6,7 @@ const inputClass =
 
 interface InputProps {
   id: string;
-  type?: "text" | "email" | "password" | "number" | "time" | "tel";
+  type?: "text" | "email" | "number" | "time" | "tel";
   inputMode?:
     | "none"
     | "text"
@@ -26,6 +26,8 @@ interface InputProps {
   step?: string;
   maxLength?: number;
   pattern?: string;
+  /** For codes, which phones shouldn't capitalize or correct. */
+  isCode?: boolean;
 }
 
 export const Input: Component<InputProps> = (props) => {
@@ -53,6 +55,9 @@ export const Input: Component<InputProps> = (props) => {
         step={props.step}
         maxLength={props.maxLength}
         pattern={props.pattern}
+        autocapitalize={props.isCode ? "off" : undefined}
+        autocorrect={props.isCode ? "off" : undefined}
+        spellcheck={props.isCode ? false : undefined}
       />
     </div>
   );

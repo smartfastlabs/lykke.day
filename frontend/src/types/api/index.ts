@@ -7,6 +7,7 @@ export * from './utils';
 
 // Custom API-adjacent types
 export * from './settings';
+export * from './auth';
 export * from './routine';
 export * from './notification';
 export * from './factoid';

@@ -21,7 +21,7 @@ infrastructure/
 │   ├── anthropic_llm.py # Anthropic LLM gateway
 │   ├── openai_llm.py  # OpenAI LLM gateway
 │   ├── in_memory_pubsub.py # Live updates for open apps
-│   └── settings_files.py # settings.yaml and credentials.json
+│   └── settings_files.py # settings.yaml and login-code.json
 ├── database/          # SQLAlchemy database layer
 │   ├── tables/        # Table definitions
 │   ├── transaction.py # Transaction management

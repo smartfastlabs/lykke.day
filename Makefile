@@ -1,4 +1,4 @@
-.PHONY: install serve serve-dev serve-frontend serve-frontend-dev migrate migrate-create setup reset-password devices device-remove google-setup google-connect google-status google-disconnect test test-target typecheck check check-backend check-frontend check-mappers check-handlers check-routes check-repositories fix export-openapi generate-types
+.PHONY: install serve serve-dev serve-frontend serve-frontend-dev migrate migrate-create setup login sign-out-all devices device-remove google-setup google-connect google-status google-disconnect test test-target typecheck check check-backend check-frontend check-mappers check-handlers check-routes check-repositories fix export-openapi generate-types
 
 # Everything here runs from this folder. Commands for the backend start with this.
 BACKEND := cd backend &&
@@ -37,15 +37,18 @@ migrate-create: migrate
 	fi
 	@$(BACKEND) poetry run alembic revision --autogenerate -m "$(MSG)"
 
-# Your password, devices and Google Calendar. Libraries warn about each other here; none of
+# Signing in, devices and Google Calendar. Libraries warn about each other here; none of
 # that is for the person at the terminal.
 LYKKE := $(BACKEND) poetry run python -W ignore -m lykke.presentation.cli
 
 setup: install
 	@$(LYKKE) setup $(ARGS)
 
-reset-password:
-	@$(LYKKE) reset-password
+login:
+	@$(LYKKE) login
+
+sign-out-all:
+	@$(LYKKE) sign-out-all
 
 devices:
 	@$(LYKKE) devices

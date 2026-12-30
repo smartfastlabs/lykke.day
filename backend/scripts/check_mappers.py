@@ -102,7 +102,7 @@ def main() -> int:
 
     # Entities that are never exposed via API, or, like UseCaseConfig, have a schema for
     # each kind instead of one for them all
-    excluded_entities = {"AuthToken", "DeviceSession", "UseCaseConfig"}
+    excluded_entities = {"AuthToken", "UseCaseConfig"}
 
     if not entities_dir.exists():
         print(f"Error: {entities_dir} not found", file=sys.stderr)

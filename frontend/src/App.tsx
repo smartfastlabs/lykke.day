@@ -82,6 +82,7 @@ import CalendarDetailPage from "@/pages/me/settings/calendars/Detail";
 import RecurringEventsPage from "@/pages/me/settings/recurring-events/Index";
 import RecurringEventSeriesDetailPage from "@/pages/me/settings/recurring-events/Detail";
 import CalendarRecurringEventsPage from "@/pages/me/settings/calendars/RecurringEvents";
+import DevicesPage from "@/pages/me/settings/devices/Index";
 import PushSubscriptionsPage from "@/pages/me/settings/push-subscriptions/Index";
 import PushSubscriptionDetailPage from "@/pages/me/settings/push-subscriptions/Detail";
 import AdminLayout from "@/pages/admin/Layout";
@@ -328,6 +329,7 @@ export default function App() {
                   <Route path="/" component={SettingsIndexPage} />
                   <Route path="/profile" component={ProfileSettingsPage} />
                   <Route path="/llm" component={LLMSettingsPage} />
+                  <Route path="/devices" component={DevicesPage} />
                   <Route
                     path="/notifications"
                     component={NotificationConfigPage}

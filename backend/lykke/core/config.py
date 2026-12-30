@@ -35,7 +35,7 @@ class AppConfig(BaseSettings):
     # How often to check Google for calendar changes.
     CALENDAR_SYNC_INTERVAL_MINUTES: int = Field(default=5, ge=1)
     ENVIRONMENT: str = "production"
-    # Everything Lykke knows: lykke.db, settings.yaml, credentials.json
+    # Everything Lykke knows: lykke.db, settings.yaml, login-code.json
     # and keys.json.
     DATA_DIR: Path = Path("~/.lykke")
     ANTHROPIC_API_KEY: str = Field(default="", repr=False)

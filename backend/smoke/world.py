@@ -9,7 +9,7 @@ import json
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -42,7 +42,6 @@ from lykke.application.commands.task import (
 )
 from lykke.core.utils.dates import DayClock
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
-from lykke.core.utils.passwords import hash_password
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntryEntity,
@@ -63,8 +62,8 @@ from lykke.domain.entities import (
 from lykke.infrastructure.database import get_engine
 from lykke.infrastructure.database.tables import brain_dumps_tbl
 from lykke.infrastructure.gateways import (
-    CredentialsFile,
     InMemoryPubSubGateway,
+    LoginCodeFile,
     UserSettingsFile,
 )
 from lykke.infrastructure.repositories import (
@@ -90,8 +89,6 @@ from lykke.infrastructure.repository_factories import (
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.handler_factory import CommandHandlerFactory
 
-PASSWORD = "smoke-test-password"
-
 
 @dataclass(frozen=True)
 class SeedTask:
@@ -115,10 +112,6 @@ class World:
         """Set Lykke up for a new owner, as `make setup` does."""
         world = cls(starts_at)
         await world._handlers().create(SetUpHandler).handle(SetUpCommand(name="Sam"))
-        # In place of the generated one, so that a flow can say what to type.
-        CredentialsFile().save(
-            value_objects.Credentials(hashed_password=hash_password(PASSWORD))
-        )
         world.user_settings(timezone=str(starts_at.tzinfo))
         return world
 
@@ -325,6 +318,11 @@ class World:
 
     # Changing things from another device
 
+    @staticmethod
+    def make_login(code: str) -> None:
+        """Do what `make login` does, with a code that the flow can say to type."""
+        LoginCodeFile().save(value_objects.LoginCode.create(code, datetime.now(UTC)))
+
     async def complete_task(self, name: str) -> None:
         """Complete one of today's tasks."""
         task = await self.find_task(name)
@@ -413,6 +411,10 @@ class World:
         """Get every check-in, oldest first."""
         check_ins = await UserCheckInRepository().all()
         return sorted(check_ins, key=lambda check_in: check_in.checkin_at)
+
+    @staticmethod
+    def has_login_code() -> bool:
+        return LoginCodeFile().get() is not None
 
     async def signed_in_devices(self) -> list[str]:
         return [device.name for device in await DeviceSessionRepository().all()]

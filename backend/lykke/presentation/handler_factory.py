@@ -15,16 +15,16 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
 )
 from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.application.gateways.settings_store_protocol import (
-    CredentialsStoreProtocol,
+    LoginCodeStoreProtocol,
     UserSettingsStoreProtocol,
 )
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.application.queries.base import BaseQueryHandler
 from lykke.infrastructure.gateways import (
-    CredentialsFile,
     GoogleCalendarGateway,
     GoogleSignInGateway,
     InMemoryLockGateway,
+    LoginCodeFile,
     UserSettingsFile,
     WebPushGateway,
 )
@@ -242,7 +242,7 @@ class CommandHandlerFactory:
             GoogleSignInGatewayProtocol: GoogleSignInGateway,
             LockGatewayProtocol: InMemoryLockGateway,
             UserSettingsStoreProtocol: UserSettingsFile,
-            CredentialsStoreProtocol: CredentialsFile,
+            LoginCodeStoreProtocol: LoginCodeFile,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,
         }.get(gateway_type)
