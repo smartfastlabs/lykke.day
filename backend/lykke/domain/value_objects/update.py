@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, field, fields
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from .base import BaseRequestObject
 
@@ -42,7 +42,28 @@ class BaseUpdateObject(BaseRequestObject):
     Update objects contain optional fields for all updateable fields on an entity.
     Fields that should not be updated (like id, created_at, etc.) are
     excluded from update objects.
+
+    None means that a field stays as it is. To empty one, name it in `cleared`.
     """
+
+    # Fields that the entity can do without.
+    CLEARABLE: ClassVar[frozenset[str]] = frozenset()
+
+    cleared: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if required := set(self.cleared) - self.CLEARABLE:
+            raise ValueError(f"These can't be empty: {', '.join(sorted(required))}")
+
+    def changes(self) -> dict[str, Any]:
+        """Get the new value of every field that changes."""
+        changes = {
+            field_info.name: value
+            for field_info in fields(self)
+            if field_info.name != "cleared"
+            and (value := getattr(self, field_info.name)) is not None
+        }
+        return {**changes, **dict.fromkeys(self.cleared)}
 
 
 @dataclass(kw_only=True)
@@ -93,12 +114,25 @@ class TimeBlockDefinitionUpdateObject(BaseUpdateObject):
 class RoutineDefinitionUpdateObject(BaseUpdateObject):
     """Update object for RoutineDefinition entity."""
 
+    CLEARABLE = frozenset({"time_window"})
+
     name: str | None = None
     category: TaskCategory | None = None
     routine_definition_schedule: RecurrenceSchedule | None = None
     description: str | None = None
     time_window: TimeWindow | None = None
     tasks: list[RoutineDefinitionTask] | None = None
+
+
+@dataclass(kw_only=True)
+class RoutineDefinitionTaskUpdateObject(BaseUpdateObject):
+    """Update object for a task in a RoutineDefinition."""
+
+    CLEARABLE = frozenset({"name", "task_schedule", "time_window"})
+
+    name: str | None = None
+    task_schedule: RecurrenceSchedule | None = None
+    time_window: TimeWindow | None = None
 
 
 @dataclass(kw_only=True)
@@ -125,6 +159,8 @@ class DeviceSessionUpdateObject(BaseUpdateObject):
 class DayTemplateUpdateObject(BaseUpdateObject):
     """Update object for DayTemplate entity."""
 
+    CLEARABLE = frozenset({"start_time", "end_time", "icon", "high_level_plan"})
+
     slug: str | None = None
     start_time: time | None = None
     end_time: time | None = None
@@ -139,6 +175,8 @@ class DayTemplateUpdateObject(BaseUpdateObject):
 class CalendarUpdateObject(BaseUpdateObject):
     """Update object for Calendar entity."""
 
+    CLEARABLE = frozenset({"default_event_category"})
+
     name: str | None = None
     default_event_category: EventCategory | None = None
     sync_enabled: bool | None = None
@@ -147,6 +185,8 @@ class CalendarUpdateObject(BaseUpdateObject):
 @dataclass(kw_only=True)
 class CalendarEntrySeriesUpdateObject(BaseUpdateObject):
     """Update object for CalendarEntrySeries entity."""
+
+    CLEARABLE = frozenset({"event_category"})
 
     name: str | None = None
     event_category: EventCategory | None = None
@@ -161,6 +201,8 @@ class CalendarEntrySeriesUpdateObject(BaseUpdateObject):
 @dataclass(kw_only=True)
 class CalendarEntryUpdateObject(BaseUpdateObject):
     """Update object for CalendarEntry entity."""
+
+    CLEARABLE = frozenset({"attendance_status", "category"})
 
     name: str | None = None
     status: str | None = None
@@ -181,6 +223,8 @@ class CalendarEntryUpdateObject(BaseUpdateObject):
 class DayUpdateObject(BaseUpdateObject):
     """Update object for Day entity."""
 
+    CLEARABLE = frozenset({"starts_at", "ends_at", "high_level_plan"})
+
     status: DayStatus | None = None
     scheduled_at: datetime | None = None
     starts_at: datetime | None = None
@@ -196,6 +240,8 @@ class DayUpdateObject(BaseUpdateObject):
 @dataclass(kw_only=True)
 class PushSubscriptionUpdateObject(BaseUpdateObject):
     """Update object for PushSubscription entity."""
+
+    CLEARABLE = frozenset({"device_name"})
 
     device_name: str | None = None
 

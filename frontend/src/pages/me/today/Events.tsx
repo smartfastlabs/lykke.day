@@ -6,10 +6,8 @@ import { EventItem } from "@/components/events/EventItem";
 const EmptyState: Component = () => null;
 
 export const TodaysEventsView: Component = () => {
-  const { events } = useStreamingData();
+  const { events, now } = useStreamingData();
   const mounted = usePageAnimation("today-events");
-
-  const now = createMemo(() => new Date());
 
   const upcomingEvents = createMemo(() => {
     const allEvents = events() ?? [];

@@ -41,7 +41,7 @@ from .dependencies.factories import create_command_handler, create_query_handler
 from .routine_definition_mappers import (
     create_schema_to_entity,
     task_create_schema_to_vo,
-    task_update_schema_to_partial_vo,
+    task_update_schema_to_update_object,
     update_schema_to_update_object,
 )
 from .utils import build_search_query, create_paged_response
@@ -154,9 +154,7 @@ async def update_routine_definition_task(
         UpdateRoutineDefinitionTaskCommand(
             routine_definition_id=uuid,
             routine_definition_task_id=routine_definition_task_id,
-            routine_definition_task=task_update_schema_to_partial_vo(
-                routine_task_update, routine_definition_task_id
-            ),
+            update_data=task_update_schema_to_update_object(routine_task_update),
         )
     )
     return map_routine_definition_to_schema(updated)

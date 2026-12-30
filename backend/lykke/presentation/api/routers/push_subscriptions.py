@@ -33,7 +33,7 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_push_subscription_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .utils import build_search_query, create_paged_response
+from .utils import build_search_query, create_paged_response, get_cleared_fields
 
 router = APIRouter()
 
@@ -80,7 +80,8 @@ async def update_subscription(
     ],
 ) -> PushSubscriptionSchema:
     update_object = value_objects.PushSubscriptionUpdateObject(
-        device_name=update_data.device_name
+        device_name=update_data.device_name,
+        cleared=get_cleared_fields(update_data, value_objects.PushSubscriptionUpdateObject),
     )
     result = await handler.handle(
         UpdatePushSubscriptionCommand(

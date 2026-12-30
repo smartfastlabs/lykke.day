@@ -44,7 +44,7 @@ from .dependencies.factories import (
     create_command_handler,
     create_query_handler,
 )
-from .utils import build_search_query, create_paged_response
+from .utils import build_search_query, create_paged_response, get_cleared_fields
 
 router = APIRouter()
 
@@ -173,6 +173,7 @@ async def update_day_template(
             if update_data.high_level_plan
             else None
         ),
+        cleared=get_cleared_fields(update_data, DayTemplateUpdateObject),
     )
     updated = await handler.handle(
         UpdateDayTemplateCommand(day_template_id=uuid, update_data=update_object)

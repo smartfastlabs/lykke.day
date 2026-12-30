@@ -428,7 +428,12 @@ async def update_entity(
     data: EntityUpdateSchema,
     handler: Annotated[UpdateEntityHandler, Depends(create_command_handler(UpdateEntityHandler))],
 ) -> EntitySchema:
-    update_obj = EntityUpdateObject(**data.model_dump(exclude_unset=True))
+    update_obj = EntityUpdateObject(
+        name=data.name,
+        description=data.description,
+        # Sending null empties a field, and leaving it out keeps it.
+        cleared=get_cleared_fields(data, EntityUpdateObject),
+    )
     updated = await handler.handle(UpdateEntityCommand(entity_id=uuid, update_data=update_obj))
     return map_entity_to_schema(updated)
 

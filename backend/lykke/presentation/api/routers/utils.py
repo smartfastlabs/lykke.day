@@ -5,6 +5,7 @@ from typing import Any, TypeVar
 
 from lykke.domain import value_objects
 from lykke.presentation.api.schemas import PagedResponseSchema, QuerySchema
+from lykke.presentation.api.schemas.base import BaseSchema
 
 # Type variables
 QueryT = TypeVar("QueryT", bound=value_objects.BaseQuery)
@@ -66,6 +67,20 @@ def build_search_query(
     query_kwargs.update(extra_filters)
 
     return query_class(**query_kwargs)
+
+
+def get_cleared_fields(
+    update_data: BaseSchema, update_class: type[value_objects.BaseUpdateObject]
+) -> list[str]:
+    """Get the fields that a request empties by sending null.
+
+    Leaving a field out of the request keeps it as it is.
+    """
+    return sorted(
+        name
+        for name in update_data.model_fields_set & update_class.CLEARABLE
+        if getattr(update_data, name) is None
+    )
 
 
 def create_paged_response(

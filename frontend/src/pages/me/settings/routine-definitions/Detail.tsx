@@ -187,10 +187,10 @@ const RoutineDefinitionDetailPage: Component = () => {
           current.id,
           routineDefinitionTaskId,
           {
-          name: nameValue ?? undefined,
-          task_schedule: taskSchedule ?? undefined,
-          time_window: timeWindow ?? undefined,
-          }
+            name: nameValue,
+            task_schedule: taskSchedule,
+            time_window: timeWindow,
+          },
         );
       }
 

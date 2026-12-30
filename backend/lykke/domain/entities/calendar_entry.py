@@ -213,14 +213,7 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
 
         # Apply updates using base method, but we need to create the event manually
         # to include calendar_entry_id
-        from typing import Any
-
-        update_dict: dict[str, Any] = {
-            k: v for k, v in update_object.__dict__.items() if v is not None
-        }
-
-        # Apply updates using clone
-        updated_entity = self.clone(**update_dict)
+        updated_entity = self.clone(**update_object.changes())
         # Automatically refresh updated_at if present on entity
         if hasattr(updated_entity, "updated_at"):
             updated_entity = updated_entity.clone(updated_at=datetime.now(UTC))

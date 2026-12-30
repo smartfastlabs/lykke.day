@@ -37,7 +37,7 @@ from lykke.presentation.api.schemas.mappers import map_calendar_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
 from .dependencies.services import get_background
-from .utils import build_search_query, create_paged_response
+from .utils import build_search_query, create_paged_response, get_cleared_fields
 
 router = APIRouter()
 
@@ -126,6 +126,7 @@ async def update_calendar(
         name=update_data.name,
         default_event_category=update_data.default_event_category,
         sync_enabled=update_data.sync_enabled,
+        cleared=get_cleared_fields(update_data, CalendarUpdateObject),
     )
     updated = await handler.handle(
         UpdateCalendarCommand(calendar_id=uuid, update_data=update_object)

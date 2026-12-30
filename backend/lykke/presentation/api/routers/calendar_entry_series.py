@@ -25,7 +25,7 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_calendar_entry_series_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .utils import build_search_query, create_paged_response
+from .utils import build_search_query, create_paged_response, get_cleared_fields
 
 router = APIRouter()
 
@@ -77,6 +77,7 @@ async def update_calendar_entry_series(
     update_object = value_objects.CalendarEntrySeriesUpdateObject(
         name=update_data.name,
         event_category=update_data.event_category,
+        cleared=get_cleared_fields(update_data, value_objects.CalendarEntrySeriesUpdateObject),
     )
     updated = await handler.handle(
         UpdateCalendarEntrySeriesCommand(

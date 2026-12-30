@@ -122,8 +122,8 @@ class BaseEntityObject(BaseObject, Generic[UpdateObjectType, UpdateEventType]):
         """Apply updates from an UpdateObject to this entity and record a domain event.
 
         This method:
-        1. Converts the update object to a dict, filtering out None values
-        2. Applies the updates to the entity using clone()
+        1. Gets the changes from the update object
+        2. Applies them to the entity using clone()
         3. Records a domain event with the update object
 
         Args:
@@ -133,16 +133,10 @@ class BaseEntityObject(BaseObject, Generic[UpdateObjectType, UpdateEventType]):
         Returns:
             A new instance of the entity with updates applied
         """
-        # Extract non-None fields from update object without converting nested dataclasses to dicts
-        # We use __dict__ instead of asdict() to preserve nested dataclass instances
-        update_dict: dict[str, Any] = {
-            k: v for k, v in update_object.__dict__.items() if v is not None
-        }
-
         # Apply updates using clone (creates a new instance)
         # clone() returns Self, which for BaseEntityObject is the entity type
         # At runtime, this is definitely a BaseEntityObject since self is one
-        updated_entity = self.clone(**update_dict)
+        updated_entity = self.clone(**update_object.changes())
         # Automatically refresh updated_at if present on entity
         if hasattr(updated_entity, "updated_at"):
             from datetime import UTC, datetime

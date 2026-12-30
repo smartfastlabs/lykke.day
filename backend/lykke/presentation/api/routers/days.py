@@ -84,6 +84,7 @@ from .dependencies.services import (
     get_day_context_part_handlers,
     get_pubsub_gateway,
 )
+from .utils import get_cleared_fields
 
 router = APIRouter()
 
@@ -148,6 +149,7 @@ async def update_day(
             if update_data.high_level_plan
             else None
         ),
+        cleared=get_cleared_fields(update_data, DayUpdateObject),
     )
     updated = await handler.handle(
         UpdateDayCommand(day_id=day_id, update_data=update_object)
