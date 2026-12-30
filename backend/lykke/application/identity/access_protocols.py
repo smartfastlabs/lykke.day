@@ -19,10 +19,6 @@ from lykke.domain.value_objects import UserCredentials
 class UnauthenticatedIdentityAccessProtocol(Protocol):
     """Cross-user identity access for unauthenticated / integration flows."""
 
-    async def list_all_users(self) -> list[UserEntity]:
-        """List everybody, including users left over from the hosted version."""
-        ...
-
     async def list_active_users(self) -> list[UserEntity]:
         """List who background jobs should run for: the owner, once there is one."""
         ...

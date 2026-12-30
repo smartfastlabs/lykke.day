@@ -72,7 +72,7 @@ class RoutineRepository(UserScopedBaseRepository[RoutineEntity, value_objects.Ro
             "status": value_objects.TaskStatus,
         })
 
-        # Handle time_window JSONB field
+        # Handle time_window JSON field
         time_window = data.get("time_window")
         if time_window:
             time_window = convert_time_fields(

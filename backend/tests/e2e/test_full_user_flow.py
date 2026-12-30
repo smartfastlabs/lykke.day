@@ -1,5 +1,7 @@
 """The path a new owner takes: set up on the machine, sign in, plan a day."""
 
+from uuid import UUID
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,7 +19,7 @@ async def test_full_user_flow_e2e(test_client: TestClient, owner_password):
     assert login.status_code == 204, login.text
     me = test_client.get("/me").json()
 
-    owner = await UnauthenticatedIdentityAccess().get_user_by_id(me["id"])
+    owner = await UnauthenticatedIdentityAccess().get_user_by_id(UUID(me["id"]))
     assert owner is not None
     templates = await DayTemplateRepository(user=owner).all()
     assert {t.slug for t in templates} == {"default", "workday", "weekday", "weekend"}

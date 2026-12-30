@@ -31,7 +31,7 @@ class UseCaseConfigRepository(
     @staticmethod
     def entity_to_row(config: UseCaseConfigEntity) -> dict[str, Any]:
         """Convert a UseCaseConfig entity to a database row dict."""
-        # Ensure config is a dict (JSONB fields need to be JSON-serializable)
+        # Ensure config is a dict (JSON fields need to be JSON-serializable)
         config_dict = config.config if isinstance(config.config, dict) else {}
         return {
             "id": config.id,

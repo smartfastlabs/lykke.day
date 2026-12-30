@@ -1,7 +1,7 @@
 """Global pytest configuration and fixtures shared across all tests."""
 
 import datetime
-import os
+import shutil
 from datetime import UTC
 
 import pytest
@@ -9,19 +9,26 @@ from freezegun import freeze_time
 
 from lykke.core.config import settings
 from lykke.core.utils.dates import get_current_date
+from lykke.infrastructure.database.migrations import migrate
 
 
 @pytest.fixture(scope="session")
-def test_database_url():
-    """Get test database URL - should be PostgreSQL for tests."""
-    # Use DATABASE_URL from environment if set, otherwise use settings
-    # This allows the Makefile to set the test database URL
-    database_url = (
-        os.getenv("DATABASE_URL")
-        or os.getenv("TEST_DATABASE_URL")
-        or settings.DATABASE_URL
-    )
-    return database_url
+def empty_database(tmp_path_factory):
+    """A database that only has its tables."""
+    path = tmp_path_factory.mktemp("database") / "empty.db"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(settings, "DATABASE_PATH", path)
+        migrate()
+    return path
+
+
+@pytest.fixture(autouse=True)
+def database(empty_database, tmp_path, monkeypatch):
+    """Give every test a database of its own, and keep them all away from the real one."""
+    path = tmp_path / "lykke.db"
+    shutil.copy(empty_database, path)
+    monkeypatch.setattr(settings, "DATABASE_PATH", path)
+    return path
 
 
 @pytest.fixture

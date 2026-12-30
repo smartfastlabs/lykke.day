@@ -1,7 +1,8 @@
 """Messages table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, ForeignKey, Index, String, Text, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 from .mixins import HasDateMixin
@@ -12,17 +13,17 @@ class Message(HasDateMixin, Base):
 
     __tablename__ = "messages"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     role = Column(String, nullable=False)  # MessageRole enum as string
     type = Column(
         String, nullable=False, server_default="UNKNOWN"
     )  # MessageType enum as string
     content = Column(Text, nullable=False)  # Message text
-    meta = Column(JSONB)  # Provider-specific data
-    llm_run_result = Column(JSONB, nullable=True)  # LLMRunResultSnapshot
+    meta = Column(JSON(none_as_null=True))  # Provider-specific data
+    llm_run_result = Column(JSON(none_as_null=True), nullable=True)  # LLMRunResultSnapshot
     triggered_by = Column(String, nullable=True)
-    created_at = Column(DateTime, nullable=False)
+    created_at = Column(UtcDateTime, nullable=False)
 
     __table_args__ = (
         Index("idx_messages_date", "date"),

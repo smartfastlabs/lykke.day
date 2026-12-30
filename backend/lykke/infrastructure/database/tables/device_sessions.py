@@ -1,7 +1,8 @@
 """Device sessions table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, String
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import Column, ForeignKey, String, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 
@@ -11,11 +12,11 @@ class DeviceSession(Base):
 
     __tablename__ = "device_sessions"
 
-    id = Column(PGUUID, primary_key=True)
+    id = Column(Uuid, primary_key=True)
     user_id = Column(
-        PGUUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     token_hash = Column(String(length=64), nullable=False, unique=True)
     name = Column(String, nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False)
-    last_seen_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(UtcDateTime, nullable=False)
+    last_seen_at = Column(UtcDateTime, nullable=False)

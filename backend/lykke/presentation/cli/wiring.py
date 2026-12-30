@@ -1,13 +1,12 @@
 """Handlers for the command line, outside of the running app."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from lykke.application.commands.auth import SetUpOwnerHandler
 from lykke.application.unit_of_work import UnitOfWorkFactory
 from lykke.domain.entities import UserEntity
-from lykke.infrastructure.database.migrations import has_table
-from lykke.infrastructure.database.utils import close_engine
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
@@ -19,16 +18,9 @@ from lykke.presentation.handler_factory import CommandHandlerFactory
 from .terminal import CliError
 
 
-def run_async[T](function: Callable[[], Awaitable[T]]) -> T:
-    """Run one async step on its own event loop, with its own database connections."""
-
-    async def main() -> T:
-        try:
-            return await function()
-        finally:
-            await close_engine()
-
-    return asyncio.run(main())
+def run_async[T](function: Callable[[], Coroutine[Any, Any, T]]) -> T:
+    """Run one async step on its own event loop."""
+    return asyncio.run(function())
 
 
 def _get_unit_of_work_factory() -> UnitOfWorkFactory:
@@ -37,9 +29,7 @@ def _get_unit_of_work_factory() -> UnitOfWorkFactory:
 
 
 async def find_owner() -> UserEntity | None:
-    """Get the owner, or None if Lykke isn't set up (or still has the hosted schema)."""
-    if not await has_table("device_sessions"):
-        return None
+    """Get the owner, or None if Lykke isn't set up."""
     owners = await UnauthenticatedIdentityAccess().list_active_users()
     return owners[0] if owners else None
 

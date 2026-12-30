@@ -44,7 +44,7 @@ class DayTemplateRepository(
             "icon": template.icon,
         }
 
-        # Handle JSONB fields
+        # Handle JSON fields
         # Always include high_level_plan, even if None, so that clearing it works
         row["high_level_plan"] = (
             dataclass_to_json_dict(template.high_level_plan)
@@ -109,7 +109,7 @@ class DayTemplateRepository(
                 for routine_definition_id in data["routine_definition_ids"]
             ]
 
-        # Handle high_level_plan - it comes as a dict from JSONB
+        # Handle high_level_plan - it comes as a dict from JSON
         if data.get("high_level_plan") and isinstance(data["high_level_plan"], dict):
             plan_data = data["high_level_plan"]
             data["high_level_plan"] = value_objects.HighLevelPlan(

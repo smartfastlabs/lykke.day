@@ -10,15 +10,14 @@ from typing import Any, ClassVar, Generic, TypeVar
 from uuid import UUID
 
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.sql import Select
 
 from lykke.core.exceptions import BadRequestError, NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import UserEntity
 from lykke.domain.entities.base import BaseEntityObject
-from lykke.infrastructure.database import get_engine
+from lykke.infrastructure.database import get_engine, get_write_engine
 from lykke.infrastructure.database.transaction import get_transaction_connection
 from lykke.infrastructure.repositories.base.utils import (
     ensure_datetimes_utc,
@@ -81,7 +80,7 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         3. Constructs entity from dict using dataclass initialization
 
         Override this method in subclasses that need custom deserialization
-        logic (e.g., handling JSONB fields that need special parsing).
+        logic (e.g., handling JSON fields that need special parsing).
 
         Args:
             row: Dictionary containing database row data.
@@ -172,10 +171,6 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         """Return a copy of the query with pagination removed."""
         return replace(query, limit=None, offset=None)
 
-    def _get_engine(self) -> AsyncEngine:
-        """Get the database engine."""
-        return get_engine()
-
     @asynccontextmanager
     async def _get_connection(self, for_write: bool = False):  # type: ignore[no-untyped-def]
         """Get a database connection, reusing active transaction if available.
@@ -195,14 +190,13 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
             return
 
         # No active transaction - create a new connection
-        engine = self._get_engine()
         if for_write:
             # For write operations, begin a transaction
-            async with engine.begin() as conn:
+            async with get_write_engine().begin() as conn:
                 yield conn
         else:
             # For read operations, use a regular connection
-            async with engine.connect() as conn:
+            async with get_engine().connect() as conn:
                 yield conn
 
     async def get(self, key: UUID) -> ObjectType:
@@ -354,8 +348,7 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         row = self._prepare_row_for_save(row)
 
         async with self._get_connection(for_write=True) as conn:
-            # Use PostgreSQL INSERT ... ON CONFLICT DO UPDATE
-            insert_stmt = pg_insert(self.table).values(**row)
+            insert_stmt = insert(self.table).values(**row)
             # Exclude only id from update
             update_dict = {k: v for k, v in row.items() if k != "id"}
             index_elements = ["id"]
@@ -380,7 +373,7 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
 
         async with self._get_connection(for_write=True) as conn:
             insert_stmt = (
-                pg_insert(self.table)
+                insert(self.table)
                 .values(**row)
                 .on_conflict_do_nothing(index_elements=["id"])
                 .returning(self.table.c.id)
@@ -411,7 +404,7 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         async with self._get_connection(for_write=True) as conn:
             # Insert all rows
             for row in rows:
-                insert_stmt = pg_insert(self.table).values(**row)
+                insert_stmt = insert(self.table).values(**row)
                 await conn.execute(insert_stmt)
 
         # Return the objects (they should now have persisted data)

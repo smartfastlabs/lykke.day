@@ -1,7 +1,8 @@
 """Push notifications table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, ForeignKey, Index, String, Text, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 from .mixins import HasDateMixin
@@ -12,15 +13,15 @@ class PushNotification(HasDateMixin, Base):
 
     __tablename__ = "push_notifications"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
-    push_subscription_ids: Column[list[PGUUID]] = Column(ARRAY(PGUUID), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
+    push_subscription_ids = Column(JSON, nullable=False)  # list[UUID]
     content = Column(Text, nullable=False)  # JSON string of the notification payload
     status = Column(
         String, nullable=False
     )  # "success", "failed", "partial_failure", "skipped"
     error_message = Column(Text, nullable=True)
-    sent_at = Column(DateTime, nullable=False)
+    sent_at = Column(UtcDateTime, nullable=False)
     # Smart notification metadata (optional for non-LLM pushes)
     message = Column(Text, nullable=True)
     priority = Column(String, nullable=True)  # "high", "medium", "low"
@@ -28,8 +29,8 @@ class PushNotification(HasDateMixin, Base):
     triggered_by = Column(
         String, nullable=True
     )  # "scheduled", "task_status_change", etc.
-    llm_snapshot = Column(JSONB, nullable=True)
-    referenced_entities = Column(JSONB, nullable=True)
+    llm_snapshot = Column(JSON(none_as_null=True), nullable=True)
+    referenced_entities = Column(JSON(none_as_null=True), nullable=True)
 
     __table_args__ = (
         Index("idx_push_notifications_date", "date"),

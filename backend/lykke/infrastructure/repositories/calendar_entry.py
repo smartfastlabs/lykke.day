@@ -105,7 +105,7 @@ class CalendarEntryRepository(
             "recurring_platform_id": calendar_entry.recurring_platform_id,
         }
 
-        # Handle JSONB fields
+        # Handle JSON fields
         if calendar_entry.actions:
             row["actions"] = [
                 dataclass_to_json_dict(action) for action in calendar_entry.actions
@@ -135,7 +135,7 @@ class CalendarEntryRepository(
                 data["attendance_status"]
             )
 
-        # Handle actions - they come as dicts from JSONB, need to convert to value objects
+        # Handle actions - they come as dicts from JSON, need to convert to value objects
         if data.get("actions"):
             data["actions"] = [
                 value_objects.Action(

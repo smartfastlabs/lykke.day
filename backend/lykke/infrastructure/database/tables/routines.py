@@ -1,7 +1,8 @@
 """Routines table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, ForeignKey, Index, String, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 from .mixins import HasDateMixin
@@ -12,17 +13,17 @@ class Routine(HasDateMixin, Base):
 
     __tablename__ = "routines"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     routine_definition_id = Column(
-        PGUUID, ForeignKey("routine_definitions.id"), nullable=False
+        Uuid, ForeignKey("routine_definitions.id"), nullable=False
     )
     name = Column(String, nullable=False)
     category = Column(String, nullable=False)  # TaskCategory enum as string
     description = Column(String, nullable=False)
     status = Column(String, nullable=False)  # TaskStatus enum as string
-    snoozed_until = Column(DateTime)
-    time_window = Column(JSONB)  # TimeWindow | None
+    snoozed_until = Column(UtcDateTime)
+    time_window = Column(JSON(none_as_null=True))  # TimeWindow | None
 
     __table_args__ = (
         Index("idx_routines_date", "date"),

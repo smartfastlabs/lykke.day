@@ -15,7 +15,7 @@ from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain.entities import UserEntity
 from lykke.infrastructure.database.tables import users_tbl
 from lykke.infrastructure.database.transaction import TransactionManager
-from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.database.utils import get_write_engine
 
 
 class CurrentUserAccess(CurrentUserAccessProtocol):
@@ -26,10 +26,9 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
         if updated.id != self._user_id:
             raise AuthorizationError("Cannot update another user")
 
-        engine = get_engine()
         updated_at = updated.updated_at or datetime.now(UTC)
 
-        async with engine.begin() as conn:
+        async with get_write_engine().begin() as conn:
             await conn.execute(
                 update(users_tbl)
                 .where(users_tbl.c.id == self._user_id)

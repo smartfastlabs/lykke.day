@@ -5,11 +5,11 @@ from __future__ import annotations
 import argparse
 import sys
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from loguru import logger
 from sqlalchemy.exc import OperationalError
 
+from lykke.infrastructure.database.migrations import migrate
 from lykke.presentation.cli import google, owner
 from lykke.presentation.cli.terminal import CliError
 
@@ -23,10 +23,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    setup = commands.add_parser("setup", help="prepare the database and get a password")
+    setup = commands.add_parser("setup", help="start here: get a password")
     setup.add_argument("--name", help="what Lykke should call you")
-    setup.add_argument("--user", type=UUID, help="existing user to keep")
-    setup.add_argument("--yes", action="store_true", help="don't ask about backups")
     setup.set_defaults(run=owner.set_up)
 
     reset = commands.add_parser(
@@ -82,14 +80,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     logger.remove()
     args = _build_parser().parse_args(argv)
     try:
+        migrate()
         args.run(args)
     except CliError as error:
         print(error, file=sys.stderr)
         return 1
     except OperationalError as error:
         reason = str(error.orig).splitlines()[0]
-        print(f"Can't reach the database: {reason}", file=sys.stderr)
-        print("Is it running? Try `make docker-up`.", file=sys.stderr)
+        print(f"Can't use the database: {reason}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nStopped.", file=sys.stderr)

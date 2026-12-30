@@ -49,7 +49,7 @@ from lykke.domain.events.base import (
     EntityDeletedEvent,
     EntityUpdatedEvent,
 )
-from lykke.infrastructure.database import get_engine
+from lykke.infrastructure.database import get_write_engine
 from lykke.infrastructure.database.transaction import (
     get_transaction_connection,
     reset_transaction_connection,
@@ -251,7 +251,7 @@ class SqlAlchemyUnitOfWork:
             self._connection = existing_conn
         else:
             # Create a new transaction
-            engine = get_engine()
+            engine = get_write_engine()
             self._connection = await engine.connect()
             await self._connection.begin()
 

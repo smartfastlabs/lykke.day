@@ -14,24 +14,8 @@ jobs:
       run:
         working-directory: ./backend
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
     env:
       ENV_FILE: .env.test
-      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
 
     steps:
       - name: Checkout repository and submodules
@@ -53,8 +37,8 @@ jobs:
         id: cached-poetry-dependencies
         uses: actions/cache@v3
         with:
-          path: .venv
-          key: venv-${{ runner.os }}-3.13-${{ hashFiles('**/poetry.lock') }}
+          path: backend/.venv
+          key: venv-${{ runner.os }}-3.14-${{ hashFiles('**/poetry.lock') }}
 
       - name: Install dependencies
         if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
@@ -62,9 +46,6 @@ jobs:
 
       - name: Install project
         run: poetry install --no-interaction
-
-      - name: Run database migrations
-        run: poetry run alembic upgrade head
 
       - name: Run mypy
         run: poetry run mypy lykke

@@ -1,7 +1,8 @@
 """Users table definition."""
 
-from sqlalchemy import Column, DateTime, String
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, String, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 
@@ -15,9 +16,9 @@ class User(Base):
 
     __tablename__ = "users"
 
-    id = Column(PGUUID, primary_key=True)
+    id = Column(Uuid, primary_key=True)
     name = Column(String, nullable=True)
     hashed_password = Column(String(length=1024), nullable=True)
-    settings = Column(JSONB)  # UserSetting as JSONB
-    created_at = Column(DateTime, nullable=False)
-    updated_at = Column(DateTime, nullable=True)
+    settings = Column(JSON(none_as_null=True))  # UserSetting as JSON(none_as_null=True)
+    created_at = Column(UtcDateTime, nullable=False)
+    updated_at = Column(UtcDateTime, nullable=True)

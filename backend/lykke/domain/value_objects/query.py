@@ -101,9 +101,6 @@ class PushSubscriptionQuery(BaseQuery):
 class PushNotificationQuery(BaseQuery):
     """Query class for PushNotification entities."""
 
-    push_subscription_id: UUID | None = (
-        None  # Find notifications containing this subscription ID
-    )
     status: str | None = None
     sent_after: datetime | None = None
     sent_before: datetime | None = None

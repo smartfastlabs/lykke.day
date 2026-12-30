@@ -8,7 +8,7 @@ import pytest
 
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
 from lykke.infrastructure.database.tables import calendars_tbl
-from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.database.utils import get_write_engine
 from lykke.infrastructure.gateways import google
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
@@ -324,7 +324,7 @@ async def test_a_change_made_during_a_sync_is_kept(authenticated_client, fake_go
     def turn_off() -> None:
         # Runs on the gateway's own thread, while the sync is waiting for Google.
         async def update() -> None:
-            async with get_engine().begin() as conn:
+            async with get_write_engine().begin() as conn:
                 await conn.execute(
                     calendars_tbl.update()
                     .where(calendars_tbl.c.id == calendar.id)

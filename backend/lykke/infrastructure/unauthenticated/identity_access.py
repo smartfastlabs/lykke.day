@@ -18,7 +18,7 @@ from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import DeviceSessionEntity, UserEntity
 from lykke.infrastructure.database.tables import device_sessions_tbl, users_tbl
-from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.database.utils import get_engine, get_write_engine
 from lykke.infrastructure.repositories import DeviceSessionRepository
 from lykke.infrastructure.repositories.base.utils import ensure_datetimes_utc
 
@@ -64,20 +64,10 @@ def _user_entity_to_row(user: UserEntity) -> dict[str, Any]:
 class UnauthenticatedIdentityAccess(UnauthenticatedIdentityAccessProtocol):
     """SQLAlchemy Core/ORM implementation of UnauthenticatedIdentityAccessProtocol."""
 
-    async def list_all_users(self) -> list[UserEntity]:
-        engine = get_engine()
-        async with engine.connect() as conn:
-            result = await conn.execute(
-                select(users_tbl).order_by(users_tbl.c.created_at)
-            )
-            rows = result.mappings().all()
-            return [_user_row_to_entity(dict(row)) for row in rows]
-
     async def list_active_users(self) -> list[UserEntity]:
         # Rows left over from the hosted version have no password, and shouldn't cost any
         # syncing or model calls.
-        engine = get_engine()
-        async with engine.connect() as conn:
+        async with get_engine().connect() as conn:
             result = await conn.execute(
                 select(users_tbl)
                 .where(users_tbl.c.hashed_password.is_not(None))
@@ -87,22 +77,19 @@ class UnauthenticatedIdentityAccess(UnauthenticatedIdentityAccessProtocol):
             return [_user_row_to_entity(dict(row)) for row in rows]
 
     async def get_user_by_id(self, user_id: UUID) -> UserEntity | None:
-        engine = get_engine()
-        async with engine.connect() as conn:
+        async with get_engine().connect() as conn:
             result = await conn.execute(select(users_tbl).where(users_tbl.c.id == user_id))
             row = result.mappings().first()
             return _user_row_to_entity(dict(row)) if row is not None else None
 
     async def create_user(self, user: UserEntity) -> UserEntity:
-        engine = get_engine()
         row = _user_entity_to_row(user)
-        async with engine.begin() as conn:
+        async with get_write_engine().begin() as conn:
             await conn.execute(insert(users_tbl).values(**row))
         return user
 
     async def get_owner_credentials(self) -> value_objects.UserCredentials | None:
-        engine = get_engine()
-        async with engine.connect() as conn:
+        async with get_engine().connect() as conn:
             result = await conn.execute(
                 select(users_tbl.c.id, users_tbl.c.hashed_password).where(
                     users_tbl.c.hashed_password.is_not(None)
@@ -116,8 +103,7 @@ class UnauthenticatedIdentityAccess(UnauthenticatedIdentityAccessProtocol):
         )
 
     async def save_owner(self, user: UserEntity, *, hashed_password: str) -> None:
-        engine = get_engine()
-        async with engine.begin() as conn:
+        async with get_write_engine().begin() as conn:
             await conn.execute(
                 update(users_tbl)
                 .where(users_tbl.c.id == user.id)
@@ -127,8 +113,7 @@ class UnauthenticatedIdentityAccess(UnauthenticatedIdentityAccessProtocol):
     async def get_device_session_by_token_hash(
         self, token_hash: str
     ) -> DeviceSessionEntity | None:
-        engine = get_engine()
-        async with engine.connect() as conn:
+        async with get_engine().connect() as conn:
             result = await conn.execute(
                 select(device_sessions_tbl).where(
                     device_sessions_tbl.c.token_hash == token_hash

@@ -1,7 +1,6 @@
 """Unit tests for the auth command handlers."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
 
 import pytest
 from dobles import allow
@@ -16,7 +15,7 @@ from lykke.application.commands.auth import (
     SetUpOwnerCommand,
     SetUpOwnerHandler,
 )
-from lykke.core.exceptions import AuthenticationError, BadRequestError, NotFoundError
+from lykke.core.exceptions import AuthenticationError, BadRequestError
 from lykke.core.utils.device_tokens import hash_device_token
 from lykke.core.utils.passwords import hash_password, verify_password
 from lykke.domain.entities import DayTemplateEntity, DeviceSessionEntity, UserEntity
@@ -88,28 +87,9 @@ async def test_set_up_creates_the_owner_with_day_templates(uow) -> None:
 
 
 @pytest.mark.asyncio
-async def test_set_up_can_adopt_an_existing_user_as_is(uow) -> None:
-    keep, other = UserEntity(name="Old name"), UserEntity(name="Other")
-    access = FakeIdentityAccess(keep, other)
-
-    await _create(SetUpOwnerHandler, access, uow).handle(
-        SetUpOwnerCommand(name="Sam", existing_user_id=keep.id)
-    )
-
-    assert access.credentials is not None
-    assert access.credentials.user_id == keep.id
-    assert access.users[keep.id].name == "Sam"
-    assert len(access.users) == 2
-    assert not uow.created
-
-
-@pytest.mark.asyncio
-async def test_set_up_refuses_a_second_owner_and_unknown_users(uow) -> None:
+async def test_set_up_refuses_a_second_owner(uow) -> None:
     access = FakeIdentityAccess()
     handler = _create(SetUpOwnerHandler, access, uow)
-    with pytest.raises(NotFoundError):
-        await handler.handle(SetUpOwnerCommand(existing_user_id=uuid4()))
-
     await handler.handle(SetUpOwnerCommand(name="Sam"))
     with pytest.raises(BadRequestError):
         await handler.handle(SetUpOwnerCommand(name="Eve"))

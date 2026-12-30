@@ -1,7 +1,8 @@
 """Brain dumps table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, ForeignKey, Index, String, Text, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 from .mixins import HasDateMixin
@@ -12,13 +13,13 @@ class BrainDump(HasDateMixin, Base):
 
     __tablename__ = "brain_dumps"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     text = Column(Text, nullable=False)
     status = Column(String, nullable=False)  # BrainDumpStatus enum as string
     type = Column(String, nullable=False)  # BrainDumpType enum as string
-    llm_run_result = Column(JSONB, nullable=True)
-    created_at = Column(DateTime, nullable=False)
+    llm_run_result = Column(JSON(none_as_null=True), nullable=True)
+    created_at = Column(UtcDateTime, nullable=False)
 
     __table_args__ = (
         Index("idx_brain_dumps_date", "date"),

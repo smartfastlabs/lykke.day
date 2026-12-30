@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from .utils import get_engine
+from .utils import get_write_engine
 
 # Context variable to store the active transaction connection
 _transaction_connection: ContextVar[AsyncConnection | None] = ContextVar(
@@ -82,7 +82,7 @@ class TransactionManager:
             self._connection = existing_conn
             return self._connection
 
-        engine = get_engine()
+        engine = get_write_engine()
         self._connection = await engine.connect()
         await self._connection.begin()
 

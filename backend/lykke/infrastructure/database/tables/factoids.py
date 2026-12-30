@@ -1,8 +1,8 @@
 """Factoids table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID as PGUUID
-from sqlalchemy.types import Float
+from sqlalchemy import JSON, Column, ForeignKey, Index, Integer, String, Text, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 
@@ -12,13 +12,13 @@ class Factoid(Base):
 
     __tablename__ = "factoids"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     factoid_type = Column(String, nullable=False)  # FactoidType enum as string
     criticality = Column(String, nullable=False)  # FactoidCriticality enum as string
     content = Column(Text, nullable=False)  # Factoid content
-    embedding: Column[ARRAY[Float]] = Column(
-        ARRAY(Float), nullable=True
+    embedding = Column(
+        JSON(none_as_null=True), nullable=True
     )  # For semantic search (vector embeddings)
     ai_suggested = Column(
         String, nullable=False, default="false"
@@ -26,10 +26,10 @@ class Factoid(Base):
     user_confirmed = Column(
         String, nullable=False, default="false"
     )  # User confirmed criticality (stored as string for compatibility)
-    last_accessed = Column(DateTime, nullable=False)
+    last_accessed = Column(UtcDateTime, nullable=False)
     access_count = Column(Integer, nullable=False, default=0)
-    meta = Column(JSONB)  # Additional meta
-    created_at = Column(DateTime, nullable=False)
+    meta = Column(JSON(none_as_null=True))  # Additional meta
+    created_at = Column(UtcDateTime, nullable=False)
 
     __table_args__ = (
         Index("idx_factoids_user_id", "user_id"),

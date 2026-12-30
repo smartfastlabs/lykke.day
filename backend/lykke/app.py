@@ -19,6 +19,7 @@ from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
+from lykke.infrastructure.single_instance import only_instance
 from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.api.routers import public_router, router
@@ -43,34 +44,35 @@ logger.add(
 @asynccontextmanager
 async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     """Share what everything in this process uses, and run the background work."""
-    pubsub_gateway = InMemoryPubSubGateway()
-    background = BackgroundRunner(pubsub_gateway)
-    fastapi_app.state.pubsub_gateway = pubsub_gateway
-    fastapi_app.state.background = background
+    with only_instance():
+        pubsub_gateway = InMemoryPubSubGateway()
+        background = BackgroundRunner(pubsub_gateway)
+        fastapi_app.state.pubsub_gateway = pubsub_gateway
+        fastapi_app.state.background = background
 
-    async def _load_user(user_id: UUID) -> UserEntity | None:
-        identity_access = UnauthenticatedIdentityAccess()
-        return await identity_access.get_user_by_id(user_id)
+        async def _load_user(user_id: UUID) -> UserEntity | None:
+            identity_access = UnauthenticatedIdentityAccess()
+            return await identity_access.get_user_by_id(user_id)
 
-    register_all_handlers(
-        ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
-        uow_factory=SqlAlchemyUnitOfWorkFactory(
-            pubsub_gateway=pubsub_gateway, background=background
-        ),
-        user_loader=_load_user,
-        handler_factory=build_domain_event_handler,
-    )
+        register_all_handlers(
+            ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(
+                pubsub_gateway=pubsub_gateway, background=background
+            ),
+            user_loader=_load_user,
+            handler_factory=build_domain_event_handler,
+        )
 
-    # Tests start background work themselves.
-    scheduler = (
-        None if is_testing() else asyncio.create_task(Scheduler(background).run())
-    )
-    try:
-        yield
-    finally:
-        if scheduler is not None:
-            scheduler.cancel()
-        await background.stop()
+        # Tests start background work themselves.
+        scheduler = (
+            None if is_testing() else asyncio.create_task(Scheduler(background).run())
+        )
+        try:
+            yield
+        finally:
+            if scheduler is not None:
+                scheduler.cancel()
+            await background.stop()
 
 
 IS_DEVELOPMENT = settings.ENVIRONMENT == "development"

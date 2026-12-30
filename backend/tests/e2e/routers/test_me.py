@@ -1,5 +1,7 @@
 """E2E tests for the /me endpoints."""
 
+from uuid import UUID
+
 import pytest
 
 from lykke.core.utils.dates import get_current_date
@@ -134,7 +136,7 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     assert data["high_level_plan"]["intentions"] == payload["intentions"]
     assert data["status"] == "STARTED"
     repo = DayRepository(user=user)
-    updated_day = await repo.get(day_id)
+    updated_day = await repo.get(UUID(day_id))
 
     assert updated_day.high_level_plan is not None
     assert updated_day.high_level_plan.title == payload["title"]

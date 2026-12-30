@@ -21,7 +21,7 @@ from lykke.infrastructure.database.tables import (
     calendar_entry_series_tbl,
     calendars_tbl,
 )
-from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.database.utils import get_write_engine
 from lykke.infrastructure.gateways import InMemoryLockGateway, InMemoryPubSubGateway, google
 from lykke.infrastructure.repositories import CalendarEntrySeriesRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
@@ -86,7 +86,7 @@ async def setup(
     monkeypatch,
 ):
     # IDs are derived from Google's, so rows left by another test would be the same rows.
-    async with get_engine().begin() as conn:
+    async with get_write_engine().begin() as conn:
         for table in (calendar_entries_tbl, calendar_entry_series_tbl):
             await conn.execute(delete(table).where(table.c.platform == "google"))
         await conn.execute(

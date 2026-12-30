@@ -40,7 +40,7 @@ class AuthTokenRepository(UserScopedBaseRepository[AuthTokenEntity, AuthTokenQue
             "created_at": auth_token.created_at,
         }
 
-        # Handle JSONB fields
+        # Handle JSON fields
         if auth_token.scopes:
             row["scopes"] = auth_token.scopes
 

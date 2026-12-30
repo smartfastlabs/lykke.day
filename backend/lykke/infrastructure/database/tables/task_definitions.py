@@ -1,7 +1,6 @@
 """Task definitions table definition."""
 
-from sqlalchemy import Column, ForeignKey, Index, String
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import Column, ForeignKey, Index, String, Uuid
 
 from .base import Base
 
@@ -11,8 +10,8 @@ class TaskDefinition(Base):
 
     __tablename__ = "task_definitions"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     description = Column(String, nullable=False)
     type = Column(String, nullable=False)  # TaskType enum as string

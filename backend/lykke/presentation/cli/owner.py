@@ -1,7 +1,6 @@
 """Setting Lykke up, the password, and signed-in devices."""
 
 import argparse
-from uuid import UUID
 
 from lykke.application.commands.auth import (
     RemoveDeviceCommand,
@@ -12,11 +11,9 @@ from lykke.application.commands.auth import (
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
 from lykke.core.config import settings
-from lykke.domain.entities import DeviceSessionEntity, UserEntity
-from lykke.infrastructure.database.migrations import has_users, migrate_to
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
+from lykke.domain.entities import DeviceSessionEntity
 
-from .terminal import CliError, ask, choose, confirm, time_ago
+from .terminal import CliError, ask, confirm, time_ago
 from .wiring import find_owner, get_handlers, get_set_up_owner_handler, run_async
 
 
@@ -26,58 +23,20 @@ def _print_password(password: str) -> None:
     print("`make reset-password` makes a new one.")
 
 
-def _pick_existing_user(
-    users: list[UserEntity], wanted: UUID | None
-) -> UserEntity | None:
-    """Decide which existing user becomes the owner. None means a new one."""
-    if wanted is not None:
-        for user in users:
-            if user.id == wanted:
-                return user
-        raise CliError(f"There is no user with ID {wanted}")
-    if len(users) <= 1:
-        return users[0] if users else None
-
-    print("This database holds more than one user. Whose data should Lykke use?\n")
-    choice = choose(
-        [
-            f"{user.name or 'No name'}, since {user.created_at:%Y-%m-%d}  {user.id}"
-            for user in users
-        ],
-        "Number",
-    )
-    if choice is None:
-        raise CliError("Nothing was changed. Run `make setup` again to choose.")
-    return users[choice]
-
-
 def set_up(args: argparse.Namespace) -> None:
-    """Prepare the database and create the owner."""
-    if run_async(find_owner):
-        raise CliError(
-            "Lykke is already set up. Use `make reset-password` for a new password."
-        )
-    if run_async(has_users) and not args.yes:
-        print("This database already has data. Setting up updates it to this version,")
-        print("which removes emails and old passwords and can't be undone.")
-        if not confirm("Do you have a backup, and want to continue?"):
-            raise CliError("Nothing was changed.")
+    """Create the owner."""
 
-    print("Preparing the database...")
-    migrate_to("head")
-
-    async def finish() -> str:
-        users = await UnauthenticatedIdentityAccess().list_all_users()
-        existing = _pick_existing_user(users, args.user)
-        current_name = existing.name if existing else None
-        name = args.name or ask("What should Lykke call you?", current_name)
-        return await get_set_up_owner_handler().handle(
-            SetUpOwnerCommand(
-                name=name or None, existing_user_id=existing.id if existing else None
+    async def create() -> str:
+        if await find_owner():
+            raise CliError(
+                "Lykke is already set up. Use `make reset-password` for a new password."
             )
+        name = args.name or ask("What should Lykke call you?", None)
+        return await get_set_up_owner_handler().handle(
+            SetUpOwnerCommand(name=name or None)
         )
 
-    password = run_async(finish)
+    password = run_async(create)
     print(f"\nLykke is ready at {settings.WEB_DOMAIN}")
     _print_password(password)
 

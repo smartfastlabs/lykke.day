@@ -1,7 +1,8 @@
 """Tasks table definition."""
 
-from sqlalchemy import Column, Date, DateTime, ForeignKey, Index, String
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, Date, ForeignKey, Index, String, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 from .mixins import HasDateMixin
@@ -12,8 +13,8 @@ class Task(HasDateMixin, Base):
 
     __tablename__ = "tasks"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     scheduled_date = Column(Date, nullable=False)
     name = Column(String, nullable=False)
     status = Column(String, nullable=False)  # TaskStatus enum as string
@@ -21,12 +22,12 @@ class Task(HasDateMixin, Base):
     description = Column(String, nullable=True)
     category = Column(String, nullable=False)  # TaskCategory enum as string
     frequency = Column(String, nullable=False)  # TaskFrequency enum as string
-    completed_at = Column(DateTime)
-    snoozed_until = Column(DateTime)
-    time_window = Column(JSONB)  # TimeWindow | None
-    routine_definition_id = Column(PGUUID, ForeignKey("routine_definitions.id"))
-    tags = Column(JSONB)  # list[TaskTag]
-    actions = Column(JSONB)  # list[Action]
+    completed_at = Column(UtcDateTime)
+    snoozed_until = Column(UtcDateTime)
+    time_window = Column(JSON(none_as_null=True))  # TimeWindow | None
+    routine_definition_id = Column(Uuid, ForeignKey("routine_definitions.id"))
+    tags = Column(JSON(none_as_null=True))  # list[TaskTag]
+    actions = Column(JSON(none_as_null=True))  # list[Action]
 
     __table_args__ = (
         Index("idx_tasks_date", "date"),

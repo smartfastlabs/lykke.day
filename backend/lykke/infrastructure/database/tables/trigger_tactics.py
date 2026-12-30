@@ -1,7 +1,6 @@
 """Trigger tactics join table definition."""
 
-from sqlalchemy import Column, ForeignKey, Index, UniqueConstraint
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import Column, ForeignKey, Index, UniqueConstraint, Uuid
 
 from .base import Base
 
@@ -11,15 +10,15 @@ class TriggerTactic(Base):
 
     __tablename__ = "trigger_tactics"
 
-    id = Column(PGUUID, primary_key=True)
+    id = Column(Uuid, primary_key=True)
     user_id = Column(
-        PGUUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     trigger_id = Column(
-        PGUUID, ForeignKey("triggers.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("triggers.id", ondelete="CASCADE"), nullable=False
     )
     tactic_id = Column(
-        PGUUID, ForeignKey("tactics.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("tactics.id", ondelete="CASCADE"), nullable=False
     )
 
     __table_args__ = (

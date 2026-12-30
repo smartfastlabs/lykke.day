@@ -16,7 +16,7 @@ from lykke.domain.entities import DeviceSessionEntity, UserEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.domain.value_objects.user import UserSetting
 from lykke.infrastructure.database.tables import users_tbl
-from lykke.infrastructure.database.utils import get_engine, reset_engine
+from lykke.infrastructure.database.utils import get_write_engine
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repositories import DayTemplateRepository, DeviceSessionRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
@@ -58,8 +58,7 @@ def owner_password():
     """Set Lykke up as its owner would, and return the password."""
 
     async def _owner_password() -> str:
-        await reset_engine()
-        async with get_engine().begin() as conn:
+        async with get_write_engine().begin() as conn:
             await conn.execute(update(users_tbl).values(hashed_password=None))
         handler = SetUpOwnerHandler(
             identity_access=UnauthenticatedIdentityAccess(),
@@ -125,7 +124,6 @@ def authenticated_client(test_client, setup_test_user_day_template):
 
     async def _authenticated_client():
         """Return authenticated test client and user."""
-        await reset_engine()
         user = await setup_test_user_day_template()
         token = generate_device_token()
         await DeviceSessionRepository(user=user).insert(

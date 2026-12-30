@@ -25,7 +25,7 @@ async def test_get(calendar_repo, test_user, auth_token_repo):
     calendar = CalendarEntity(
         user_id=test_user.id,
         name="Test Calendar",
-        auth_token_id=str(auth_token.id),
+        auth_token_id=auth_token.id,
         platform="google",
         platform_id="test-platform-id",
     )
@@ -60,7 +60,7 @@ async def test_put(calendar_repo, test_user, auth_token_repo):
     calendar = CalendarEntity(
         user_id=test_user.id,
         name="New Calendar",
-        auth_token_id=str(auth_token.id),
+        auth_token_id=auth_token.id,
         platform="google",
         platform_id="new-platform-id",
     )
@@ -86,14 +86,14 @@ async def test_all(calendar_repo, test_user, auth_token_repo):
     calendar1 = CalendarEntity(
         user_id=test_user.id,
         name="Calendar 1",
-        auth_token_id=str(auth_token.id),
+        auth_token_id=auth_token.id,
         platform="google",
         platform_id="platform-id-1",
     )
     calendar2 = CalendarEntity(
         user_id=test_user.id,
         name="Calendar 2",
-        auth_token_id=str(auth_token.id),
+        auth_token_id=auth_token.id,
         platform="google",
         platform_id="platform-id-2",
     )
@@ -124,7 +124,7 @@ async def test_user_isolation(
     calendar = CalendarEntity(
         user_id=test_user.id,
         name="User1 Calendar",
-        auth_token_id=str(auth_token.id),
+        auth_token_id=auth_token.id,
         platform="google",
         platform_id="platform-id",
     )
