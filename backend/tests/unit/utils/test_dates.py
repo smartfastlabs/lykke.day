@@ -111,3 +111,13 @@ def test_bounds_are_in_utc() -> None:
 def test_a_day_is_an_hour_short_when_the_clocks_change() -> None:
     start, end = DayClock(USER_TIMEZONE).bounds(datetime.date(2025, 3, 8))
     assert end - start == datetime.timedelta(hours=23)
+
+
+def test_a_time_that_the_clocks_skip_is_still_during_the_day() -> None:
+    clock = DayClock("America/Chicago")
+    day = datetime.date(2026, 3, 7)
+
+    moment = clock.at(day, datetime.time(2, 30))
+
+    assert moment.astimezone(UTC) == datetime.datetime(2026, 3, 8, 7, 30, tzinfo=UTC)
+    assert clock.date_of(moment) == day

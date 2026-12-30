@@ -83,11 +83,18 @@ class DayClock:
 
     def at(self, date: datetime.date, time: datetime.time) -> datetime.datetime:
         """Get when a time comes by during a day. 01:00 is at the end of it."""
-        if time < self.day_starts_at:
-            date += datetime.timedelta(days=1)
-        return datetime.datetime.combine(
-            date, time, tzinfo=resolve_timezone(self.timezone)
+        zone = resolve_timezone(self.timezone)
+        if time >= self.day_starts_at:
+            return datetime.datetime.combine(date, time, tzinfo=zone)
+
+        moment = datetime.datetime.combine(
+            date + datetime.timedelta(days=1), time, tzinfo=zone
         )
+        if moment.astimezone(UTC).astimezone(zone).time() != time:
+            # Clocks going forward skip this time, and by default that means an hour
+            # later. The day would be over by then, so take the hour before.
+            moment = moment.replace(fold=1)
+        return moment
 
     def bounds(
         self, date: datetime.date
