@@ -1,4 +1,4 @@
-"""The settings and the password's hash, as files next to the database.
+"""The settings, the password's hash and Lykke's own keys, as files next to the database.
 
 They are read every time, so changing one by hand works while Lykke runs.
 """
@@ -7,11 +7,13 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
 import yaml
+from cryptography.fernet import Fernet
+from webpush.vapid import VAPID  # type: ignore
 
 from lykke.core.config import settings as config
 from lykke.core.exceptions import InvalidFileError
@@ -119,3 +121,59 @@ class CredentialsFile:
         """Replace the credentials."""
         content = json.dumps(dataclass_to_json_dict(credentials), indent=2)
         _write(self._path, content + "\n")
+
+
+@dataclass(frozen=True, kw_only=True)
+class Keys:
+    """What Lykke signs and encrypts with."""
+
+    # Shows push services that notifications come from here, both as PEM.
+    push_private_key: str
+    push_public_key: str
+    # Encrypts brain dumps.
+    brain_dump_key: str
+
+
+class KeysFile:
+    """Keeps the keys that Lykke makes for itself in keys.json.
+
+    With other keys, devices have to subscribe to notifications again and earlier brain
+    dumps can't be read.
+    """
+
+    @property
+    def _path(self) -> Path:
+        return config.data_dir / "keys.json"
+
+    def get(self) -> Keys:
+        """Get the keys, and make them the first time. Those in .env come first."""
+        from_env = {}
+        if config.VAPID_SECRET_KEY and config.VAPID_PUBLIC_KEY:
+            from_env["push_private_key"] = config.VAPID_SECRET_KEY
+            from_env["push_public_key"] = config.VAPID_PUBLIC_KEY
+        if config.BRAIN_DUMP_ENCRYPTION_KEY:
+            from_env["brain_dump_key"] = config.BRAIN_DUMP_ENCRYPTION_KEY
+
+        names = {field.name for field in fields(Keys)}
+        if from_env.keys() == names:
+            return Keys(**from_env)
+
+        content = _read(self._path)
+        if content is None:
+            keys = self._make()
+            _write(self._path, json.dumps(asdict(keys), indent=2) + "\n")
+        else:
+            try:
+                keys = Keys(**_check(json.loads(content), names))
+            except (ValueError, TypeError) as error:
+                raise InvalidFileError(f"Can't read {self._path}: {error}") from error
+        return Keys(**{**asdict(keys), **from_env})
+
+    @staticmethod
+    def _make() -> Keys:
+        private_key, public_key, _ = VAPID.generate_keys()
+        return Keys(
+            push_private_key=private_key.decode(),
+            push_public_key=public_key.decode(),
+            brain_dump_key=Fernet.generate_key().decode(),
+        )

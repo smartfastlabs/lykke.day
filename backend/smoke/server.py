@@ -208,6 +208,7 @@ class Harness:
             settings = DEVICES[device]
             browser = await Browser.launch(
                 f"http://127.0.0.1:{self.port}",
+                push_url=f"{self.push_url}?device={device}",
                 viewport=settings.viewport,
                 timezone=self.flow.timezone,
                 now=self.now(),
@@ -294,10 +295,15 @@ class Harness:
             line = traceback.extract_tb(error.__traceback__)[-1].line
             checked = "failed"
             problems.append(f"check(): {error or type(error).__name__} [{line}]")
-        sent = [push for push in await self.world.pushes() if push.status == "success"]
-        if len(sent) != self.delivered:
+        # Each one can go to several devices.
+        sent = sum(
+            len(push.push_subscription_ids)
+            for push in await self.world.pushes()
+            if push.status == "success"
+        )
+        if sent != self.delivered:
             problems.append(
-                f"{len(sent)} notifications were saved as sent, {self.delivered} arrived"
+                f"{sent} notifications were saved as sent, {self.delivered} arrived"
             )
         # The same thing often goes wrong every minute.
         refused: tuple[str, ...] = getattr(self.code, "REFUSED", ())

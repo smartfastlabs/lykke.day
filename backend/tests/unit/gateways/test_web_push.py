@@ -52,7 +52,7 @@ async def test_send_notification_raises_for_410(monkeypatch: pytest.MonkeyPatch)
     def _client_session_factory() -> _DummySession:
         return _DummySession()
 
-    monkeypatch.setattr(web_push, "wp", _DummyWpClient())
+    monkeypatch.setattr(web_push, "_create_client", lambda _keys: _DummyWpClient())
     monkeypatch.setattr(web_push.aiohttp, "ClientSession", _client_session_factory)
 
     with pytest.raises(PushNotificationError, match="410 Gone"):

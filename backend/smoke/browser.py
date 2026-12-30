@@ -1,5 +1,6 @@
 """The browser a flow is done in, with its clock set by the harness."""
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -40,6 +41,27 @@ class Device:
     is_signed_in: bool = True
 
 
+# Browsers subscribe to notifications with their maker's servers. This stands in for them,
+# and is as strict about the key.
+_PUSH_SERVICE = """(endpoint) => {
+  const decode = (text) =>
+    Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const curve = { name: "ECDH", namedCurve: "P-256" };
+  const subscribe = async ({ applicationServerKey }) => {
+    await crypto.subtle.importKey("raw", decode(applicationServerKey), curve, true, []);
+    const { publicKey } = await crypto.subtle.generateKey(curve, true, ["deriveBits"]);
+    const keys = {
+      p256dh: await crypto.subtle.exportKey("raw", publicKey),
+      auth: crypto.getRandomValues(new Uint8Array(16)).buffer,
+    };
+    return { endpoint, getKey: (name) => keys[name] };
+  };
+  const pushManager = { subscribe, getSubscription: async () => null };
+  Object.defineProperty(navigator.serviceWorker, "ready", {
+    value: Promise.resolve({ pushManager }),
+  });
+}"""
+
 DEVICES = {
     "phone": Device((390, 844), "/me/today"),
     "kiosk": Device((1280, 800), "/me/today/kiosk"),
@@ -60,7 +82,13 @@ class Browser:
 
     @classmethod
     async def launch(
-        cls, url: str, *, viewport: tuple[int, int], timezone: str, now: datetime
+        cls,
+        url: str,
+        *,
+        push_url: str,
+        viewport: tuple[int, int],
+        timezone: str,
+        now: datetime,
     ) -> Browser:
         playwright = await async_playwright().start()
         browser = await playwright.chromium.launch(channel="chromium")
@@ -75,6 +103,8 @@ class Browser:
         # Pausing needs to go forward, if only a little.
         await context.clock.install(time=now - timedelta(seconds=1))
         await context.clock.pause_at(now)
+        await context.grant_permissions(["notifications"])
+        await context.add_init_script(f"({_PUSH_SERVICE})({json.dumps(push_url)})")
         page = await context.new_page()
         self = cls(url, context, page)
         # Nothing here should depend on the internet.

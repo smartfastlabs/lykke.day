@@ -2,10 +2,14 @@
 
 from dataclasses import dataclass
 
-from loguru import logger
-
 from lykke.application.commands.base import BaseCommandHandler, Command
+from lykke.application.repositories import (
+    PushSubscriptionRepositoryReadOnlyProtocol,
+)
+from lykke.core.exceptions import NotFoundError
 from lykke.domain.entities import PushSubscriptionEntity
+from lykke.domain.events.push_subscription_events import PushSubscriptionUpdatedEvent
+from lykke.domain.value_objects import PushSubscriptionUpdateObject
 
 
 @dataclass(frozen=True)
@@ -18,7 +22,9 @@ class CreatePushSubscriptionCommand(Command):
 class CreatePushSubscriptionHandler(
     BaseCommandHandler[CreatePushSubscriptionCommand, PushSubscriptionEntity]
 ):
-    """Creates a new push subscription."""
+    """Creates a new push subscription, or renames the one this device already has."""
+
+    push_subscription_ro_repo: PushSubscriptionRepositoryReadOnlyProtocol
 
     async def handle(
         self, command: CreatePushSubscriptionCommand
@@ -32,9 +38,11 @@ class CreatePushSubscriptionHandler(
             The created push subscription entity
         """
         subscription = command.subscription
-        logger.info(f"Creating push subscription: {subscription.id}")
         async with self.new_uow() as uow:
-            logger.info(f"Calling uow.create() for subscription {subscription.id}")
-            subscription = await uow.create(subscription)
-            logger.info(f"Successfully created push subscription {subscription.id}")
-            return subscription
+            try:
+                existing = await self.push_subscription_ro_repo.get(subscription.id)
+            except NotFoundError:
+                return await uow.create(subscription)
+            # A device keeps its endpoint, so only the name can be different.
+            update = PushSubscriptionUpdateObject(device_name=subscription.device_name)
+            return uow.add(existing.apply_update(update, PushSubscriptionUpdatedEvent))

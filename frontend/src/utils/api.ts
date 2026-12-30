@@ -478,6 +478,23 @@ export const pushAPI = {
   get: (id: string): Promise<PushSubscription> =>
     fetchData<PushSubscription>(`/api/push/subscriptions/${id}`),
 
+  getApplicationServerKey: async (): Promise<string> => {
+    const { key } = await fetchData<{ key: string }>(
+      "/api/push/application-server-key/",
+    );
+    return key;
+  },
+
+  subscribe: (subscription: {
+    device_name: string;
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }): Promise<PushSubscription> =>
+    fetchData<PushSubscription>("/api/push/subscribe/", {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    }),
+
   update: (subscription: PushSubscription): Promise<PushSubscription> =>
     fetchData<PushSubscription>(`/api/push/subscriptions/${subscription.id}`, {
       method: "PUT",

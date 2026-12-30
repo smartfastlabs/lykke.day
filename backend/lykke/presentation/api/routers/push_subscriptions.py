@@ -14,6 +14,8 @@ from lykke.application.commands.push_subscription import (
     UpdatePushSubscriptionHandler,
 )
 from lykke.application.queries.push_subscription import (
+    GetApplicationServerKeyHandler,
+    GetApplicationServerKeyQuery,
     GetPushSubscriptionHandler,
     GetPushSubscriptionQuery,
     SearchPushSubscriptionsHandler,
@@ -22,6 +24,7 @@ from lykke.application.queries.push_subscription import (
 from lykke.domain import value_objects
 from lykke.domain.entities import PushSubscriptionEntity
 from lykke.presentation.api.schemas import (
+    ApplicationServerKeySchema,
     PagedResponseSchema,
     PushSubscriptionCreateSchema,
     PushSubscriptionSchema,
@@ -106,6 +109,18 @@ async def delete_subscription(
     )
 
 
+@router.get("/application-server-key/", response_model=ApplicationServerKeySchema)
+async def get_application_server_key(
+    handler: Annotated[
+        GetApplicationServerKeyHandler,
+        Depends(create_query_handler(GetApplicationServerKeyHandler)),
+    ],
+) -> ApplicationServerKeySchema:
+    """Get the key that a browser needs to subscribe to notifications."""
+    key = await handler.handle(GetApplicationServerKeyQuery())
+    return ApplicationServerKeySchema(key=key)
+
+
 @router.post("/subscribe/", response_model=PushSubscriptionSchema)
 async def subscribe(
     background_tasks: BackgroundTasks,
@@ -135,7 +150,7 @@ async def subscribe(
             subscriptions=[result],
             content={
                 "title": "Notifications Enabled!",
-                "body": "Look at that a notification ;)",
+                "body": "This device now gets notifications from Lykke.",
             },
         ),
     )
@@ -169,7 +184,7 @@ async def send_test_push(
                 subscriptions=result.items,
                 content={
                     "title": "Test Notification",
-                    "body": "This is a test push notification from Planned.day!",
+                    "body": "This is a test push notification from Lykke.day!",
                 },
             ),
         )

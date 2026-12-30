@@ -113,7 +113,7 @@ While changing the code, use `make serve-dev` and `make serve-frontend-dev`. Bot
 themselves.
 
 To back Lykke up, stop it and copy `~/.lykke`. `DATA_DIR` in `backend/.env` puts it somewhere
-else.
+else. Keep the copy private: `keys.json` in it decrypts your brain dumps.
 
 ### Your password and Google Calendar
 

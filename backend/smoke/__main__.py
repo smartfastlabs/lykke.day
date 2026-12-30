@@ -108,12 +108,16 @@ def _start_server(flow_name: str, run_dir: Path, port: int, control_port: int) -
     create_database(data_dir)
     environment = {
         **os.environ,
-        # Test keys, and it keeps the app's own scheduler off.
+        # Keeps the app's own scheduler off.
         "ENV_FILE": ".env.test",
         "DATA_DIR": str(data_dir),
         "API_PREFIX": "/api",
         "WEB_DOMAIN": f"http://127.0.0.1:{port}",
         "SMOKE_FRONTEND": str(frontend),
+        # Like a new install, Lykke makes its own.
+        "VAPID_SECRET_KEY": "",
+        "VAPID_PUBLIC_KEY": "",
+        "BRAIN_DUMP_ENCRYPTION_KEY": "",
         # Whatever is set on this machine, nothing leaves it.
         "ANTHROPIC_API_KEY": "",
         "OPENAI_API_KEY": "",
