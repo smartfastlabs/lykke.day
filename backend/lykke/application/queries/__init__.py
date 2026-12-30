@@ -44,6 +44,11 @@ from .get_incremental_changes import (
     GetIncrementalChangesResult,
 )
 from .get_llm_prompt_context import GetLLMPromptContextHandler, GetLLMPromptContextQuery
+from .get_unfinished_work import (
+    GetUnfinishedWorkHandler,
+    GetUnfinishedWorkQuery,
+    UnfinishedWork,
+)
 from .list_base_personalities import (
     BasePersonalityInfo,
     ListBasePersonalitiesHandler,
@@ -86,6 +91,8 @@ __all__ = [
     "GetIncrementalChangesResult",
     "GetLLMPromptContextHandler",
     "GetLLMPromptContextQuery",
+    "GetUnfinishedWorkHandler",
+    "GetUnfinishedWorkQuery",
     "GetUseCaseConfigHandler",
     "GetUseCaseConfigQuery",
     "ListBasePersonalitiesHandler",
@@ -100,6 +107,7 @@ __all__ = [
     "SearchBrainDumpsQuery",
     "TaskRiskResult",
     "TaskRiskScore",
+    "UnfinishedWork",
 ]
 
 _LAZY_IMPORTS: dict[str, tuple[str, str]] = {

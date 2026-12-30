@@ -1,3 +1,7 @@
+---
+description: Run the type checker and fix root causes
+---
+
 # Make TypeCheck Command
 
 Run the command `make typecheck` in the terminal.

@@ -51,25 +51,36 @@ Dependency direction is inward: outer layers depend on inner layers, never the r
 
 If you are reading this, treat the project as a live lab notebook rather than a finished product.
 
-## Cursor Quick Links
+## Working with OpenCode
 
-### Important Commands
+Agents work on this project through [OpenCode](https://opencode.ai), which picks all of this up by itself.
 
-- [Add Feature](.cursor/commands/add-feature.md)
-- [Run Tests](.cursor/commands/run-tests.md)
-- [Run Typecheck](.cursor/commands/run-typecheck.md)
-- [Commit Message](.cursor/commands/commit-message.md)
+### Commands
 
-### Important Rules
+- [`/add-feature`](.opencode/commands/add-feature.md) - Add or change a backend feature, layer by layer
+- [`/commit-message`](.opencode/commands/commit-message.md) - Review the staged changes and write a commit message
+- [`/pr-summary`](.opencode/commands/pr-summary.md) - Write a GitHub PR summary for the current branch
+- [`/run-tests`](.opencode/commands/run-tests.md) - Run the tests and fix root causes
+- [`/run-typecheck`](.opencode/commands/run-typecheck.md) - Run the type checker and fix root causes
 
-- [Backend Architecture](.cursor/rules/backend-architecture.mdc)
-- [Python Help](.cursor/rules/python-help.mdc)
-- [Events and Audit Logs](.cursor/rules/events-and-audit-logs.mdc)
-- [Domain](.cursor/rules/domain.mdc)
-- [Application](.cursor/rules/application.mdc)
-- [Infrastructure](.cursor/rules/infrastructure.mdc)
-- [Presentation](.cursor/rules/presentation.mdc)
-- [Core](.cursor/rules/core.mdc)
+### Instructions
+
+Each `AGENTS.md` applies to its own folder, and is loaded when an agent reads something there:
+
+- [Backend Architecture](backend/AGENTS.md)
+- [Events](backend/lykke/AGENTS.md)
+- [Domain](backend/lykke/domain/AGENTS.md)
+- [Application](backend/lykke/application/AGENTS.md)
+- [Infrastructure](backend/lykke/infrastructure/AGENTS.md)
+- [Presentation](backend/lykke/presentation/AGENTS.md)
+- [Core](backend/lykke/core/AGENTS.md)
+
+Commands, queries, entities and other parts of a layer have their own in their folders.
+
+### Checks
+
+- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command and query handlers when an agent changes them. Run `make check-handlers` in `backend/` to check them all.
+- [`opencode.jsonc`](opencode.jsonc) formats Python files with Black after each edit.
 
 ## Running Lykke
 

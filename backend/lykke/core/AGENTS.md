@@ -1,8 +1,3 @@
----
-globs: backend/lykke/core/**/*.py
-alwaysApply: false
----
-
 # Core Layer Rules
 
 The Core layer provides shared utilities, configuration, and cross-cutting concerns used by all layers. It contains no business logic and no layer-specific code.
@@ -63,13 +58,11 @@ class Settings(BaseSettings):
     """Application settings."""
     
     API_PREFIX: str = ""
-    TIMEZONE: str = "America/Chicago"
     DEBUG: bool = False
-    DATABASE_URL: str = "postgresql+psycopg://localhost/lykke"
-    REDIS_URL: str = "redis://localhost:6379"
+    DATABASE_PATH: Path = Path("~/.lykke/lykke.db")
     VAPID_SECRET_KEY: str = ""
     VAPID_PUBLIC_KEY: str = ""
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     # ... other settings
     
     model_config = SettingsConfigDict(

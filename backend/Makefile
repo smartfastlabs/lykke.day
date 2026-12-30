@@ -1,4 +1,4 @@
-.PHONY: install serve serve-dev serve-frontend migrate migrate-create setup reset-password devices device-remove google-setup google-connect google-status google-disconnect test test-target typecheck check check-mappers fix export-openapi generate-types
+.PHONY: install serve serve-dev serve-frontend migrate migrate-create setup reset-password devices device-remove google-setup google-connect google-status google-disconnect test test-target typecheck check check-mappers check-handlers fix export-openapi generate-types
 
 install:
 	@poetry install
@@ -76,6 +76,9 @@ check: typecheck test
 
 check-mappers:
 	@poetry run python scripts/check_mappers.py
+
+check-handlers:
+	@poetry run python -I scripts/check_handlers.py
 
 fix:
 	@poetry run ruff check --fix lykke

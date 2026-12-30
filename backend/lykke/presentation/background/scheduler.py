@@ -9,8 +9,10 @@ from zoneinfo import ZoneInfo
 from loguru import logger
 
 from lykke.application.commands.base import Command
+from lykke.application.commands.brain_dump import ProcessBrainDumpCommand
 from lykke.application.commands.calendar import SyncAllCalendarsCommand
 from lykke.application.commands.day import StartNewDayCommand, TriggerAlarmsCommand
+from lykke.application.commands.message import ProcessChatMessageCommand
 from lykke.application.commands.notifications import (
     CalendarEntryNotificationCommand,
     MorningOverviewCommand,
@@ -18,9 +20,9 @@ from lykke.application.commands.notifications import (
 )
 from lykke.application.commands.timing_status import EvaluateTimingStatusCommand
 from lykke.application.commands.user_check_in import UserStatusUseCaseCommand
-from lykke.application.queries.get_unfinished_commands import (
-    GetUnfinishedCommandsHandler,
-    GetUnfinishedCommandsQuery,
+from lykke.application.queries import (
+    GetUnfinishedWorkHandler,
+    GetUnfinishedWorkQuery,
 )
 
 from .runner import BackgroundRunner
@@ -118,7 +120,11 @@ class Scheduler:
         # Just started, so pick up what was missed or cut short.
         if now.astimezone(timezone).time() >= _NEW_DAY_AT:
             self._runner.start(StartNewDayCommand())
-        unfinished = handlers.query_factory.create(GetUnfinishedCommandsHandler)
-        for command in await unfinished.handle(GetUnfinishedCommandsQuery()):
-            self._runner.start(command)
+        unfinished = await handlers.query_factory.create(
+            GetUnfinishedWorkHandler
+        ).handle(GetUnfinishedWorkQuery())
+        for message in unfinished.messages:
+            self._runner.start(ProcessChatMessageCommand(message_id=message.id))
+        for item in unfinished.brain_dumps:
+            self._runner.start(ProcessBrainDumpCommand(date=item.date, item_id=item.id))
         return True

@@ -1,8 +1,3 @@
----
-globs: backend/lykke/infrastructure/**/*.py
-alwaysApply: false
----
-
 # Infrastructure Layer Rules
 
 The Infrastructure layer implements the protocols defined in the application layer. It handles all I/O operations including database persistence, external API calls, and data serialization.
@@ -14,7 +9,7 @@ The Infrastructure layer implements the protocols defined in the application lay
 ```
 infrastructure/
 ├── repositories/      # Repository implementations
-│   ├── base/          # UserScopedBaseRepository
+│   ├── base/          # BaseRepository
 │   │   ├── repository.py # Base repository implementation
 │   │   └── utils.py   # Repository utilities
 │   ├── task.py        # TaskRepository
@@ -25,19 +20,17 @@ infrastructure/
 │   ├── web_push.py    # WebPushGateway
 │   ├── anthropic_llm.py # Anthropic LLM gateway
 │   ├── openai_llm.py  # OpenAI LLM gateway
-│   └── redis_pubsub/  # Redis pub/sub gateway
+│   └── in_memory_pubsub.py # Live updates for open apps
 ├── database/          # SQLAlchemy database layer
 │   ├── tables/        # Table definitions
 │   ├── transaction.py # Transaction management
-│   └── utils.py       # Database utilities
+│   ├── types.py       # UtcDateTime, for what SQLite can't store by itself
+│   ├── migrations.py  # Runs migrations from Python
+│   └── utils.py       # Engines
 ├── unit_of_work.py    # SqlAlchemyUnitOfWork implementation
-├── user_scoped/        # Current-user scoped identity access
-├── unauthenticated/    # Cross-user identity access for auth flows
-├── auth/              # Authentication infrastructure
-│   ├── config.py      # Auth configuration
-│   └── schemas.py     # Auth schemas
-├── data/              # Static data (default task definitions)
-└── workers/           # Background worker configuration
+├── repository_factories.py # Read-only repositories for handlers
+├── single_instance.py # Makes sure only one copy of the app runs
+└── data/              # Static data (default task definitions)
 ```
 
 ---
@@ -65,36 +58,32 @@ Repositories implement the repository protocols defined in the application layer
 
 ### Base Repository Classes
 
-Repositories extend `UserScopedBaseRepository[Entity, Query]` (all repositories are user-scoped):
+Repositories extend `BaseRepository[Entity, Query]`:
 
 ```python
 from lykke.domain.entities import TaskEntity
 from lykke.domain.value_objects import TaskQuery
 from lykke.infrastructure.database.tables import tasks_tbl
-from lykke.infrastructure.repositories.base import UserScopedBaseRepository
-from lykke.domain.entities import UserEntity
+from lykke.infrastructure.repositories.base import BaseRepository
 
 
-class TaskRepository(UserScopedBaseRepository[TaskEntity, TaskQuery]):
+class TaskRepository(BaseRepository[TaskEntity, TaskQuery]):
     Object = TaskEntity  # Entity class
     table = tasks_tbl  # SQLAlchemy table
     QueryClass = TaskQuery  # Query object type
     excluded_row_fields = {"date"}  # DB-only fields to exclude
-
-    def __init__(self, user: UserEntity) -> None:
-        super().__init__(user=user)
 ```
 
 ### Key Rules for Repositories
 
-1. **Extend base class** - Use `UserScopedBaseRepository[Entity, Query]`
+1. **Extend base class** - Use `BaseRepository[Entity, Query]`
 2. **Set class variables** - Set `Object`, `table`, `QueryClass`
-3. **User scoping** - User-scoped repositories accept `user: UserEntity` and are always scoped
+3. **One-row tables** - Settings and credentials use `single_row.py` instead of the base class
 4. **Implement conversion methods** - Implement `entity_to_row()` and optionally `row_to_entity()`
 5. **Override `build_query()`** - Override to add custom query logic
-6. **Handle JSONB fields** - Serialize/deserialize JSONB fields using `dataclass_to_json_dict()`
+6. **Handle JSON fields** - Serialize/deserialize JSON fields using `dataclass_to_json_dict()`
 7. **Handle enums** - Convert enums to/from string values
-8. **Handle UUIDs** - Convert UUIDs to/from strings for JSONB storage
+8. **Handle UUIDs** - Convert UUIDs to/from strings for JSON storage
 
 ### Entity to Row Conversion
 
@@ -108,7 +97,6 @@ def entity_to_row(task: TaskEntity) -> dict[str, Any]:
 
     row: dict[str, Any] = {
         "id": task.id,
-        "user_id": task.user_id,
         "scheduled_date": task.scheduled_date,
         "name": task.name,
         "status": task.status.value,  # Convert enum to string
@@ -118,7 +106,7 @@ def entity_to_row(task: TaskEntity) -> dict[str, Any]:
         "routine_id": task.routine_id,
     }
 
-    # Handle JSONB fields - serialize nested objects
+    # Handle JSON fields - serialize nested objects
     if task.task_definition:
         row["task_definition"] = dataclass_to_json_dict(task.task_definition)
 
@@ -153,7 +141,7 @@ def row_to_entity(cls, row: dict[str, Any]) -> TaskEntity:
     if "status" in data and isinstance(data["status"], str):
         data["status"] = TaskStatus(data["status"])
 
-    # Convert JSONB fields - deserialize nested objects
+    # Convert JSON fields - deserialize nested objects
     if data.get("task_definition"):
         data["task_definition"] = TaskDefinitionEntity(**data["task_definition"])
 
@@ -170,7 +158,7 @@ Repositories can override `build_query()` to add custom query logic:
 ```python
 def build_query(self, query: TaskQuery) -> Select[tuple]:
     """Build a SQLAlchemy Core select statement from a query object."""
-    stmt = super().build_query(query)  # Base query with user scoping
+    stmt = super().build_query(query)  # Base query
 
     # Add date filtering
     if query.date is not None:
@@ -243,8 +231,7 @@ class SqlAlchemyUnitOfWork:
     day_ro_repo: DayRepositoryReadOnlyProtocol
     # ... other repos
 
-    def __init__(self, user: UserEntity) -> None:
-        self.user = user
+    def __init__(self, pubsub_gateway: PubSubGatewayProtocol, ...) -> None:
         self._connection: AsyncConnection | None = None
         self._added_entities: list[BaseEntityObject] = []
 
@@ -278,7 +265,7 @@ class SqlAlchemyUnitOfWork:
         # Process added entities (create/update/delete based on events)
         # Dispatch domain events to handlers (BEFORE commit)
         # Commit database transaction
-        # Publish events to Redis (AFTER commit)
+        # Publish events to open apps (AFTER commit)
 ```
 
 ### Key Rules for Unit of Work
@@ -288,7 +275,7 @@ class SqlAlchemyUnitOfWork:
 3. **Repository coordination** - Provide repositories that share the same connection
 4. **Entity tracking** - Track entities via `add()` method
 5. **Event collection** - Collect domain events from tracked entities
-6. **Event dispatching** - Dispatch events before commit, publish to Redis after commit
+6. **Event dispatching** - Dispatch events before commit, publish to open apps after commit
 
 ---
 
@@ -302,7 +289,6 @@ Database tables are defined as SQLAlchemy ORM models in `infrastructure/database
 class Task(Base):
     __tablename__ = "tasks"
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, index=True)
     scheduled_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     # ... other columns ...
@@ -315,16 +301,17 @@ tasks_tbl = Task.__table__
 1. **Use SQLAlchemy table modules** - Prefer existing `*_tbl` exports from table modules
 2. **Use ORM model + table alias pattern** - Model defines schema, repositories query against `*_tbl`
 3. **Index foreign keys** - Index foreign keys and commonly queried fields
-4. **Use JSONB for complex types** - Store nested objects as JSONB
+4. **Use JSON for complex types** - Store nested objects as `JSON(none_as_null=True)`
 5. **Use UUID for IDs** - Use UUID type for primary keys
+6. **Use `UtcDateTime` for moments** - SQLite has no time zones, so a plain `DateTime` would lose them
 
 ---
 
 ## Gotchas
 
-### 1. JSONB Field Serialization
+### 1. JSON Field Serialization
 
-**Issue:** JSONB fields must be serialized/deserialized correctly. Use `dataclass_to_json_dict()` for serialization.
+**Issue:** JSON fields must be serialized/deserialized correctly. Use `dataclass_to_json_dict()` for serialization.
 
 ```python
 # Serialization
@@ -348,19 +335,19 @@ if "status" in data and isinstance(data["status"], str):
     data["status"] = TaskStatus(data["status"])  # Convert string to enum
 ```
 
-### 3. UUID Conversion in JSONB
+### 3. UUID Conversion in JSON
 
-**Issue:** UUIDs in JSONB are stored as strings and must be converted back.
+**Issue:** UUIDs in JSON are stored as strings and must be converted back.
 
 ```python
-# JSONB stores UUIDs as strings
+# JSON stores UUIDs as strings
 if "id" in template_data and isinstance(template_data["id"], str):
     template_data["id"] = UUID(template_data["id"])
 ```
 
 ### 4. None to Empty List Normalization
 
-**Issue:** Database may return None for JSONB array fields, but entities expect empty lists.
+**Issue:** Database may return None for JSON array fields, but entities expect empty lists.
 
 ```python
 from lykke.infrastructure.repositories.base.utils import normalize_list_fields
@@ -380,19 +367,11 @@ from lykke.infrastructure.repositories.base.utils import filter_init_false_field
 data = filter_init_false_fields(dict(row), Entity)
 ```
 
-### 6. User Scoping in Queries
+### 6. Saving Takes Turns
 
-**Issue:** All user-scoped repositories automatically filter by `user_id`. Don't add it manually.
+**Issue:** SQLite lets one transaction save at a time. One that starts by reading and saves later would fail if somebody else saved in between.
 
-```python
-# Base repository automatically adds user_id filter
-def build_query(self, query: TaskQuery) -> Select[tuple]:
-    stmt = super().build_query(query)  # Already filtered by user_id
-    # Add additional filters only
-    if query.date is not None:
-        stmt = stmt.where(self.table.c.scheduled_date == query.date)
-    return stmt
-```
+Use `open_connection(for_write=True)` or a Unit of Work for anything that saves: they wait for their turn right away (`BEGIN IMMEDIATE`). Don't call an API while a Unit of Work is open, because nothing else can save until it's done.
 
 ---
 
@@ -404,11 +383,10 @@ Test repository implementations with a real database:
 
 ```python
 @pytest.mark.asyncio
-async def test_task_repository_get(task_repo, test_user, test_date):
+async def test_task_repository_get(task_repo, test_date):
     """Test getting a task by ID."""
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Test Task",
         status=TaskStatus.READY,
         ...

@@ -196,9 +196,9 @@ class MorningOverviewHandler(
                 subscriptions = await self.push_subscription_ro_repo.all()
                 if not subscriptions:
                     logger.debug(
-                        f"No push subscriptions found",
+                        "No push subscriptions found",
                     )
-                    async with self._uow_factory.create() as uow:
+                    async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
                             push_subscription_ids=[],
                             content=content_str,

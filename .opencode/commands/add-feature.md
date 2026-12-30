@@ -1,3 +1,7 @@
+---
+description: Add or change a backend feature, layer by layer
+---
+
 # Add Feature Workflow (Current Backend Architecture)
 
 Use this command when adding or changing backend functionality in this repo.
@@ -79,14 +83,12 @@ For HTTP/WebSocket API changes:
 - Use DI factories from `presentation/api/routers/dependencies/factories.py`
 
 Endpoint pattern:
-- Inject `CommandHandlerFactory` / `QueryHandlerFactory` via `Depends(...)`
-- `factory.create(YourHandler)` per request
+- Inject the handler with `Depends(create_command_handler(YourHandler))` or `Depends(create_query_handler(YourHandler))`
 - Convert schema payloads into domain value objects/command inputs
 - Return mapped schema objects (never raw entities)
 
-Auth/user context:
-- HTTP uses `get_current_user`
-- WebSocket uses `get_current_user_from_token`
+Signing in:
+- `authenticate_device` checks every router except sign-in, in `app.py`. Routes don't check it again
 
 ---
 
@@ -100,7 +102,7 @@ Auth/user context:
 
 ### Event Flow Requirements
 - Domain events are dispatched before commit in UoW flow
-- After successful commit, events/changes are broadcast to Redis streams/channels
+- After successful commit, events and changes are published to open apps, in memory
 - Use event and entity-change stream model for sync behavior
 
 Do not reintroduce removed audit-log architecture primitives (`AuditLogEntity`, `audit_logs`, `AuditLogRepository*`, `AuditableDomainEvent`, audit-log queries).
@@ -138,5 +140,5 @@ If failures appear, identify and fix root causes (not superficial patches).
 - [ ] Repositories/gateways and infrastructure wiring updated
 - [ ] Endpoints + schemas + mapper functions updated
 - [ ] Async flow preserved across all I/O boundaries
-- [ ] Event flow remains compatible with current Redis-based model
+- [ ] Event flow still follows `backend/lykke/AGENTS.md`
 - [ ] Tests added/updated and all checks pass

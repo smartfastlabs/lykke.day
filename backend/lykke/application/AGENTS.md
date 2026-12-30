@@ -1,8 +1,3 @@
----
-globs: backend/lykke/application/**/*.py
-alwaysApply: false
----
-
 # Application Layer Overview
 
 The Application layer orchestrates business operations using the **CQRS (Command Query Responsibility Segregation)** pattern. It defines protocols (interfaces) and implements command and query handlers.
@@ -19,7 +14,7 @@ application/
 ├── gateways/          # External service protocol definitions
 ├── unit_of_work.py    # UnitOfWorkProtocol, UnitOfWorkFactory, ReadOnlyRepositories
 ├── events/            # Domain event handling
-├── llm_usecases/      # LLM-based use cases
+├── llm/               # Shared code for handlers that use an LLM
 ├── base_handler.py    # Base handler class
 └── utils/             # Application utilities
 ```
@@ -58,7 +53,7 @@ application/
 - Tracks entities via `uow.add()` for persistence
 - Commits transactions and dispatches domain events
 
-**For Details:** See `.cursor/rules/application-commands.mdc`
+**For Details:** See `backend/lykke/application/commands/AGENTS.md`
 
 ---
 
@@ -74,7 +69,7 @@ application/
 - Returns domain entities and value objects
 - Must be side-effect free
 
-**For Details:** See `.cursor/rules/application-queries.mdc`
+**For Details:** See `backend/lykke/application/queries/AGENTS.md`
 
 ---
 
@@ -90,7 +85,7 @@ application/
 - Defines interfaces, not implementations
 - Used by commands and queries
 
-**For Details:** See `.cursor/rules/application-repositories.mdc`
+**For Details:** See `backend/lykke/application/repositories/AGENTS.md`
 
 ---
 
@@ -106,23 +101,7 @@ application/
 - Methods return domain entities or value objects
 - No implementation, only interface definitions
 
-**For Details:** See `.cursor/rules/application-gateways.mdc`
-
----
-
-### Identity Access (`application/identity/`)
-
-**Purpose:** Explicit identity boundaries for unauthenticated flows and current-user self access.
-
-**Location:** `backend/lykke/application/identity/`
-
-**Key Components:**
-- `access_protocols.py` - `UnauthenticatedIdentityAccessProtocol`, `CurrentUserAccessProtocol`
-
-**What It Does:**
-- Replaces generic unscoped user repositories with explicit identity interfaces
-- Separates cross-user auth flows from current-user updates
-- Makes identity access intent explicit in handlers and dependencies
+**For Details:** See `backend/lykke/application/gateways/AGENTS.md`
 
 ---
 
@@ -142,7 +121,7 @@ application/
 - Handlers process domain events synchronously within transaction
 - Uses blinker signals for event dispatching
 
-**For Details:** See `.cursor/rules/application-events.mdc`
+**For Details:** See `backend/lykke/application/events/AGENTS.md`
 
 ---
 

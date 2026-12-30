@@ -1,3 +1,7 @@
+---
+description: Write a GitHub PR summary for the current branch
+---
+
 # Write a GitHub PR summary for the current branch
 
 ## Goal

@@ -1,8 +1,3 @@
----
-globs: backend/**/*.py
-alwaysApply: false
----
-
 # Backend Architecture & Contribution Guide
 
 This codebase follows a **strict Clean Architecture (Hexagonal Architecture)** with **CQRS (Command Query Responsibility Segregation)**. Understanding and respecting layer boundaries is critical. Changes that violate these rules will not be accepted.
@@ -15,8 +10,7 @@ All commands should be run from the `backend/` directory:
 
 ```bash
 # Database Migrations
-make migrate-dev                    # Apply migrations to dev database
-make migrate-test                   # Apply migrations to test database
+make migrate                        # Apply migrations to your database
 make migrate-create MSG='message'   # Create a new migration
 
 # Testing & Quality
@@ -25,6 +19,7 @@ make test-target TARGET=test_name   # Run specific test by name
 make test-target TARGET=path/to/test.py  # Run specific test file
 make typecheck          # Run mypy type checking
 make check-mappers      # Check for missing mappers/schemas
+make check-handlers     # Check command and query handlers against the patterns
 make check              # Run both typecheck and tests
 
 # Type Generation
@@ -107,7 +102,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Emits domain events for side effects
 - Contains no infrastructure or framework code
 
-**For Details:** See `.cursor/rules/domain.mdc`
+**For Details:** See `backend/lykke/domain/AGENTS.md`
 
 ---
 
@@ -125,7 +120,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - `gateways/` - External service protocol definitions (interfaces)
 - `unit_of_work.py` - Unit of Work protocol
 - `events/` - Domain event handlers and signal registration
-- `llm_usecases/` - LLM-based use case implementations
+- `llm/` - Shared code for handlers that use an LLM
 
 **What It Does:**
 
@@ -135,7 +130,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Processes domain events through handlers
 - Never depends on infrastructure implementations
 
-**For Details:** See `.cursor/rules/application.mdc`
+**For Details:** See `backend/lykke/application/AGENTS.md`
 
 ---
 
@@ -151,8 +146,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - `gateways/` - External API implementations (Google Calendar, Web Push, LLMs, etc.)
 - `database/` - SQLAlchemy table definitions and connection management
 - `unit_of_work.py` - SQLAlchemy implementation of Unit of Work
-- `auth/` - Authentication schemas and configuration
-- `workers/` - Background worker configuration
+- `single_instance.py` - Makes sure only one copy of the app runs
 
 **What It Does:**
 
@@ -162,7 +156,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Handles data serialization/deserialization
 - Provides concrete implementations of abstractions
 
-**For Details:** See `.cursor/rules/infrastructure.mdc`
+**For Details:** See `backend/lykke/infrastructure/AGENTS.md`
 
 ---
 
@@ -177,8 +171,8 @@ The codebase is organized into five layers, with strict dependency rules:
 - `api/routers/` - FastAPI route handlers
 - `api/schemas/` - Pydantic request/response models
 - `api/schemas/mappers.py` - Functions to convert entities to schemas
-- `middlewares/` - HTTP middlewares
-- `workers/` - Background task workers
+- `background/` - Runs commands in the background, and the clock that starts scheduled ones
+- `cli/` - Commands for the machine that runs Lykke, such as setup and connecting Google
 
 **What It Does:**
 
@@ -189,7 +183,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Handles HTTP concerns (status codes, headers, etc.)
 - Provides WebSocket endpoints for real-time updates
 
-**For Details:** See `.cursor/rules/presentation.mdc`
+**For Details:** See `backend/lykke/presentation/AGENTS.md`
 
 ---
 
@@ -214,7 +208,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - Provides reusable utility functions
 - Contains no business logic or layer-specific code
 
-**For Details:** See `.cursor/rules/core.mdc`
+**For Details:** See `backend/lykke/core/AGENTS.md`
 
 ---
 
@@ -236,7 +230,7 @@ The codebase is organized into five layers, with strict dependency rules:
 
 > **⚠️ CRITICAL: Object & Mapper Management**  
 > This codebase has FOUR distinct object types (Entities, Value Objects, SQLAlchemy Tables, API Schemas) that must be kept in sync.  
-> **Before adding/modifying features, read:** `.cursor/commands/object-schema-mapper-guide.md`  
+> **Before adding/modifying features, read:** "Schema Mappers" in `backend/lykke/presentation/AGENTS.md` and `backend/lykke/infrastructure/AGENTS.md`  
 > Missing mappers or using wrong object types are common errors that break the build.
 
 When adding a new feature, work bottom-up through the layers:
@@ -282,7 +276,7 @@ When adding a new feature, work bottom-up through the layers:
 - Repository implementations: `lykke/infrastructure/repositories/base/`
 - Table patterns: `lykke/infrastructure/database/tables/`
 - Migration patterns: `backend/alembic/versions/`
-- **Mapping guide:** `.cursor/commands/object-schema-mapper-guide.md`
+- **Mapping guide:** `backend/lykke/infrastructure/AGENTS.md`
 
 ### 4. Presentation Layer Last
 
@@ -296,7 +290,7 @@ When adding a new feature, work bottom-up through the layers:
 - Router patterns: `lykke/presentation/api/routers/`
 - Schema patterns: `lykke/presentation/api/schemas/base.py`
 - Dependency patterns: `lykke/presentation/api/routers/dependencies/`
-- **Mapping guide:** `.cursor/commands/object-schema-mapper-guide.md`
+- **Mapping guide:** "Schema Mappers" in `backend/lykke/presentation/AGENTS.md`
 
 ---
 
@@ -330,7 +324,7 @@ tests/
 
 ## Event System
 
-The codebase uses a three-tier event system. See `.cursor/rules/events-and-audit-logs.mdc` for comprehensive guide.
+The codebase uses a three-tier event system. See `backend/lykke/AGENTS.md` for comprehensive guide.
 
 ### 1. DomainEvent (In-Memory)
 
@@ -338,17 +332,17 @@ All domain events extend `DomainEvent`:
 - Emitted by entities when state changes
 - Handled by `DomainEventHandler` classes
 - **Execute BEFORE commit** (can modify data atomically)
-- Published to Redis **AFTER commit** (all events)
+- Published to open apps **AFTER commit** (unless `is_broadcast` is `False`)
 
-### 2. Domain Event Redis Channels/Streams (Post-Commit)
+### 2. Domain Event Channel and Stream (Post-Commit)
 
-After successful commit, UoW publishes serialized events:
-- PubSub channel: `domain-events:{user_id}`
-- Stream: `latest-domain-event` (maxlen 1)
+After successful commit, UoW publishes serialized events in memory, through `PubSubGatewayProtocol`:
+- Channel: `domain-events`, for whoever is listening right now
+- Stream: `domain-events`, to catch up from
 
 ### 3. Entity Change Stream (Incremental Sync)
 
-UoW also appends entity changes to per-user Redis stream:
+UoW also appends entity changes to a stream, which is kept in memory for a while:
 - Stream: `entity-changes`
 - Includes `change_type`, `entity_type`, `entity_id`, `entity_date`, `entity_patch`
 - Used by websocket incremental sync APIs
@@ -360,14 +354,14 @@ Entity emits event
   → UoW processes entities
   → Dispatch handlers (BEFORE commit)
   → Commit transaction
-  → Publish ALL domain events to Redis (AFTER commit)
+  → Publish domain events to open apps (AFTER commit)
   → Append entity-changes stream records (AFTER commit)
   → WebSocket clients sync by stream/event cursors
 ```
 
 **Key Rules:**
 - Handlers run BEFORE commit → can modify data atomically
-- Redis publishing AFTER commit → external systems see only committed data
+- Publishing AFTER commit → open apps see only committed data
 - No audit-log-table dependency in the event pipeline
 
 ---
@@ -392,15 +386,15 @@ Entity emits event
 - Protocols defined in `application/repositories/`
 - Implementations in `infrastructure/repositories/`
 - Read-only and read-write protocols separated
-- User-scoped repositories are constructed with `user: UserEntity`
-- Base user scoping is enforced by `UserScopedBaseRepository`
+- Implementations extend `BaseRepository`
 
-### Identity Access Pattern
+### One Person, One Process
 
-- Do not use a generic unscoped user repository in app flows
-- Use `CurrentUserAccessProtocol` for authenticated self updates
-- Use `UnauthenticatedIdentityAccessProtocol` for login/signup and cross-user identity lookups
-- Keep cross-user identity access isolated to `infrastructure/unauthenticated/identity_access.py`
+- Lykke is for one person. There is no user entity and no `user_id`
+- What they chose is in `value_objects.Settings`. Every handler has it as `self.settings`
+- `settings` and `credentials` are tables with one row. Read them through `settings_ro_repo` and `credentials_ro_repo`, and save them with `uow.save_settings()` and `uow.save_credentials()`
+- The router checks that a request comes from a signed-in device (`authenticate_device`), so handlers don't have to
+- One process serves the API and does everything in the background. Commands start background work with `run_after_commit()` from `application/background.py`; there is no queue or worker
 
 ### Dependency Injection
 
@@ -413,7 +407,7 @@ Entity emits event
 ## Getting Help
 
 1. **Check existing code** - Look for similar patterns in the codebase
-2. **Read layer-specific rules** - Each layer has detailed rules in `.cursor/rules/`
+2. **Read layer-specific rules** - Each layer has detailed rules in the `AGENTS.md` of its folder
 3. **Check test examples** - Tests show how to use each layer
 4. **Ask questions** - If unsure about architecture decisions, ask before implementing
 

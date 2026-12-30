@@ -5,12 +5,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from lykke.application.background import run_after_commit
-from lykke.application.commands.brain_dump import ProcessBrainDumpCommand
 from lykke.application.commands.day import StartNewDayCommand, StartNewDayHandler
-from lykke.application.commands.message import ProcessChatMessageCommand
-from lykke.application.queries.get_unfinished_commands import (
-    GetUnfinishedCommandsHandler,
-    GetUnfinishedCommandsQuery,
+from lykke.application.queries import (
+    GetUnfinishedWorkHandler,
+    GetUnfinishedWorkQuery,
 )
 from lykke.core.utils.dates import get_current_date
 from lykke.domain import value_objects
@@ -18,9 +16,7 @@ from lykke.domain.entities import BrainDumpEntity, MessageEntity
 
 
 @pytest.mark.asyncio
-async def test_commands_wait_for_the_outer_unit_of_work(
-    handlers, background
-) -> None:
+async def test_commands_wait_for_the_outer_unit_of_work(handlers, background) -> None:
     async with handlers.uow_factory.create():
         async with handlers.uow_factory.create():
             run_after_commit(StartNewDayCommand())
@@ -67,9 +63,11 @@ async def test_finds_messages_and_brain_dumps_that_were_cut_short(
     def message(role: str, **fields) -> MessageEntity:
         return MessageEntity(
             role=value_objects.MessageRole(role),
-            type=value_objects.MessageType.CHAT_INBOUND
-            if role == "user"
-            else value_objects.MessageType.CHAT_OUTBOUND,
+            type=(
+                value_objects.MessageType.CHAT_INBOUND
+                if role == "user"
+                else value_objects.MessageType.CHAT_OUTBOUND
+            ),
             content="Hello",
             **fields,
         )
@@ -89,9 +87,9 @@ async def test_finds_messages_and_brain_dumps_that_were_cut_short(
     for item in (waiting, done):
         await brain_dump_repo.put(item)
 
-    unfinished = handlers.query_factory.create(GetUnfinishedCommandsHandler)
+    unfinished = await handlers.query_factory.create(GetUnfinishedWorkHandler).handle(
+        GetUnfinishedWorkQuery()
+    )
 
-    assert await unfinished.handle(GetUnfinishedCommandsQuery()) == [
-        ProcessChatMessageCommand(message_id=unanswered.id),
-        ProcessBrainDumpCommand(date=today, item_id=waiting.id),
-    ]
+    assert [message.id for message in unfinished.messages] == [unanswered.id]
+    assert [item.id for item in unfinished.brain_dumps] == [waiting.id]
