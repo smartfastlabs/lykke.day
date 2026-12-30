@@ -23,7 +23,6 @@ from .has_date import HasDateMixin
 class BrainDumpEntity(HasDateMixin, BaseEntityObject):
     """Brain dump entity representing a single captured item."""
 
-    user_id: UUID
     date: dt_date
     text: str
     status: value_objects.BrainDumpStatus = value_objects.BrainDumpStatus.ACTIVE
@@ -38,7 +37,6 @@ class BrainDumpEntity(HasDateMixin, BaseEntityObject):
         """Record a brain dump item creation event."""
         self._add_event(
             BrainDumpAddedEvent(
-                user_id=self.user_id,
                 day_id=self._get_day_id(),
                 date=self.date,
                 item_id=self.id,
@@ -57,7 +55,6 @@ class BrainDumpEntity(HasDateMixin, BaseEntityObject):
         updated = self.clone(status=status)
         updated._add_event(
             BrainDumpStatusChangedEvent(
-                user_id=self.user_id,
                 day_id=self._get_day_id(),
                 date=self.date,
                 item_id=self.id,
@@ -79,7 +76,6 @@ class BrainDumpEntity(HasDateMixin, BaseEntityObject):
         updated = self.clone(type=item_type)
         updated._add_event(
             BrainDumpTypeChangedEvent(
-                user_id=self.user_id,
                 day_id=self._get_day_id(),
                 date=self.date,
                 item_id=self.id,
@@ -97,7 +93,6 @@ class BrainDumpEntity(HasDateMixin, BaseEntityObject):
         """Record a brain dump item removal event."""
         self._add_event(
             BrainDumpRemovedEvent(
-                user_id=self.user_id,
                 day_id=self._get_day_id(),
                 date=self.date,
                 item_id=self.id,
@@ -117,7 +112,6 @@ class BrainDumpEntity(HasDateMixin, BaseEntityObject):
         updated = self.clone(llm_run_result=result)
         updated._add_event(
             BrainDumpLLMRunRecordedEvent(
-                user_id=self.user_id,
                 day_id=self._get_day_id(),
                 date=self.date,
                 item_id=self.id,

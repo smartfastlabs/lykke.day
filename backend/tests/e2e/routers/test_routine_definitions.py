@@ -13,13 +13,12 @@ from lykke.infrastructure.repositories import RoutineDefinitionRepository
 @pytest.mark.asyncio
 async def test_list_routine_definitions(authenticated_client):
     """Test listing routine definitions."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a routine definition via repository (since router is read-only)
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -44,13 +43,12 @@ async def test_list_routine_definitions(authenticated_client):
 @pytest.mark.asyncio
 async def test_get_routine_definition(authenticated_client):
     """Test getting a single routine definition by UUID."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a routine definition via repository
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Get Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -66,13 +64,12 @@ async def test_get_routine_definition(authenticated_client):
     data = response.json()
     assert data["id"] == str(routine_definition.id)
     assert data["name"] == "Get Test Routine Definition"
-    assert data["user_id"] == str(user.id)
 
 
 @pytest.mark.asyncio
 async def test_get_routine_definition_not_found(authenticated_client):
     """Test getting a non-existent routine definition returns 404."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     fake_id = uuid4()
     response = client.get(f"/routine-definitions/{fake_id}")
@@ -83,10 +80,9 @@ async def test_get_routine_definition_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_create_routine_definition(authenticated_client):
     """Test creating a routine definition via router."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     routine_definition_data = {
-        "user_id": str(user.id),
         "name": "Should Not Work",
         "category": "HOUSE",
         "description": "Test",
@@ -102,11 +98,10 @@ async def test_create_routine_definition(authenticated_client):
 @pytest.mark.asyncio
 async def test_create_routine_definition_with_tasks(authenticated_client):
     """Create routine definition and ensure attached tasks are persisted."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     task_definition_id = str(uuid4())
     routine_definition_data = {
-        "user_id": str(user.id),
         "name": "Morning",
         "category": "HOUSE",
         "description": "With tasks",
@@ -133,13 +128,12 @@ async def test_create_routine_definition_with_tasks(authenticated_client):
 @pytest.mark.asyncio
 async def test_update_routine_definition(authenticated_client):
     """Test updating a routine definition via router."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a routine definition via repository
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -149,7 +143,6 @@ async def test_update_routine_definition(authenticated_client):
     routine_definition = await routine_definition_repo.put(routine_definition)
 
     update_data = {
-        "user_id": str(user.id),
         "name": "Updated Name",
         "category": "HOUSE",
         "description": "Test",
@@ -168,13 +161,12 @@ async def test_update_routine_definition(authenticated_client):
 @pytest.mark.asyncio
 async def test_delete_routine_definition(authenticated_client):
     """Test deleting a routine definition via router."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a routine definition via repository
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -191,14 +183,13 @@ async def test_delete_routine_definition(authenticated_client):
 @pytest.mark.asyncio
 async def test_list_routine_definitions_pagination(authenticated_client):
     """Test pagination parameters for listing routine definitions."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create multiple routine definitions via repository
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     for i in range(3):
         routine_definition = RoutineDefinitionEntity(
             id=uuid4(),
-            user_id=user.id,
             name=f"Pagination Test Definition {i}",
             category=TaskCategory.HOUSE,
             description="Test description",

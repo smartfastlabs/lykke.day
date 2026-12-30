@@ -6,14 +6,14 @@ This module provides:
 - Auto-registration of all event handlers
 """
 
-from collections.abc import Awaitable, Callable
-from uuid import UUID
+from collections.abc import Callable
 
+from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
 from lykke.application.handler_factory_protocols import (
     ReadOnlyRepositoryFactoryProtocol,
 )
 from lykke.application.unit_of_work import UnitOfWorkFactory
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 
 from .handlers import (
     DomainEventHandler,
@@ -25,11 +25,11 @@ from .signals import domain_event_signal, send_domain_events
 def register_all_handlers(
     ro_repo_factory: ReadOnlyRepositoryFactoryProtocol | None = None,
     uow_factory: UnitOfWorkFactory | None = None,
-    user_loader: Callable[[UUID], Awaitable[UserEntity | None]] | None = None,
+    settings_store: SettingsStoreProtocol | None = None,
     handler_factory: Callable[
         [
             type[DomainEventHandler],
-            UserEntity,
+            Settings,
             ReadOnlyRepositoryFactoryProtocol,
             UnitOfWorkFactory | None,
         ],
@@ -41,18 +41,19 @@ def register_all_handlers(
 
     All subclasses of DomainEventHandler are automatically tracked
     and will be registered when this function is called. Handler instances
-    are created per user when events are dispatched.
+    are created when events are dispatched.
 
     Args:
         ro_repo_factory: Factory for creating read-only repositories.
             Required if any handler needs to inject repositories or handlers.
         uow_factory: Factory for creating UnitOfWork instances.
             Required if any handler needs to inject command handlers.
+        settings_store: Where each handler's settings come from.
     """
     DomainEventHandler.register_all_handlers(
         ro_repo_factory=ro_repo_factory,
         uow_factory=uow_factory,
-        user_loader=user_loader,
+        settings_store=settings_store,
         handler_factory=handler_factory,
     )
 

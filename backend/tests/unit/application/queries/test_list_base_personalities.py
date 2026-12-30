@@ -1,14 +1,12 @@
 """Unit tests for ListBasePersonalitiesHandler."""
 
-from uuid import uuid4
-
 import pytest
 
 from lykke.application.queries.list_base_personalities import (
     ListBasePersonalitiesHandler,
     ListBasePersonalitiesQuery,
 )
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import create_read_only_repos_double
 
 
@@ -16,8 +14,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -25,7 +22,7 @@ class _RepositoryFactory:
 async def test_list_base_personalities_includes_defaults() -> None:
     """Ensure base personalities list includes expected slugs."""
     handler = ListBasePersonalitiesHandler(
-        user=UserEntity(id=uuid4(), name="Test"),
+        settings=Settings(name="Test"),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
 

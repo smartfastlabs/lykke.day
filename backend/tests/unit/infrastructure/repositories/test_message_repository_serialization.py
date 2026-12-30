@@ -4,18 +4,15 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from lykke.domain import value_objects
-from lykke.domain.entities import MessageEntity, UserEntity
+from lykke.domain.entities import MessageEntity
 from lykke.infrastructure.repositories.message import MessageRepository
 
 
 def test_message_repository_roundtrip_type_and_llm_run_result() -> None:
-    user = UserEntity(name="Test")
-    repo = MessageRepository(user=user)
-    user_id = uuid4()
+    repo = MessageRepository()
 
     message = MessageEntity(
         id=uuid4(),
-        user_id=user_id,
         role=value_objects.MessageRole.ASSISTANT,
         type=value_objects.MessageType.CHAT_OUTBOUND,
         content="ok",

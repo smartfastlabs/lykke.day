@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
+from lykke.application.background import BackgroundProtocol
 from lykke.application.commands.calendar import (
     DeleteCalendarCommand,
     DeleteCalendarHandler,
@@ -22,8 +23,8 @@ from lykke.application.queries.calendar import (
     SearchCalendarsHandler,
     SearchCalendarsQuery,
 )
+from lykke.core.constants import CALENDAR_STALE_AFTER
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.domain.value_objects import CalendarUpdateObject
 from lykke.presentation.api.schemas import (
     CalendarSchema,
@@ -33,10 +34,9 @@ from lykke.presentation.api.schemas import (
     SyncCalendarsRequestSchema,
 )
 from lykke.presentation.api.schemas.mappers import map_calendar_to_schema
-from lykke.presentation.workers.tasks.calendar import sync_calendars_task
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
+from .dependencies.services import get_background
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -48,7 +48,9 @@ _SYNC_WAIT_SECONDS = 60
 @router.get("/{uuid}", response_model=CalendarSchema)
 async def get_calendar(
     uuid: UUID,
-    handler: Annotated[GetCalendarHandler, Depends(create_query_handler(GetCalendarHandler))],
+    handler: Annotated[
+        GetCalendarHandler, Depends(create_query_handler(GetCalendarHandler))
+    ],
 ) -> CalendarSchema:
     """Get a single calendar by ID."""
     calendar = await handler.handle(GetCalendarQuery(calendar_id=uuid))
@@ -56,15 +58,20 @@ async def get_calendar(
 
 
 @router.post("/opened", status_code=202)
-async def app_opened(user: Annotated[UserEntity, Depends(get_current_user)]) -> None:
+async def app_opened(
+    background: Annotated[BackgroundProtocol, Depends(get_background)],
+) -> None:
     """Freshen calendars in the background because somebody is looking at the app."""
-    await sync_calendars_task.kiq(user_id=user.id, only_if_stale=True)
+    background.start(SyncAllCalendarsCommand(max_age=CALENDAR_STALE_AFTER))
 
 
 @router.post("/sync", response_model=list[CalendarSchema])
 async def sync_calendars(
     data: SyncCalendarsRequestSchema,
-    handler: Annotated[SyncAllCalendarsHandler, Depends(create_command_handler(SyncAllCalendarsHandler))],
+    handler: Annotated[
+        SyncAllCalendarsHandler,
+        Depends(create_command_handler(SyncAllCalendarsHandler)),
+    ],
 ) -> list[CalendarSchema]:
     """Sync every calendar that is switched on, now."""
     calendars = await handler.handle(
@@ -79,7 +86,9 @@ async def sync_calendars(
 async def sync_calendar(
     uuid: UUID,
     data: SyncCalendarsRequestSchema,
-    handler: Annotated[SyncCalendarHandler, Depends(create_command_handler(SyncCalendarHandler))],
+    handler: Annotated[
+        SyncCalendarHandler, Depends(create_command_handler(SyncCalendarHandler))
+    ],
 ) -> CalendarSchema:
     """Sync one calendar now."""
     calendar = await handler.handle(
@@ -92,14 +101,14 @@ async def sync_calendar(
 
 @router.post("/", response_model=PagedResponseSchema[CalendarSchema])
 async def search_calendars(
-    handler: Annotated[SearchCalendarsHandler, Depends(create_query_handler(SearchCalendarsHandler))],
+    handler: Annotated[
+        SearchCalendarsHandler, Depends(create_query_handler(SearchCalendarsHandler))
+    ],
     query: QuerySchema[value_objects.CalendarQuery],
 ) -> PagedResponseSchema[CalendarSchema]:
     """Search calendars with pagination and optional filters."""
     search_query = build_search_query(query, value_objects.CalendarQuery)
-    result = await handler.handle(
-        SearchCalendarsQuery(search_query=search_query)
-    )
+    result = await handler.handle(SearchCalendarsQuery(search_query=search_query))
     return create_paged_response(result, map_calendar_to_schema)
 
 
@@ -107,7 +116,9 @@ async def search_calendars(
 async def update_calendar(
     uuid: UUID,
     update_data: CalendarUpdateSchema,
-    handler: Annotated[UpdateCalendarHandler, Depends(create_command_handler(UpdateCalendarHandler))],
+    handler: Annotated[
+        UpdateCalendarHandler, Depends(create_command_handler(UpdateCalendarHandler))
+    ],
 ) -> CalendarSchema:
     """Update a calendar."""
     # Convert schema to update object
@@ -125,7 +136,9 @@ async def update_calendar(
 @router.delete("/{uuid}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_calendar(
     uuid: UUID,
-    handler: Annotated[DeleteCalendarHandler, Depends(create_command_handler(DeleteCalendarHandler))],
+    handler: Annotated[
+        DeleteCalendarHandler, Depends(create_command_handler(DeleteCalendarHandler))
+    ],
 ) -> None:
     """Delete a calendar."""
     await handler.handle(DeleteCalendarCommand(calendar_id=uuid))

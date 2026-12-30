@@ -15,7 +15,6 @@ from lykke.domain.events.routine_definition import RoutineDefinitionUpdatedEvent
 
 def _build_routine_definition() -> RoutineDefinitionEntity:
     return RoutineDefinitionEntity(
-        user_id=uuid4(),
         name="Morning routine",
         category=value_objects.TaskCategory.WORK,
         routine_definition_schedule=value_objects.RecurrenceSchedule(

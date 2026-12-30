@@ -12,7 +12,7 @@ import type { AlarmPreset, AlarmType } from "@/types/api";
 const AddAlarmPage: Component = () => {
   const navigate = useNavigate();
   const { addAlarm, isLoading } = useStreamingData();
-  const { user } = useAuth();
+  const { settings } = useAuth();
   const [alarmName, setAlarmName] = createSignal("");
   const [alarmTime, setAlarmTime] = createSignal("");
   const [alarmType, setAlarmType] = createSignal<AlarmType>("URL");
@@ -44,7 +44,7 @@ const AddAlarmPage: Component = () => {
   };
 
   const alarmPresets = createMemo<AlarmPreset[]>(
-    () => user()?.settings.alarm_presets ?? [],
+    () => settings()?.alarm_presets ?? [],
   );
   const presetOptions = createMemo(() =>
     alarmPresets().map((preset, index) => ({

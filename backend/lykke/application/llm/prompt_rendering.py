@@ -7,9 +7,12 @@ from typing import Any
 
 from lykke.application.repositories import UseCaseConfigRepositoryReadOnlyProtocol
 from lykke.core.utils.day_context_serialization import serialize_day_context
-from lykke.core.utils.templates import render, render_for_user, resolve_base_personality_slug
+from lykke.core.utils.templates import (
+    render,
+    render_usecase,
+    resolve_base_personality_slug,
+)
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 
 
 async def fetch_user_amendments(
@@ -33,49 +36,30 @@ async def fetch_user_amendments(
 async def render_system_prompt(
     *,
     usecase: str,
-    user: UserEntity,
+    settings: value_objects.Settings,
     usecase_config_ro_repo: UseCaseConfigRepositoryReadOnlyProtocol,
 ) -> str:
     """Render the system prompt for a usecase."""
     user_amendments = await fetch_user_amendments(usecase, usecase_config_ro_repo)
-    base_personality_slug = None
-    llm_personality_amendments: list[str] | None = None
-    user_timezone = None
-    if user.settings:
-        base_personality_slug = user.settings.base_personality_slug
-        llm_personality_amendments = user.settings.llm_personality_amendments
-        user_timezone = user.settings.timezone
-    user_name = user.name or "the user"
-    return render_for_user(
+    return render_usecase(
         usecase,
         "system",
         user_amendments=user_amendments,
-        base_personality_slug=base_personality_slug,
-        llm_personality_amendments=llm_personality_amendments,
-        user=user,
-        user_name=user_name,
-        user_timezone=user_timezone,
+        base_personality_slug=settings.base_personality_slug,
+        llm_personality_amendments=settings.llm_personality_amendments,
+        user_name=settings.name or "the user",
+        user_timezone=settings.timezone,
     )
 
 
-def render_general_system_prompt(*, user: UserEntity) -> str:
+def render_general_system_prompt(*, settings: value_objects.Settings) -> str:
     """Render the general LLM system prompt without usecase instructions."""
-    base_personality_slug = None
-    llm_personality_amendments: list[str] | None = None
-    user_timezone = None
-    if user.settings:
-        base_personality_slug = user.settings.base_personality_slug
-        llm_personality_amendments = user.settings.llm_personality_amendments
-        user_timezone = user.settings.timezone
-    user_name = user.name or "the user"
-
     return render(
         "usecases/base_system.j2",
-        base_personality_slug=resolve_base_personality_slug(base_personality_slug),
-        llm_personality_amendments=llm_personality_amendments,
-        user=user,
-        user_name=user_name,
-        user_timezone=user_timezone,
+        base_personality_slug=resolve_base_personality_slug(settings.base_personality_slug),
+        llm_personality_amendments=settings.llm_personality_amendments,
+        user_name=settings.name or "the user",
+        user_timezone=settings.timezone,
         user_amendments=[],
     )
 
@@ -89,7 +73,7 @@ def render_context_prompt(
 ) -> str:
     """Render the context prompt for a usecase."""
     context_json = serialize_day_context(prompt_context, current_time=current_time)
-    return render_for_user(
+    return render_usecase(
         usecase,
         "context",
         context=prompt_context,
@@ -101,7 +85,7 @@ def render_context_prompt(
 
 def render_ask_prompt(*, usecase: str, extra_template_vars: dict[str, Any]) -> str:
     """Render the ask prompt for a usecase."""
-    return render_for_user(usecase, "ask", **extra_template_vars)
+    return render_usecase(usecase, "ask", **extra_template_vars)
 
 
 def combine_system_prompt(*, system_prompt: str, context_prompt: str) -> str:

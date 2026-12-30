@@ -26,7 +26,6 @@ from lykke.application.queries.routine_definition import (
     SearchRoutineDefinitionsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.presentation.api.schemas import (
     PagedResponseSchema,
     QuerySchema,
@@ -39,7 +38,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_routine_definition_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .routine_definition_mappers import (
     create_schema_to_entity,
     task_create_schema_to_vo,
@@ -83,11 +81,10 @@ async def search_routine_definitions(
 )
 async def create_routine_definition(
     routine_definition_data: RoutineDefinitionCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[CreateRoutineDefinitionHandler, Depends(create_command_handler(CreateRoutineDefinitionHandler))],
 ) -> RoutineDefinitionSchema:
     """Create a new routine definition."""
-    routine_definition = create_schema_to_entity(routine_definition_data, user.id)
+    routine_definition = create_schema_to_entity(routine_definition_data)
     created = await handler.handle(
         CreateRoutineDefinitionCommand(routine_definition=routine_definition)
     )

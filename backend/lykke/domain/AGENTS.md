@@ -48,7 +48,7 @@ domain/
 **Key Components:**
 
 - `base.py` - BaseEntityObject, BaseObject
-- Entity classes (TaskEntity, DayEntity, UserEntity, etc.)
+- Entity classes (TaskEntity, DayEntity, CalendarEntity, etc.)
 
 **What It Does:**
 
@@ -166,7 +166,7 @@ When adding a new feature in the domain layer:
 - Events extend `DomainEvent`
 - Standard events: `EntityCreatedEvent`, `EntityUpdatedEvent`, `EntityDeletedEvent`
 - Custom events extend `DomainEvent` for domain-specific events
-- Event payloads should include `user_id` and relevant entity context
+- Event payloads should include relevant entity context
 
 ---
 

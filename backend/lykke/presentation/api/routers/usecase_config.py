@@ -22,7 +22,6 @@ from lykke.application.queries.usecase_config import (
     GetUseCaseConfigHandler,
     GetUseCaseConfigQuery,
 )
-from lykke.domain.entities import UserEntity
 from lykke.presentation.api.schemas import (
     LLMRunResultSnapshotSchema,
     NotificationUseCaseConfigSchema,
@@ -31,7 +30,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_llm_run_result_snapshot_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 
 router = APIRouter()
 
@@ -60,7 +58,6 @@ def _map_config_to_schema(
 )
 async def get_usecase_config(
     usecase: str,
-    _user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[GetUseCaseConfigHandler, Depends(create_query_handler(GetUseCaseConfigHandler))],
     prompt_handler: Annotated[
         PreviewSystemPromptHandler,
@@ -91,7 +88,6 @@ async def get_usecase_config(
 async def update_usecase_config(
     usecase: str,
     config_data: NotificationUseCaseConfigSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     command_handler: Annotated[CreateUseCaseConfigHandler, Depends(create_command_handler(CreateUseCaseConfigHandler))],
     query_handler: Annotated[GetUseCaseConfigHandler, Depends(create_query_handler(GetUseCaseConfigHandler))],
     prompt_handler: Annotated[
@@ -108,7 +104,6 @@ async def update_usecase_config(
 
     await command_handler.handle(
         CreateUseCaseConfigCommand(
-            user=user,
             usecase=usecase,
             config=config_dict,
         )
@@ -135,7 +130,6 @@ async def update_usecase_config(
 )
 async def get_llm_snapshot_preview(
     usecase: str,
-    _user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[PreviewLLMSnapshotHandler, Depends(create_query_handler(PreviewLLMSnapshotHandler))],
 ) -> LLMRunResultSnapshotSchema | None:
     """Build a synthetic LLM snapshot preview for a usecase."""

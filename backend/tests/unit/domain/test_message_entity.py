@@ -17,7 +17,6 @@ def message() -> MessageEntity:
     """Create a test message entity."""
     return MessageEntity(
         id=uuid4(),
-        user_id=uuid4(),
         role=value_objects.MessageRole.USER,
         content="Hello, how are you today?",
     )
@@ -25,30 +24,25 @@ def message() -> MessageEntity:
 
 def test_message_creation() -> None:
     """Test creating a message entity."""
-    user_id = uuid4()
     content = "Test message"
 
     message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.ASSISTANT,
         content=content,
     )
 
-    assert message.user_id == user_id
     assert message.role == value_objects.MessageRole.ASSISTANT
     assert message.content == content
     assert message.meta == {}
     assert message.created_at is not None
     assert message.date == message.created_at.date()
-    assert message.day_id == DayEntity.id_from_date_and_user(message.date, user_id)
+    assert message.day_id == DayEntity.id_from_date(message.date)
 
 
 def test_message_honors_explicit_date_for_day_id() -> None:
     """Explicit date should be preserved and used for day_id."""
-    user_id = uuid4()
     explicit_date = date(2025, 11, 27)
     message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         content="hello",
         date=explicit_date,
@@ -56,7 +50,7 @@ def test_message_honors_explicit_date_for_day_id() -> None:
     )
 
     assert message.date == explicit_date
-    assert message.day_id == DayEntity.id_from_date_and_user(explicit_date, user_id)
+    assert message.day_id == DayEntity.id_from_date(explicit_date)
 
 
 def test_message_with_metadata() -> None:
@@ -68,7 +62,6 @@ def test_message_with_metadata() -> None:
     }
 
     message = MessageEntity(
-        user_id=uuid4(),
         role=value_objects.MessageRole.ASSISTANT,
         content="Response with metadata",
         meta=meta_data,
@@ -88,7 +81,6 @@ def test_get_content_preview_long_message() -> None:
     """Test content preview with message longer than max length."""
     long_content = "A" * 200
     message = MessageEntity(
-        user_id=uuid4(),
         role=value_objects.MessageRole.USER,
         content=long_content,
     )
@@ -103,7 +95,6 @@ def test_get_content_preview_exact_length() -> None:
     """Test content preview when content is exactly max length."""
     content = "A" * 100
     message = MessageEntity(
-        user_id=uuid4(),
         role=value_objects.MessageRole.USER,
         content=content,
     )
@@ -117,7 +108,6 @@ def test_get_content_preview_default_length() -> None:
     """Test content preview with default max length of 100."""
     long_content = "B" * 150
     message = MessageEntity(
-        user_id=uuid4(),
         role=value_objects.MessageRole.USER,
         content=long_content,
     )
@@ -129,24 +119,20 @@ def test_get_content_preview_default_length() -> None:
 
 def test_message_roles() -> None:
     """Test all message role types."""
-    user_id = uuid4()
 
     user_message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         content="User message",
     )
     assert user_message.role == value_objects.MessageRole.USER
 
     assistant_message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.ASSISTANT,
         content="Assistant message",
     )
     assert assistant_message.role == value_objects.MessageRole.ASSISTANT
 
     system_message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.SYSTEM,
         content="System message",
     )
@@ -156,7 +142,6 @@ def test_message_roles() -> None:
 def test_message_immutability() -> None:
     """Test that message entities are immutable (via clone)."""
     original = MessageEntity(
-        user_id=uuid4(),
         role=value_objects.MessageRole.USER,
         content="Original content",
     )
@@ -171,9 +156,7 @@ def test_message_immutability() -> None:
 
 
 def test_message_updates_llm_run_result_emits_event() -> None:
-    user_id = uuid4()
     message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         type=value_objects.MessageType.CHAT_INBOUND,
         content="Hello",

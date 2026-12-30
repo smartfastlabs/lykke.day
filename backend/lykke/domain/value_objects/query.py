@@ -7,7 +7,7 @@ from datetime import date as dt_date, datetime
 from typing import Generic, TypeVar
 from uuid import UUID
 
-from .base import BaseRequestObject, BaseResponseObject, BaseValueObject
+from .base import BaseResponseObject, BaseValueObject
 from .day import BrainDumpStatus, BrainDumpType
 
 
@@ -41,7 +41,6 @@ class DayTemplateQuery(BaseQuery):
 class AuthTokenQuery(BaseQuery):
     """Query class for AuthToken entities."""
 
-    user_id: UUID | None = None
     platform: str | None = None
 
 
@@ -91,6 +90,8 @@ class BrainDumpQuery(DateQuery):
 class DeviceSessionQuery(BaseQuery):
     """Query class for DeviceSession entities."""
 
+    token_hash: str | None = None
+
 
 @dataclass(kw_only=True)
 class PushSubscriptionQuery(BaseQuery):
@@ -101,9 +102,6 @@ class PushSubscriptionQuery(BaseQuery):
 class PushNotificationQuery(BaseQuery):
     """Query class for PushNotification entities."""
 
-    push_subscription_id: UUID | None = (
-        None  # Find notifications containing this subscription ID
-    )
     status: str | None = None
     sent_after: datetime | None = None
     sent_before: datetime | None = None
@@ -175,14 +173,6 @@ class MessageQuery(BaseQuery):
 
 
 @dataclass(kw_only=True)
-class BotPersonalityQuery(BaseQuery):
-    """Query class for BotPersonality entities."""
-
-    name: str | None = None
-    base_bot_personality_id: UUID | None = None
-
-
-@dataclass(kw_only=True)
 class FactoidQuery(BaseQuery):
     """Query class for Factoid entities."""
 
@@ -201,15 +191,6 @@ class UserCheckInQuery(BaseQuery):
 
 
 T = TypeVar("T", bound=BaseQuery)
-
-
-@dataclass(kw_only=True)
-class PagedQueryRequest(BaseRequestObject, Generic[T]):
-    """Request wrapper for paginated queries."""
-
-    limit: int = 50
-    offset: int = 0
-    query: T | None = None  # Optional nested query object (DateQuery, BaseQuery, etc.)
 
 
 EntityType = TypeVar("EntityType")

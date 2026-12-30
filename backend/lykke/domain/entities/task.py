@@ -19,7 +19,6 @@ from .has_date import HasDateMixin
 
 @dataclass(kw_only=True)
 class TaskEntity(HasDateMixin, BaseEntityObject):
-    user_id: UUID
     scheduled_date: dt_date
     name: str
     status: value_objects.TaskStatus
@@ -47,7 +46,6 @@ class TaskEntity(HasDateMixin, BaseEntityObject):
         super().create()
         self._add_event(
             TaskCreatedEvent(
-                user_id=self.user_id,
                 task_id=self.id,
                 name=self.name,
                 entity_id=self.id,
@@ -107,7 +105,6 @@ class TaskEntity(HasDateMixin, BaseEntityObject):
 
         self._add_event(
             TaskStateUpdatedEvent(
-                user_id=self.user_id,
                 task_id=self.id,
                 action_type=action.type.value,
                 old_status=old_status.value,
@@ -125,9 +122,7 @@ class TaskEntity(HasDateMixin, BaseEntityObject):
         """Reschedule this task to a new date via an update event."""
         update = TaskUpdateObject(scheduled_date=scheduled_date)
         updated = self.apply_update(update, TaskUpdatedEvent)
-        updated.day_id = DayEntity.id_from_date_and_user(
-            updated.scheduled_date, updated.user_id
-        )
+        updated.day_id = DayEntity.id_from_date(updated.scheduled_date)
         return updated
 
     def mark_pending(self) -> value_objects.TaskStatus:

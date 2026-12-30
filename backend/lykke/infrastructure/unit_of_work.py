@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
 from contextvars import Token
 from dataclasses import replace
 from datetime import UTC, date as dt_date, datetime
@@ -12,21 +11,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from loguru import logger
 
+from lykke.application.background import collect_commands
 from lykke.application.events import send_domain_events
-from lykke.application.worker_schedule import (
-    NoOpWorkersToSchedule,
-    WorkersToScheduleProtocol,
-    get_current_workers_to_schedule,
-    reset_current_workers_to_schedule,
-    set_current_workers_to_schedule,
-)
 from lykke.core.exceptions import BadRequestError
 from lykke.core.utils.domain_event_serialization import serialize_domain_event
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.core.utils.strings import entity_type_from_class_name
 from lykke.domain.entities import (
     AuthTokenEntity,
-    BotPersonalityEntity,
     BrainDumpEntity,
     CalendarEntity,
     CalendarEntryEntity,
@@ -47,7 +39,6 @@ from lykke.domain.entities import (
     TriggerEntity,
     UseCaseConfigEntity,
     UserCheckInEntity,
-    UserEntity,
 )
 from lykke.domain.entities.base import BaseEntityObject
 from lykke.domain.events.base import (
@@ -56,15 +47,15 @@ from lykke.domain.events.base import (
     EntityDeletedEvent,
     EntityUpdatedEvent,
 )
-from lykke.infrastructure.database import get_engine
+from lykke.infrastructure.database import get_write_engine
 from lykke.infrastructure.database.transaction import (
     get_transaction_connection,
     reset_transaction_connection,
     set_transaction_connection,
 )
+from lykke.infrastructure.gateways.settings_files import SettingsFile
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
-    BotPersonalityRepository,
     BrainDumpRepository,
     CalendarEntryRepository,
     CalendarEntrySeriesRepository,
@@ -83,21 +74,23 @@ from lykke.infrastructure.repositories import (
     TaskRepository,
     TimeBlockDefinitionRepository,
     TriggerRepository,
-    UserCheckInRepository,
     UseCaseConfigRepository,
+    UserCheckInRepository,
 )
 
 if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
     from contextvars import Token
     from typing import Self
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncConnection
 
+    from lykke.application.background import BackgroundProtocol
+    from lykke.application.commands.base import Command
     from lykke.application.gateways import PubSubGatewayProtocol
     from lykke.application.repositories import (
         AuthTokenRepositoryReadWriteProtocol,
-        BotPersonalityRepositoryReadWriteProtocol,
         BrainDumpRepositoryReadWriteProtocol,
         CalendarEntryRepositoryReadWriteProtocol,
         CalendarEntrySeriesRepositoryReadWriteProtocol,
@@ -116,17 +109,14 @@ if TYPE_CHECKING:
         TaskRepositoryReadWriteProtocol,
         TimeBlockDefinitionRepositoryReadWriteProtocol,
         TriggerRepositoryReadWriteProtocol,
-        UserCheckInRepositoryReadWriteProtocol,
         UseCaseConfigRepositoryReadWriteProtocol,
+        UserCheckInRepositoryReadWriteProtocol,
     )
     from lykke.application.unit_of_work import UnitOfWorkProtocol
     from lykke.domain import value_objects
 
 # Type variable for entities
 _T = TypeVar("_T", bound=BaseEntityObject)
-
-# Sentinel for lazily cached values
-_UNSET = object()
 
 
 class SqlAlchemyUnitOfWork:
@@ -136,12 +126,9 @@ class SqlAlchemyUnitOfWork:
     Repositories are internal and share the same connection.
     """
 
-    workers_to_schedule: WorkersToScheduleProtocol
-
     # Entity type to repository attribute name mapping
     # Maps: entity_type -> rw_repo_attr
     _ENTITY_REPO_MAP: ClassVar[dict[type, str]] = {
-        BotPersonalityEntity: "_bot_personality_rw_repo",
         BrainDumpEntity: "_brain_dump_rw_repo",
         DayEntity: "_day_rw_repo",
         DayTemplateEntity: "_day_template_rw_repo",
@@ -167,25 +154,21 @@ class SqlAlchemyUnitOfWork:
 
     def __init__(
         self,
-        user: UserEntity,
         pubsub_gateway: PubSubGatewayProtocol,
         *,
-        workers_to_schedule_factory: (
-            Callable[[], WorkersToScheduleProtocol] | None
-        ) = None,
+        background: BackgroundProtocol | None = None,
     ) -> None:
-        """Initialize the unit of work for a specific user.
+        """Initialize the unit of work.
 
         Args:
-            user: The user entity to scope repositories to.
             pubsub_gateway: PubSub gateway for broadcasting events
-            workers_to_schedule_factory: Optional callable that returns a fresh
-                WorkersToScheduleProtocol per UOW. When None, a no-op is used.
+            background: Runs what has to happen after the commit. Without it, such as on
+                the command line, that doesn't happen.
         """
-        self.user = user
         self._connection: AsyncConnection | None = None
-        self._workers_token: Token[WorkersToScheduleProtocol | None] | None = None
-        self._workers_to_schedule_factory = workers_to_schedule_factory
+        self._background = background
+        self._collecting: AbstractContextManager[list[Command]] | None = None
+        self._commands: list[Command] = []
         self._token: Token[AsyncConnection | None] | None = None
         self._is_nested = False
         # Track entities that need to be saved
@@ -194,13 +177,10 @@ class SqlAlchemyUnitOfWork:
         self._pending_entity_changes: list[dict[str, Any]] = []
         # PubSub gateway for broadcasting domain events
         self._pubsub_gateway = pubsub_gateway
-        # Cache user timezone to avoid repeated lookups
-        self._user_timezone_cache: str | None | object = _UNSET
+        # Set when committing
+        self._user_timezone: str | None = None
         # Internal read-write repositories (not exposed to commands)
         self._auth_token_rw_repo: AuthTokenRepositoryReadWriteProtocol | None = None
-        self._bot_personality_rw_repo: (
-            BotPersonalityRepositoryReadWriteProtocol | None
-        ) = None
         self._brain_dump_rw_repo: BrainDumpRepositoryReadWriteProtocol | None = None
         self._calendar_entry_rw_repo: (
             CalendarEntryRepositoryReadWriteProtocol | None
@@ -235,10 +215,9 @@ class SqlAlchemyUnitOfWork:
             TimeBlockDefinitionRepositoryReadWriteProtocol | None
         ) = None
         self._trigger_rw_repo: TriggerRepositoryReadWriteProtocol | None = None
-        self._user_check_in_rw_repo: UserCheckInRepositoryReadWriteProtocol | None = None
-        # Note: UserEntity persistence is intentionally *not*
-        # handled by the UnitOfWork. Cross-user identity access is isolated in
-        # infrastructure/unauthenticated/identity_access.py.
+        self._user_check_in_rw_repo: UserCheckInRepositoryReadWriteProtocol | None = (
+            None
+        )
 
     async def __aenter__(self) -> Self:
         """Enter the unit of work context.
@@ -256,154 +235,139 @@ class SqlAlchemyUnitOfWork:
             self._connection = existing_conn
         else:
             # Create a new transaction
-            engine = get_engine()
+            engine = get_write_engine()
             self._connection = await engine.connect()
             await self._connection.begin()
 
             # Set the connection in the context variable so repositories can use it
             self._token = set_transaction_connection(self._connection)
+            self._collecting = collect_commands()
+            self._commands = self._collecting.__enter__()
 
-        # Initialize repositories (all are user-scoped).
+        # Initialize repositories
         auth_token_repo = cast(
             "AuthTokenRepositoryReadWriteProtocol",
-            AuthTokenRepository(user=self.user),
+            AuthTokenRepository(),
         )
         self._auth_token_rw_repo = auth_token_repo
 
-        # All other repositories are user-scoped
         calendar_repo = cast(
             "CalendarRepositoryReadWriteProtocol",
-            CalendarRepository(user=self.user),
+            CalendarRepository(),
         )
         self._calendar_rw_repo = calendar_repo
 
-        day_repo = cast("DayRepositoryReadWriteProtocol", DayRepository(user=self.user))
+        day_repo = cast("DayRepositoryReadWriteProtocol", DayRepository())
         self._day_rw_repo = day_repo
 
         day_template_repo = cast(
             "DayTemplateRepositoryReadWriteProtocol",
-            DayTemplateRepository(user=self.user),
+            DayTemplateRepository(),
         )
         self._day_template_rw_repo = day_template_repo
 
         device_session_repo = cast(
             "DeviceSessionRepositoryReadWriteProtocol",
-            DeviceSessionRepository(user=self.user),
+            DeviceSessionRepository(),
         )
         self._device_session_rw_repo = device_session_repo
 
         calendar_entry_repo = cast(
             "CalendarEntryRepositoryReadWriteProtocol",
-            CalendarEntryRepository(user=self.user),
+            CalendarEntryRepository(),
         )
         self._calendar_entry_rw_repo = calendar_entry_repo
 
         calendar_entry_series_repo = cast(
             "CalendarEntrySeriesRepositoryReadWriteProtocol",
-            CalendarEntrySeriesRepository(user=self.user),
+            CalendarEntrySeriesRepository(),
         )
         self._calendar_entry_series_rw_repo = calendar_entry_series_repo
 
         push_subscription_repo = cast(
             "PushSubscriptionRepositoryReadWriteProtocol",
-            PushSubscriptionRepository(user=self.user),
+            PushSubscriptionRepository(),
         )
         self._push_subscription_rw_repo = push_subscription_repo
 
         routine_definition_repo = cast(
             "RoutineDefinitionRepositoryReadWriteProtocol",
-            RoutineDefinitionRepository(user=self.user),
+            RoutineDefinitionRepository(),
         )
         self._routine_definition_rw_repo = routine_definition_repo
 
         routine_repo = cast(
             "RoutineRepositoryReadWriteProtocol",
-            RoutineRepository(user=self.user),
+            RoutineRepository(),
         )
         self._routine_rw_repo = routine_repo
 
         tactic_repo = cast(
             "TacticRepositoryReadWriteProtocol",
-            TacticRepository(user=self.user),
+            TacticRepository(),
         )
         self._tactic_rw_repo = tactic_repo
 
         task_definition_repo = cast(
             "TaskDefinitionRepositoryReadWriteProtocol",
-            TaskDefinitionRepository(user=self.user),
+            TaskDefinitionRepository(),
         )
         self._task_definition_rw_repo = task_definition_repo
 
         task_repo = cast(
             "TaskRepositoryReadWriteProtocol",
-            TaskRepository(user=self.user),
+            TaskRepository(),
         )
         self._task_rw_repo = task_repo
 
         time_block_definition_repo = cast(
             "TimeBlockDefinitionRepositoryReadWriteProtocol",
-            TimeBlockDefinitionRepository(user=self.user),
+            TimeBlockDefinitionRepository(),
         )
         self._time_block_definition_rw_repo = time_block_definition_repo
 
         trigger_repo = cast(
             "TriggerRepositoryReadWriteProtocol",
-            TriggerRepository(user=self.user),
+            TriggerRepository(),
         )
         self._trigger_rw_repo = trigger_repo
 
         usecase_config_repo = cast(
             "UseCaseConfigRepositoryReadWriteProtocol",
-            UseCaseConfigRepository(user=self.user),
+            UseCaseConfigRepository(),
         )
         self._usecase_config_rw_repo = usecase_config_repo
 
         # Chatbot-related repositories
-        bot_personality_repo = cast(
-            "BotPersonalityRepositoryReadWriteProtocol",
-            BotPersonalityRepository(user=self.user),
-        )
-        self._bot_personality_rw_repo = bot_personality_repo
-
         brain_dump_repo = cast(
             "BrainDumpRepositoryReadWriteProtocol",
-            BrainDumpRepository(user=self.user),
+            BrainDumpRepository(),
         )
         self._brain_dump_rw_repo = brain_dump_repo
 
         message_repo = cast(
             "MessageRepositoryReadWriteProtocol",
-            MessageRepository(user=self.user),
+            MessageRepository(),
         )
         self._message_rw_repo = message_repo
 
         factoid_repo = cast(
             "FactoidRepositoryReadWriteProtocol",
-            FactoidRepository(user=self.user),
+            FactoidRepository(),
         )
         self._factoid_rw_repo = factoid_repo
 
         push_notification_repo = cast(
             "PushNotificationRepositoryReadWriteProtocol",
-            PushNotificationRepository(user=self.user),
+            PushNotificationRepository(),
         )
         self._push_notification_rw_repo = push_notification_repo
 
         user_check_in_repo = cast(
             "UserCheckInRepositoryReadWriteProtocol",
-            UserCheckInRepository(user=self.user),
+            UserCheckInRepository(),
         )
         self._user_check_in_rw_repo = user_check_in_repo
-
-        self.workers_to_schedule = (
-            self._workers_to_schedule_factory()
-            if self._workers_to_schedule_factory is not None
-            else NoOpWorkersToSchedule()
-        )
-        if get_current_workers_to_schedule() is None:
-            self._workers_token = set_current_workers_to_schedule(
-                self.workers_to_schedule
-            )
 
         return self
 
@@ -437,9 +401,9 @@ class SqlAlchemyUnitOfWork:
             if self._token is not None:
                 reset_transaction_connection(self._token)
                 self._token = None
-            if self._workers_token is not None:
-                reset_current_workers_to_schedule(self._workers_token)
-                self._workers_token = None
+            if self._collecting is not None:
+                self._collecting.__exit__(None, None, None)
+                self._collecting = None
 
             # Close the connection
             if self._connection is not None:
@@ -541,13 +505,15 @@ class SqlAlchemyUnitOfWork:
 
         # Broadcast ALL domain events via PubSub after successful commit
         # This ensures external systems (WebSocket clients) only see committed data
-        await self._broadcast_domain_events_to_redis(events)
+        await self._broadcast_domain_events(events)
 
-        # Broadcast entity change events via Redis stream after successful commit
-        await self._broadcast_entity_changes_to_redis()
+        # Broadcast entity change events via the change stream after successful commit
+        await self._broadcast_entity_changes()
 
-        # Flush workers scheduled during this transaction (only after commit)
-        await self.workers_to_schedule.flush()
+        if self._background is not None:
+            for command in self._commands:
+                self._background.start(command)
+        self._commands.clear()
 
     async def rollback(self) -> None:
         """Rollback the current transaction."""
@@ -623,7 +589,8 @@ class SqlAlchemyUnitOfWork:
         Note: Events are not collected here - they remain on entities
         to be collected after processing.
         """
-        user_timezone = await self._get_user_timezone()
+        self._user_timezone = SettingsFile().get().timezone
+        user_timezone = self._user_timezone
 
         for entity in self._added_entities:
             repo = self._get_repository_for_entity(entity)
@@ -694,17 +661,6 @@ class SqlAlchemyUnitOfWork:
                 # Update the entity (existing entity with changes)
                 await repo.put(entity)
 
-    async def _get_user_timezone(self) -> str | None:
-        """Fetch and cache the user's timezone setting."""
-        if self._user_timezone_cache is not _UNSET:
-            return cast("str | None", self._user_timezone_cache)
-        try:
-            timezone = self.user.settings.timezone if self.user.settings else None
-        except Exception:
-            timezone = None
-        self._user_timezone_cache = timezone
-        return timezone
-
     def _collect_domain_events_from_entities(self) -> list[DomainEvent]:
         """Collect domain events from all added entities.
 
@@ -715,9 +671,6 @@ class SqlAlchemyUnitOfWork:
             A list of all domain events collected from entities.
         """
         events: list[DomainEvent] = []
-        user_timezone: str | None = None
-        if self._user_timezone_cache is not _UNSET:
-            user_timezone = cast("str | None", self._user_timezone_cache)
 
         for entity in self._added_entities:
             entity_events = entity.collect_events()
@@ -730,7 +683,7 @@ class SqlAlchemyUnitOfWork:
                     ):
                         occurred_at = getattr(event, "occurred_at", datetime.now(UTC))
                         entity_date = _extract_entity_date(
-                            entity, occurred_at, user_timezone=user_timezone
+                            entity, occurred_at, user_timezone=self._user_timezone
                         )
                         event_entity_id = (
                             event.entity_id
@@ -783,14 +736,11 @@ class SqlAlchemyUnitOfWork:
         """
         await send_domain_events(events)
 
-    async def _broadcast_domain_events_to_redis(
-        self, events: list[DomainEvent]
-    ) -> None:
-        """Broadcast ALL domain events via Redis PubSub after successful commit.
+    async def _broadcast_domain_events(self, events: list[DomainEvent]) -> None:
+        """Broadcast ALL domain events via PubSub after successful commit.
 
-        Publishes all domain events to user-specific Redis channels for real-time
-        updates. WebSocket handlers subscribe to these channels and filter which
-        events to forward to clients.
+        WebSocket handlers subscribe to the channel and filter which events to forward
+        to clients.
 
         This broadcasting happens AFTER commit to ensure external systems only
         receive events for successfully committed transactions.
@@ -815,19 +765,8 @@ class SqlAlchemyUnitOfWork:
                     "stored_at": stored_at,
                 }
 
-                # Publish to user-specific domain-events channel
-                # Note: We publish to the user_id from the UnitOfWork context
-                await self._pubsub_gateway.publish_to_user_channel(
-                    user_id=self.user.id,
-                    channel_type="domain-events",
-                    message=message_with_meta,
-                )
-                await self._pubsub_gateway.append_to_user_stream(
-                    user_id=self.user.id,
-                    stream_type="latest-domain-event",
-                    message=message_with_meta,
-                    maxlen=1,
-                )
+                await self._pubsub_gateway.append("domain-events", message_with_meta)
+                await self._pubsub_gateway.publish("domain-events", message_with_meta)
 
             except Exception as e:
                 # Log error but don't fail the commit
@@ -836,8 +775,8 @@ class SqlAlchemyUnitOfWork:
                     f"Failed to broadcast DomainEvent {event.__class__.__name__} via PubSub/log: {e}"
                 )
 
-    async def _broadcast_entity_changes_to_redis(self) -> None:
-        """Broadcast entity change events via Redis stream after commit."""
+    async def _broadcast_entity_changes(self) -> None:
+        """Broadcast entity change events via the change stream after commit."""
         if not self._pending_entity_changes:
             return
 
@@ -850,12 +789,7 @@ class SqlAlchemyUnitOfWork:
                     "id": change_id,
                     "stored_at": stored_at,
                 }
-                await self._pubsub_gateway.append_to_user_stream(
-                    user_id=self.user.id,
-                    stream_type="entity-changes",
-                    message=message_with_meta,
-                    maxlen=10000,
-                )
+                await self._pubsub_gateway.append("entity-changes", message_with_meta)
             except Exception as e:
                 logger.error(f"Failed to broadcast entity change via stream: {e}")
         self._pending_entity_changes.clear()
@@ -890,7 +824,7 @@ def _extract_entity_date(
         timezone_name = user_timezone or entity.timezone
         try:
             tz = ZoneInfo(timezone_name) if timezone_name else UTC
-        except (ZoneInfoNotFoundError, ValueError):
+        except ZoneInfoNotFoundError, ValueError:
             tz = UTC
         return entity.starts_at.astimezone(tz).date()
 
@@ -902,7 +836,7 @@ def _extract_entity_date(
     # For other entities, convert occurred_at to user timezone
     try:
         tz = ZoneInfo(user_timezone) if user_timezone else UTC
-    except (ZoneInfoNotFoundError, ValueError):
+    except ZoneInfoNotFoundError, ValueError:
         # Fallback to UTC if timezone is invalid
         return occurred_at.date()
     return occurred_at.astimezone(tz).date()
@@ -947,31 +881,21 @@ class SqlAlchemyUnitOfWorkFactory:
         self,
         pubsub_gateway: PubSubGatewayProtocol,
         *,
-        workers_to_schedule_factory: (
-            Callable[[], WorkersToScheduleProtocol] | None
-        ) = None,
+        background: BackgroundProtocol | None = None,
     ) -> None:
         """Initialize the factory.
 
         Args:
             pubsub_gateway: PubSub gateway for broadcasting events
-            workers_to_schedule_factory: Optional callable that returns a fresh
-                WorkersToScheduleProtocol per UOW. When None, a no-op is used.
+            background: Runs what has to happen after the commit. Without it, such as on
+                the command line, that doesn't happen.
         """
         self._pubsub_gateway = pubsub_gateway
-        self._workers_to_schedule_factory = workers_to_schedule_factory
+        self._background = background
 
-    def create(self, user: UserEntity) -> UnitOfWorkProtocol:
-        """Create a new UnitOfWork instance for the given user.
-
-        Args:
-            user: The user entity to scope the unit of work to.
-
-        Returns:
-            A new UnitOfWork instance (not yet entered).
-        """
+    def create(self) -> UnitOfWorkProtocol:
+        """Create a new UnitOfWork instance (not yet entered)."""
         return SqlAlchemyUnitOfWork(
-            user=user,
             pubsub_gateway=self._pubsub_gateway,
-            workers_to_schedule_factory=self._workers_to_schedule_factory,
+            background=self._background,
         )

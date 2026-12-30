@@ -1,23 +1,23 @@
 """Base class for domain event handlers."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from typing import ClassVar
-from uuid import UUID
 
 from loguru import logger
 
 # Import signal here to avoid circular imports
 from lykke.application.base_handler import BaseHandler
 from lykke.application.events.signals import domain_event_signal
+from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
 from lykke.application.handler_factory_protocols import (
     CommandHandlerFactoryProtocol,
     GatewayFactoryProtocol,
     ReadOnlyRepositoryFactoryProtocol,
 )
-from lykke.application.unit_of_work import ReadOnlyRepositories, UnitOfWorkFactory
-from lykke.domain.entities import UserEntity
+from lykke.application.unit_of_work import UnitOfWorkFactory
 from lykke.domain.events.base import DomainEvent
+from lykke.domain.value_objects import Settings
 
 
 class DomainEventHandler(ABC, BaseHandler):
@@ -25,7 +25,7 @@ class DomainEventHandler(ABC, BaseHandler):
 
     Subclasses declare which event types they handle via the `handles`
     class variable. Handlers are automatically registered and instantiated
-    per user when events are dispatched.
+    when events are dispatched.
 
     All concrete subclasses are automatically tracked and can be registered
     via `register_all_handlers()`. Repositories are exposed explicitly from the
@@ -38,7 +38,7 @@ class DomainEventHandler(ABC, BaseHandler):
             preview_day_handler: PreviewDayHandler
 
             async def handle(self, event: DomainEvent) -> None:
-                # user entity is always available as self.user
+                # The settings are always available as self.settings
                 # Access repositories and handlers directly (same pattern as BaseCommandHandler)
                 tasks = await self.task_ro_repo.search(...)
                 preview = await self.preview_day_handler.preview_day(...)
@@ -55,23 +55,21 @@ class DomainEventHandler(ABC, BaseHandler):
     # Registry of all concrete handler classes
     _handler_classes: ClassVar[list[type["DomainEventHandler"]]] = []
 
-    # Factory references for creating handler instances per user (class variables)
+    # Factory references for creating handler instances (class variables)
     _class_ro_repo_factory: ClassVar[ReadOnlyRepositoryFactoryProtocol | None] = None
     _class_uow_factory: ClassVar[UnitOfWorkFactory | None] = None
+    _class_settings_store: ClassVar[SettingsStoreProtocol | None] = None
     _class_handler_factory: ClassVar[
         Callable[
             [
                 type["DomainEventHandler"],
-                UserEntity,
+                Settings,
                 ReadOnlyRepositoryFactoryProtocol,
                 UnitOfWorkFactory | None,
             ],
             "DomainEventHandler",
         ]
         | None
-    ] = None
-    _class_user_loader: ClassVar[
-        Callable[[UUID], Awaitable[UserEntity | None]] | None
     ] = None
 
     def __init_subclass__(cls, **kwargs: object) -> None:
@@ -84,7 +82,7 @@ class DomainEventHandler(ABC, BaseHandler):
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         repository_factory: ReadOnlyRepositoryFactoryProtocol,
         uow_factory: UnitOfWorkFactory | None = None,
         command_factory: CommandHandlerFactoryProtocol | None = None,
@@ -92,7 +90,7 @@ class DomainEventHandler(ABC, BaseHandler):
     ) -> None:
         """Initialize the event handler with explicit dependencies."""
         super().__init__(
-            user,
+            settings,
             command_factory=command_factory,
             gateway_factory=gateway_factory,
             uow_factory=uow_factory,
@@ -101,33 +99,11 @@ class DomainEventHandler(ABC, BaseHandler):
         self._uow_factory = uow_factory
 
     @classmethod
-    def _extract_user_id(cls, event: DomainEvent) -> UUID | None:
-        """Extract user_id from an event if available.
-
-        Args:
-            event: The domain event
-
-        Returns:
-            The user_id if available, None otherwise
-        """
-        # Try to get user_id from the event
-        user_id = getattr(event, "user_id", None)
-        if isinstance(user_id, UUID):
-            return user_id
-        # Try to get user_id from entity if event has an entity reference
-        entity = getattr(event, "entity", None)
-        if entity is not None:
-            entity_user_id = getattr(entity, "user_id", None)
-            if isinstance(entity_user_id, UUID):
-                return entity_user_id
-        return None
-
-    @classmethod
     async def _dispatch_event(cls, *args: object, **kwargs: object) -> None:
-        """Class-level dispatcher that creates user-scoped handler instances for events.
+        """Class-level dispatcher that creates handler instances for events.
 
         This method is connected to the blinker signal and creates handler instances
-        per user when events are dispatched.
+        when events are dispatched.
 
         Args:
             args/kwargs: Arguments from the signal (expects `sender` and `event`)
@@ -140,58 +116,44 @@ class DomainEventHandler(ABC, BaseHandler):
             )
             return
 
-        # Extract user_id from event
-        user_id = cls._extract_user_id(event_obj)
-        if user_id is None:
-            # Skip events without user_id
+        handler_classes = [
+            handler_class
+            for handler_class in cls._handler_classes
+            if type(event_obj) in handler_class.handles
+        ]
+        if not handler_classes:
             return
-        if cls._class_user_loader is None:
-            logger.warning(
-                "No user loader set; cannot instantiate handler for user events"
-            )
+        if cls._class_ro_repo_factory is None or cls._class_settings_store is None:
+            logger.warning("No repositories or settings; cannot handle events")
             return
+        settings = cls._class_settings_store.get()
 
-        user = await cls._class_user_loader(user_id)
-        if user is None:
-            logger.warning(f"User not found for event; user_id={user_id}")
-            return
-
-        # Create handler instances for all handlers that handle this event type
-        for handler_class in cls._handler_classes:
-            if event_obj.__class__ in handler_class.handles:
-                # Create a user-scoped instance of this handler
-                if cls._class_ro_repo_factory is None:
-                    logger.warning(
-                        "No ReadOnlyRepositoryFactory set; "
-                        f"cannot instantiate handler {handler_class.__name__}"
-                    )
-                    continue  # Skip if factories not set up
-
-                if cls._class_handler_factory is not None:
-                    handler_instance = cls._class_handler_factory(
-                        handler_class,
-                        user,
-                        cls._class_ro_repo_factory,
-                        cls._class_uow_factory,
-                    )
-                else:
-                    handler_instance = handler_class(
-                        user=user,
-                        repository_factory=cls._class_ro_repo_factory,
-                        uow_factory=cls._class_uow_factory,
-                    )
-                await handler_instance.handle(event_obj)
+        for handler_class in handler_classes:
+            if cls._class_handler_factory is not None:
+                handler = cls._class_handler_factory(
+                    handler_class,
+                    settings,
+                    cls._class_ro_repo_factory,
+                    cls._class_uow_factory,
+                )
+            else:
+                handler = handler_class(
+                    settings=settings,
+                    repository_factory=cls._class_ro_repo_factory,
+                    uow_factory=cls._class_uow_factory,
+                )
+            await handler.handle(event_obj)
 
     @classmethod
     def register_all_handlers(
         cls,
         ro_repo_factory: ReadOnlyRepositoryFactoryProtocol | None = None,
         uow_factory: UnitOfWorkFactory | None = None,
-        user_loader: Callable[[UUID], Awaitable[UserEntity | None]] | None = None,
+        settings_store: SettingsStoreProtocol | None = None,
         handler_factory: Callable[
             [
                 type["DomainEventHandler"],
-                UserEntity,
+                Settings,
                 ReadOnlyRepositoryFactoryProtocol,
                 UnitOfWorkFactory | None,
             ],
@@ -202,7 +164,7 @@ class DomainEventHandler(ABC, BaseHandler):
         """Register all tracked handler classes and connect them to the event signal.
 
         This method stores the factories as class variables and connects a single
-        dispatcher to the event signal. Handler instances are created per user
+        dispatcher to the event signal. Handler instances are created
         when events are dispatched.
 
         Args:
@@ -210,11 +172,12 @@ class DomainEventHandler(ABC, BaseHandler):
                 Required if any handler needs to inject repositories or handlers.
             uow_factory: Factory for creating UnitOfWork instances.
                 Required if any handler needs to inject command handlers.
+            settings_store: Where each handler's settings come from.
         """
         # Store factories as class variables for use when creating handler instances
         cls._class_ro_repo_factory = ro_repo_factory
         cls._class_uow_factory = uow_factory
-        cls._class_user_loader = user_loader
+        cls._class_settings_store = settings_store
         cls._class_handler_factory = handler_factory
 
         # Connect the dispatcher to all event types handled by any registered handler

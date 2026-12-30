@@ -20,7 +20,7 @@ from lykke.application.queries.time_block_definition import (
     SearchTimeBlockDefinitionsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import TimeBlockDefinitionEntity, UserEntity
+from lykke.domain.entities import TimeBlockDefinitionEntity
 from lykke.presentation.api.schemas import (
     PagedResponseSchema,
     QuerySchema,
@@ -31,7 +31,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_time_block_definition_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -75,7 +74,6 @@ async def search_time_block_definitions(
 )
 async def create_time_block_definition(
     time_block_definition_data: TimeBlockDefinitionCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[
         CreateTimeBlockDefinitionHandler,
         Depends(create_command_handler(CreateTimeBlockDefinitionHandler)),
@@ -83,7 +81,6 @@ async def create_time_block_definition(
 ) -> TimeBlockDefinitionSchema:
     """Create a new time block definition."""
     time_block_definition = TimeBlockDefinitionEntity(
-        user_id=user.id,
         name=time_block_definition_data.name,
         description=time_block_definition_data.description,
         type=time_block_definition_data.type,

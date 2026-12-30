@@ -8,12 +8,11 @@ The Unit of Work pattern provides a way to:
 5. Track entities that need to be saved (via add() method)
 """
 
-from typing import TYPE_CHECKING, Protocol, Self, TypeVar
+from typing import Protocol, Self, TypeVar
 from uuid import UUID
 
 from lykke.application.repositories import (
     AuthTokenRepositoryReadOnlyProtocol,
-    BotPersonalityRepositoryReadOnlyProtocol,
     BrainDumpRepositoryReadOnlyProtocol,
     CalendarEntryRepositoryReadOnlyProtocol,
     CalendarEntrySeriesRepositoryReadOnlyProtocol,
@@ -32,15 +31,11 @@ from lykke.application.repositories import (
     TaskRepositoryReadOnlyProtocol,
     TimeBlockDefinitionRepositoryReadOnlyProtocol,
     TriggerRepositoryReadOnlyProtocol,
-    UserCheckInRepositoryReadOnlyProtocol,
     UseCaseConfigRepositoryReadOnlyProtocol,
+    UserCheckInRepositoryReadOnlyProtocol,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.domain.entities.base import BaseEntityObject
-
-if TYPE_CHECKING:
-    from lykke.application.worker_schedule import WorkersToScheduleProtocol
 
 # Type variable for entities
 _T = TypeVar("_T", bound=BaseEntityObject)
@@ -64,9 +59,6 @@ class UnitOfWorkProtocol(Protocol):
     3. Commit the database transaction
     4. Dispatch domain events
     """
-
-    # Workers to schedule after commit; flushed to broker only on successful commit
-    workers_to_schedule: "WorkersToScheduleProtocol"
 
     async def __aenter__(self) -> Self:
         """Enter the unit of work context.
@@ -181,15 +173,8 @@ class UnitOfWorkFactory(Protocol):
     depending on infrastructure implementations.
     """
 
-    def create(self, user: UserEntity) -> UnitOfWorkProtocol:
-        """Create a new UnitOfWork instance for the given user.
-
-        Args:
-            user: The user entity to scope the unit of work to.
-
-        Returns:
-            A new UnitOfWork instance (not yet entered).
-        """
+    def create(self) -> UnitOfWorkProtocol:
+        """Create a new UnitOfWork instance (not yet entered)."""
         ...
 
 
@@ -203,7 +188,6 @@ class ReadOnlyRepositories(Protocol):
 
     # Read-only repository properties
     auth_token_ro_repo: AuthTokenRepositoryReadOnlyProtocol
-    bot_personality_ro_repo: BotPersonalityRepositoryReadOnlyProtocol
     brain_dump_ro_repo: BrainDumpRepositoryReadOnlyProtocol
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     calendar_entry_series_ro_repo: CalendarEntrySeriesRepositoryReadOnlyProtocol
@@ -233,13 +217,6 @@ class ReadOnlyRepositoryFactory(Protocol):
     the ability to perform writes.
     """
 
-    def create(self, user: UserEntity) -> ReadOnlyRepositories:
-        """Create read-only repositories for the given user.
-
-        Args:
-            user: The user entity to scope the repositories to.
-
-        Returns:
-            Read-only repositories scoped to the user.
-        """
+    def create(self) -> ReadOnlyRepositories:
+        """Create read-only repositories."""
         ...

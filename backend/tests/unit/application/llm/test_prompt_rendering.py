@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, date as dt_date, datetime
-from uuid import uuid4
 
 import pytest
 from dobles import allow
@@ -16,17 +15,16 @@ from lykke.domain.entities import (
     DayEntity,
     DayTemplateEntity,
     MessageEntity,
-    UserEntity,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import create_repo_double
 
 
 def test_render_context_prompt_serializes_llm_prompt_context() -> None:
-    user_id = uuid4()
     current_time = datetime(2026, 1, 31, 8, 30, tzinfo=UTC)
     day_date = dt_date(2026, 1, 31)
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(day_date, user_id=user_id, template=template)
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(day_date, template=template)
 
     prompt_context = value_objects.LLMPromptContext(
         day=day,
@@ -40,7 +38,6 @@ def test_render_context_prompt_serializes_llm_prompt_context() -> None:
     )
 
     inbound_message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         type=value_objects.MessageType.CHAT_INBOUND,
         content="Hello from chat",
@@ -60,14 +57,8 @@ def test_render_context_prompt_serializes_llm_prompt_context() -> None:
 @pytest.mark.asyncio
 async def test_render_system_prompt_uses_base_personality_slug() -> None:
     """Ensure system prompt includes base personality template."""
-    user_id = uuid4()
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(
-            template_defaults=["default"] * 7,
-            base_personality_slug="direct",
-        ),
+    settings = Settings(
+        name="Test", template_defaults=["default"] * 7, base_personality_slug="direct"
     )
 
     usecase_config_repo = create_repo_double(UseCaseConfigRepositoryReadOnlyProtocol)
@@ -75,7 +66,7 @@ async def test_render_system_prompt_uses_base_personality_slug() -> None:
 
     result = await render_system_prompt(
         usecase="notification",
-        user=user,
+        settings=settings,
         usecase_config_ro_repo=usecase_config_repo,
     )
 
@@ -87,17 +78,11 @@ async def test_render_system_prompt_uses_base_personality_slug() -> None:
 
 def test_render_general_system_prompt_excludes_usecase_specific_instructions() -> None:
     """General prompt preview should not include smart notification directives."""
-    user_id = uuid4()
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(
-            template_defaults=["default"] * 7,
-            base_personality_slug="direct",
-        ),
+    settings = Settings(
+        name="Test", template_defaults=["default"] * 7, base_personality_slug="direct"
     )
 
-    result = render_general_system_prompt(user=user)
+    result = render_general_system_prompt(settings=settings)
 
     assert "direct, no-nonsense tone" in result
     assert "smart notification" not in result.lower()

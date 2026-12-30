@@ -1,23 +1,18 @@
 """Unit tests for AuthTokenEntity."""
 
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from lykke.core.utils.domain_event_serialization import serialize_domain_event
 from lykke.domain.entities import AuthTokenEntity
 
 
 def test_renew_keeps_the_identity_and_keeps_secrets_out_of_the_event() -> None:
-    user_id = uuid4()
     old = AuthTokenEntity(
-        user_id=user_id,
         platform="google",
         token="old",
         created_at=datetime(2025, 1, 1, tzinfo=UTC),
     )
-    granted = AuthTokenEntity(
-        user_id=user_id, platform="google", token="new", refresh_token="refresh"
-    )
+    granted = AuthTokenEntity(platform="google", token="new", refresh_token="refresh")
 
     renewed = old.renew(granted)
 

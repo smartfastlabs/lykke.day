@@ -12,8 +12,8 @@ import AmendmentsEditor from "@/components/shared/AmendmentsEditor";
 import { FormError, Select, SubmitButton } from "@/components/forms";
 import { useAuth } from "@/providers/auth";
 import { globalNotifications } from "@/providers/notifications";
-import { authAPI, basePersonalityAPI } from "@/utils/api";
-import type { LLMProvider } from "@/types/api/user";
+import { authAPI, basePersonalityAPI, settingsAPI } from "@/utils/api";
+import type { LLMProvider } from "@/types/api/settings";
 
 const LLM_PROVIDERS: LLMProvider[] = ["anthropic", "openai"];
 const DEFAULT_BASE_PERSONALITY_SLUG = "default";
@@ -24,7 +24,7 @@ function normalizeBasePersonalitySlug(value: string | null | undefined): string 
 }
 
 const LLMSettingsPage: Component = () => {
-  const { user, refetch } = useAuth();
+  const { settings, refetch } = useAuth();
   const [basePersonalities] = createResource(basePersonalityAPI.list);
   const [promptPreview, { refetch: refetchPromptPreview }] = createResource(
     authAPI.getLLMSystemPromptPreview
@@ -40,14 +40,14 @@ const LLMSettingsPage: Component = () => {
   const [isSaving, setIsSaving] = createSignal(false);
 
   createEffect(() => {
-    const currentUser = user();
-    if (currentUser) {
-      setProvider(currentUser.settings.llm_provider ?? "");
+    const current = settings();
+    if (current) {
+      setProvider(current.llm_provider ?? "");
       setBasePersonalitySlug(
-        normalizeBasePersonalitySlug(currentUser.settings.base_personality_slug)
+        normalizeBasePersonalitySlug(current.base_personality_slug)
       );
       setLlmPersonalityAmendments(
-        currentUser.settings.llm_personality_amendments ?? []
+        current.llm_personality_amendments ?? []
       );
     }
   });
@@ -74,16 +74,14 @@ const LLMSettingsPage: Component = () => {
     setIsSaving(true);
     const selectedProvider = provider();
     try {
-      await authAPI.updateProfile({
-        settings: {
-          llm_provider: selectedProvider === "" ? null : selectedProvider,
-          base_personality_slug: normalizeBasePersonalitySlug(
-            basePersonalitySlug()
-          ),
-          llm_personality_amendments: llmPersonalityAmendments()
-            .map((value) => value.trim())
-            .filter(Boolean),
-        },
+      await settingsAPI.update({
+        llm_provider: selectedProvider === "" ? null : selectedProvider,
+        base_personality_slug: normalizeBasePersonalitySlug(
+          basePersonalitySlug()
+        ),
+        llm_personality_amendments: llmPersonalityAmendments()
+          .map((value) => value.trim())
+          .filter(Boolean),
       });
       await refetch();
       refetchPromptPreview();
@@ -103,7 +101,7 @@ const LLMSettingsPage: Component = () => {
       bottomLink={{ label: "Back to Settings", url: "/me/settings" }}
     >
       <Show
-        when={user()}
+        when={settings()}
         fallback={<div class="text-center text-gray-500 py-8">Loading...</div>}
       >
         <form onSubmit={handleSubmit} class="space-y-6 max-w-2xl">

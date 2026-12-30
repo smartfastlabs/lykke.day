@@ -65,7 +65,7 @@ _SETUP_STEPS = (
 
 
 async def _get_status() -> GoogleStatus:
-    handlers = await get_handlers()
+    handlers = get_handlers()
     return await handlers.query_factory.create(GetGoogleStatusHandler).handle(
         GetGoogleStatusQuery()
     )
@@ -108,11 +108,11 @@ def _ask_for_client_file() -> Path:
 
 def set_up(args: argparse.Namespace) -> None:
     """Save the owner's own Google client, then connect with it."""
-    run_async(get_handlers)  # before asking anything, check that Lykke is set up
+    get_handlers()  # before asking anything, check that Lykke is set up
     file = Path(args.file).expanduser() if args.file else _ask_for_client_file()
 
     async def save() -> None:
-        handlers = await get_handlers()
+        handlers = get_handlers()
         await handlers.create(SaveGoogleClientHandler).handle(
             SaveGoogleClientCommand(content=file.read_text())
         )
@@ -147,7 +147,7 @@ def connect(args: argparse.Namespace) -> None:
         print(f"\n  ssh -L {args.port}:127.0.0.1:{args.port} <this machine>\n")
 
     async def sign_in() -> ConnectGoogleResult:
-        handlers = await get_handlers()
+        handlers = get_handlers()
         return await handlers.create(ConnectGoogleHandler).handle(
             ConnectGoogleCommand(open_browser=open_browser, port=args.port)
         )
@@ -218,7 +218,7 @@ def disconnect(args: argparse.Namespace) -> None:
     )
 
     async def forget() -> bool:
-        handlers = await get_handlers()
+        handlers = get_handlers()
         return await handlers.create(DisconnectGoogleHandler).handle(
             DisconnectGoogleCommand(
                 auth_token_id=account.auth_token_id, delete_calendars=delete

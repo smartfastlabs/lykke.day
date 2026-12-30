@@ -16,16 +16,14 @@ from lykke.domain.entities import (
 
 
 def test_serialize_day_context_with_llm_prompt_data() -> None:
-    user_id = uuid4()
     current_time = datetime(2025, 1, 1, 9, 0, tzinfo=UTC)
     day_date = date(2025, 1, 1)
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
-    day = DayEntity.create_for_date(day_date, user_id=user_id, template=template)
+    day = DayEntity.create_for_date(day_date, template=template)
     day.tags = [value_objects.DayTag.WORKDAY]
     day.high_level_plan = value_objects.HighLevelPlan(
         title="Focus",
@@ -33,7 +31,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
         intentions=["Ship feature"],
     )
     brain_dump_item = BrainDumpEntity(
-        user_id=user_id,
         date=day_date,
         text="Buy milk",
         status=value_objects.BrainDumpStatus.ACTIVE,
@@ -45,7 +42,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
         end_time=time(11, 0),
     )
     task = TaskEntity(
-        user_id=user_id,
         scheduled_date=day_date,
         name="Finish report",
         status=value_objects.TaskStatus.NOT_STARTED,
@@ -56,7 +52,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
     )
 
     calendar_entry = CalendarEntryEntity(
-        user_id=user_id,
         name="Team sync",
         calendar_id=uuid4(),
         platform_id="evt_1",
@@ -69,7 +64,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
     )
 
     message = MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         content="Hello!",
         meta={"source": "test"},
@@ -77,7 +71,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
     )
 
     factoid = FactoidEntity(
-        user_id=user_id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="Has a dog named Oakley",
         criticality=value_objects.FactoidCriticality.IMPORTANT,
@@ -96,7 +89,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
     )
 
     push_notification = PushNotificationEntity(
-        user_id=user_id,
         push_subscription_ids=[uuid4()],
         content='{"title": "Hello", "body": "World"}',
         status="success",
@@ -143,7 +135,6 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
 
     assert serialized["messages"][0]["role"] == "user"
     assert serialized["messages"][0]["meta"]["source"] == "test"
-    assert serialized["messages"][0]["user_id"] == str(user_id)
 
     notification = serialized["push_notifications"][0]
     assert notification["content"]["title"] == "Hello"

@@ -73,17 +73,13 @@ class LLMGatewayProtocol(Protocol):
 class PubSubGatewayProtocol(Protocol):
     """Protocol for pub/sub messaging."""
     
-    async def publish(self, channel: str, message: str) -> None:
-        """Publish a message to a channel."""
-        ...
+    async def publish(self, channel: str, message: dict[str, Any]) -> None:
+        """Send a message to everybody listening to a channel."""
     
-    def subscribe_to_user_channel(
-        self,
-        user_id: UUID,
-        channel_type: str,
-    ) -> AsyncContextManager[PubSubSubscription]:
-        """Subscribe to a user's channel."""
-        ...
+    def subscribe(
+        self, channel: str
+    ) -> AbstractAsyncContextManager[PubSubSubscription]:
+        """Listen to a channel while the context is open."""
 ```
 
 ### Web Push Gateway Protocol

@@ -19,7 +19,6 @@ from lykke.domain.events.base import DomainEvent
 class TaskCompletedEvent(DomainEvent):
     """Event raised when a task is completed."""
 
-    user_id: UUID
     task_id: UUID
     completed_at: datetime
 ```
@@ -32,7 +31,7 @@ class TaskCompletedEvent(DomainEvent):
 2. **Contains context** - Include all data needed by handlers
 3. **Use specific event types** - Don't use generic events with type fields
 4. **Timestamp auto-set** - `occurred_at` is automatically set to current time
-5. **Include user and entity info** - `user_id` is required; include `entity_id`, `entity_type`, `entity_date` when applicable
+5. **Include entity info** - Include `entity_id`, `entity_type`, `entity_date` when applicable
 
 ---
 
@@ -56,7 +55,6 @@ Events should include identifying information for handlers:
 class TaskCompletedEvent(DomainEvent):
     """Event raised when a task is completed."""
 
-    user_id: UUID
     # Entity identification
     task_id: UUID
 
@@ -92,7 +90,6 @@ Domain event tests go in:
 def test_task_completed_event_is_immutable():
     """Test that TaskCompletedEvent is immutable."""
     event = TaskCompletedEvent(
-        user_id=uuid4(),
         task_id=uuid4(),
         completed_at=datetime.now(UTC),
     )
@@ -104,7 +101,6 @@ def test_task_completed_event_is_immutable():
 def test_task_completed_event_has_timestamp():
     """Test that events have occurred_at timestamp."""
     event = TaskCompletedEvent(
-        user_id=uuid4(),
         task_id=uuid4(),
         completed_at=datetime.now(UTC),
     )

@@ -13,11 +13,11 @@ from lykke.infrastructure.repositories.base.utils import (
     filter_init_false_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class PushNotificationRepository(
-    UserScopedBaseRepository[
+    BaseRepository[
         PushNotificationEntity, value_objects.PushNotificationQuery
     ]
 ):
@@ -28,11 +28,6 @@ class PushNotificationRepository(
     def build_query(self, query: value_objects.PushNotificationQuery) -> Select[tuple]:
         """Build a SQLAlchemy Core select statement from a query object."""
         stmt: Select[tuple] = super().build_query(query)
-
-        if query.push_subscription_id is not None:
-            stmt = stmt.where(
-                self.table.c.push_subscription_ids.any(query.push_subscription_id)
-            )
 
         if query.status is not None:
             stmt = stmt.where(self.table.c.status == query.status)
@@ -61,15 +56,16 @@ class PushNotificationRepository(
     @staticmethod
     def entity_to_row(push_notification: PushNotificationEntity) -> dict[str, Any]:
         """Convert a PushNotification entity to a database row dict."""
-        day_id = push_notification.day_id or DayEntity.id_from_date_and_user(
-            push_notification.date, push_notification.user_id
+        day_id = push_notification.day_id or DayEntity.id_from_date(
+            push_notification.date
         )
         row: dict[str, Any] = {
             "id": push_notification.id,
-            "user_id": push_notification.user_id,
             "date": push_notification.date,
             "day_id": day_id,
-            "push_subscription_ids": push_notification.push_subscription_ids,
+            "push_subscription_ids": [
+                str(item) for item in push_notification.push_subscription_ids
+            ],
             "content": push_notification.content,
             "status": push_notification.status,
             "error_message": push_notification.error_message,
@@ -94,6 +90,9 @@ class PushNotificationRepository(
     def row_to_entity(cls, row: dict[str, Any]) -> PushNotificationEntity:
         """Convert a database row dict to a PushNotification entity."""
         data = dict(row)
+        data["push_subscription_ids"] = [
+            UUID(item) for item in data["push_subscription_ids"]
+        ]
 
         llm_snapshot = data.get("llm_snapshot")
         if isinstance(llm_snapshot, dict):

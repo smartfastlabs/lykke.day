@@ -5,13 +5,12 @@ from .entities import (
     DayEntity,
     RoutineDefinitionEntity,
     TaskEntity,
-    UserEntity,
 )
 from .value_objects import (
     BaseRequestObject,
     BaseResponseObject,
     BaseValueObject,
-    UserSetting,
+    Settings,
 )
 
 # DayContext is now a dataclass, no need to rebuild
@@ -27,6 +26,5 @@ __all__ = [
     "DayEntity",
     "RoutineDefinitionEntity",
     "TaskEntity",
-    "UserEntity",
-    "UserSetting",
+    "Settings",
 ]

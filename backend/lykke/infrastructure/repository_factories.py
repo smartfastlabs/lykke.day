@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, cast
 
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
-    BotPersonalityRepository,
     BrainDumpRepository,
     CalendarEntryRepository,
     CalendarEntrySeriesRepository,
@@ -29,15 +28,13 @@ from lykke.infrastructure.repositories import (
     TaskRepository,
     TimeBlockDefinitionRepository,
     TriggerRepository,
-    UserCheckInRepository,
     UseCaseConfigRepository,
+    UserCheckInRepository,
 )
 
 if TYPE_CHECKING:
-    from lykke.domain.entities import UserEntity
     from lykke.application.repositories import (
         AuthTokenRepositoryReadOnlyProtocol,
-        BotPersonalityRepositoryReadOnlyProtocol,
         BrainDumpRepositoryReadOnlyProtocol,
         CalendarEntryRepositoryReadOnlyProtocol,
         CalendarEntrySeriesRepositoryReadOnlyProtocol,
@@ -69,103 +66,92 @@ class SqlAlchemyReadOnlyRepositories:
     Each repository manages its own database connections for read operations.
     """
 
-    def __init__(self, user: UserEntity) -> None:
-        self.user = user
-
-        # Initialize all read-only repositories (all are user-scoped).
+    def __init__(self) -> None:
         self.auth_token_ro_repo = cast(
             "AuthTokenRepositoryReadOnlyProtocol",
-            AuthTokenRepository(user=self.user),
+            AuthTokenRepository(),
         )
         self.calendar_ro_repo = cast(
             "CalendarRepositoryReadOnlyProtocol",
-            CalendarRepository(user=self.user),
+            CalendarRepository(),
         )
-        self.day_ro_repo = cast(
-            "DayRepositoryReadOnlyProtocol", DayRepository(user=self.user)
-        )
+        self.day_ro_repo = cast("DayRepositoryReadOnlyProtocol", DayRepository())
         self.day_template_ro_repo = cast(
             "DayTemplateRepositoryReadOnlyProtocol",
-            DayTemplateRepository(user=self.user),
+            DayTemplateRepository(),
         )
         self.device_session_ro_repo = cast(
             "DeviceSessionRepositoryReadOnlyProtocol",
-            DeviceSessionRepository(user=self.user),
+            DeviceSessionRepository(),
         )
         self.calendar_entry_ro_repo = cast(
             "CalendarEntryRepositoryReadOnlyProtocol",
-            CalendarEntryRepository(user=self.user),
+            CalendarEntryRepository(),
         )
         self.calendar_entry_series_ro_repo = cast(
             "CalendarEntrySeriesRepositoryReadOnlyProtocol",
-            CalendarEntrySeriesRepository(user=self.user),
+            CalendarEntrySeriesRepository(),
         )
         self.push_subscription_ro_repo = cast(
             "PushSubscriptionRepositoryReadOnlyProtocol",
-            PushSubscriptionRepository(user=self.user),
+            PushSubscriptionRepository(),
         )
         self.routine_definition_ro_repo = cast(
             "RoutineDefinitionRepositoryReadOnlyProtocol",
-            RoutineDefinitionRepository(user=self.user),
+            RoutineDefinitionRepository(),
         )
         self.routine_ro_repo = cast(
             "RoutineRepositoryReadOnlyProtocol",
-            RoutineRepository(user=self.user),
+            RoutineRepository(),
         )
         self.tactic_ro_repo = cast(
             "TacticRepositoryReadOnlyProtocol",
-            TacticRepository(user=self.user),
+            TacticRepository(),
         )
         self.task_definition_ro_repo = cast(
             "TaskDefinitionRepositoryReadOnlyProtocol",
-            TaskDefinitionRepository(user=self.user),
+            TaskDefinitionRepository(),
         )
-        self.task_ro_repo = cast(
-            "TaskRepositoryReadOnlyProtocol", TaskRepository(user=self.user)
-        )
+        self.task_ro_repo = cast("TaskRepositoryReadOnlyProtocol", TaskRepository())
         self.time_block_definition_ro_repo = cast(
             "TimeBlockDefinitionRepositoryReadOnlyProtocol",
-            TimeBlockDefinitionRepository(user=self.user),
+            TimeBlockDefinitionRepository(),
         )
         self.trigger_ro_repo = cast(
             "TriggerRepositoryReadOnlyProtocol",
-            TriggerRepository(user=self.user),
+            TriggerRepository(),
         )
         self.usecase_config_ro_repo = cast(
             "UseCaseConfigRepositoryReadOnlyProtocol",
-            UseCaseConfigRepository(user=self.user),
+            UseCaseConfigRepository(),
         )
         self.user_check_in_ro_repo = cast(
             "UserCheckInRepositoryReadOnlyProtocol",
-            UserCheckInRepository(user=self.user),
+            UserCheckInRepository(),
         )
 
         # Chatbot-related repositories
-        self.bot_personality_ro_repo = cast(
-            "BotPersonalityRepositoryReadOnlyProtocol",
-            BotPersonalityRepository(user=self.user),
-        )
         self.brain_dump_ro_repo = cast(
             "BrainDumpRepositoryReadOnlyProtocol",
-            BrainDumpRepository(user=self.user),
+            BrainDumpRepository(),
         )
         self.message_ro_repo = cast(
             "MessageRepositoryReadOnlyProtocol",
-            MessageRepository(user=self.user),
+            MessageRepository(),
         )
         self.factoid_ro_repo = cast(
             "FactoidRepositoryReadOnlyProtocol",
-            FactoidRepository(user=self.user),
+            FactoidRepository(),
         )
 
         self.push_notification_ro_repo = cast(
             "PushNotificationRepositoryReadOnlyProtocol",
-            PushNotificationRepository(user=self.user),
+            PushNotificationRepository(),
         )
 
 
 class SqlAlchemyReadOnlyRepositoryFactory:
     """Factory for creating SqlAlchemyReadOnlyRepositories instances."""
 
-    def create(self, user: UserEntity) -> ReadOnlyRepositories:
-        return SqlAlchemyReadOnlyRepositories(user=user)
+    def create(self) -> ReadOnlyRepositories:
+        return SqlAlchemyReadOnlyRepositories()

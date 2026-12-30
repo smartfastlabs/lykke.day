@@ -8,7 +8,7 @@ import ModalOverlay from "@/components/shared/ModalOverlay";
 
 import { useAuth } from "@/providers/auth";
 import { globalNotifications } from "@/providers/notifications";
-import { authAPI } from "@/utils/api";
+import { settingsAPI } from "@/utils/api";
 
 const DISMISSED_SIGNATURES_KEY = "lykke.timezonePrompt.dismissedSignatures.v1";
 const MAX_DISMISSED_SIGNATURES = 10;
@@ -30,12 +30,11 @@ function getBrowserTimeZone(): string | null {
 }
 
 function makeDismissSignature(params: {
-  userId: string;
-  currentUserTimezone: string | null;
+  savedTimezone: string | null;
   detectedTimezone: string;
 }): string {
-  const current = params.currentUserTimezone?.trim() || "null";
-  return `${params.userId}:${current}:${params.detectedTimezone}`;
+  const current = params.savedTimezone?.trim() || "null";
+  return `${current}:${params.detectedTimezone}`;
 }
 
 function getSafeLocalStorage(): LocalStorageLike | null {
@@ -76,39 +75,36 @@ function writeDismissedSignature(signature: string): void {
 }
 
 const TimezoneMismatchPrompt: Component = () => {
-  const { user, refetch } = useAuth();
+  const { settings, refetch } = useAuth();
   const [isOpen, setIsOpen] = createSignal(false);
   const [isSaving, setIsSaving] = createSignal(false);
   const [detectedTimezone, setDetectedTimezone] = createSignal<string | null>(null);
 
-  const currentUserTimezone = createMemo(() => user()?.settings?.timezone ?? null);
+  const savedTimezone = createMemo(() => settings()?.timezone ?? null);
 
   const mismatch = createMemo(() => {
     const detected = detectedTimezone();
     if (!detected) return null;
-    const current = currentUserTimezone();
+    const current = savedTimezone();
     if (!current) return detected;
     if (current.trim() === detected.trim()) return null;
     return detected;
   });
 
   const dismissSignature = createMemo(() => {
-    const current = currentUserTimezone();
+    const current = savedTimezone();
     const detected = detectedTimezone();
-    const currentUser = user();
-    if (!currentUser || !detected) return null;
+    if (!settings() || !detected) return null;
     return makeDismissSignature({
-      userId: currentUser.id,
-      currentUserTimezone: current,
+      savedTimezone: current,
       detectedTimezone: detected,
     });
   });
 
   createEffect(() => {
-    const currentUser = user();
-    if (!currentUser) return;
+    if (!settings()) return;
 
-    // Evaluate once per user load, but keep reactive to actual timezone changes.
+    // Evaluate once per settings load, but keep reactive to actual timezone changes.
     setDetectedTimezone(getBrowserTimeZone());
 
     const hasMismatch = Boolean(mismatch());
@@ -138,7 +134,7 @@ const TimezoneMismatchPrompt: Component = () => {
 
     setIsSaving(true);
     try {
-      await authAPI.updateProfile({ settings: { timezone: detected } });
+      await settingsAPI.update({ timezone: detected });
       await refetch();
       globalNotifications.addSuccess(`Timezone updated to ${detected}`);
       setIsOpen(false);
@@ -151,8 +147,8 @@ const TimezoneMismatchPrompt: Component = () => {
     }
   };
 
-  const accountTimezoneLabel = createMemo(() => {
-    const tz = currentUserTimezone();
+  const savedTimezoneLabel = createMemo(() => {
+    const tz = savedTimezone();
     return tz && tz.trim().length > 0 ? tz : "not set";
   });
 
@@ -184,9 +180,9 @@ const TimezoneMismatchPrompt: Component = () => {
             onClick={handleClose}
             disabled={isSaving()}
             class="w-full rounded-full border border-stone-200 bg-white px-6 py-4 text-base sm:text-lg font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 disabled:cursor-not-allowed disabled:opacity-60"
-            aria-label={`Keep account timezone ${accountTimezoneLabel()}`}
+            aria-label={`Keep timezone ${savedTimezoneLabel()}`}
           >
-            {`Keep ${accountTimezoneLabel()}`}
+            {`Keep ${savedTimezoneLabel()}`}
           </button>
         </div>
 

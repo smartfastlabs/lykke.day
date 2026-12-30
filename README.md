@@ -38,8 +38,8 @@ At the architecture level, the backend follows Clean Architecture with CQRS. The
 - `core` - shared primitives, constants, config, and cross-cutting utilities
 - `domain` - entities, value objects, domain services, and domain events
 - `application` - commands, queries, protocols, and use-case orchestration
-- `infrastructure` - database/repository/gateway implementations and workers
-- `presentation` - FastAPI routes, request/response schemas, and API wiring
+- `infrastructure` - database, repository and gateway implementations
+- `presentation` - FastAPI routes, background jobs, the command line, and wiring
 
 Dependency direction is inward: outer layers depend on inner layers, never the reverse.
 
@@ -79,44 +79,47 @@ Commands, queries, entities and other parts of a layer have their own in their f
 
 ### Checks
 
-- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command handlers, query handlers and API routes when an agent changes them. Run `make check-handlers` and `make check-routes` in `backend/` to check them all.
+- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command handlers, query handlers and API routes when an agent changes them. Run `make check-handlers` and `make check-routes` to check them all.
 - [`opencode.jsonc`](opencode.jsonc) formats Python files with Black after each edit.
 
-## Local Development
+## Running Lykke
+
+Every command below runs from this folder, through the [`Makefile`](Makefile).
+
+Lykke runs on your own machine, for one person. One process does all of the work, and
+everything it knows is in `~/.lykke`:
+
+- `settings.yaml` - how Lykke works for you. Change it here or in the app
+- `credentials.json` - a hash of your password
+- `lykke.db` - everything else, in SQLite
 
 ### Prerequisites
 
-- Docker
-- Optional: Python 3.14+ with Poetry (only if running backend commands outside Docker)
-- Node.js 18+ with npm
+- Python 3.14+ with [Poetry](https://python-poetry.org)
+- Node.js 25 with npm
+- SQLite, any version except 3.51.0 and 3.51.1, which can freeze (`brew upgrade sqlite`)
 
 ### Setup
 
 ```bash
 git clone https://github.com/smartfastlabs/lykke.day.git
 cd lykke.day
-
-# Backend
-cd backend
-poetry install
-make docker-up
-make init-db
-make migrate-dev
-make serve
-
-# Frontend (new terminal)
-cd frontend
-npm install
-npm run dev
+make setup             # installs what it needs and gives you a password
+make serve             # the API and everything in the background
+make serve-frontend    # in a second terminal: the app, on http://localhost:8888
 ```
+
+While changing the code, use `make serve-dev` and `make serve-frontend-dev`. Both reload by
+themselves.
+
+To back Lykke up, stop it and copy `~/.lykke`. `DATA_DIR` in `backend/.env` puts it somewhere
+else.
 
 ### Your password and Google Calendar
 
 These commands only work on the machine that runs Lykke, never over the network:
 
 ```bash
-cd backend
-make setup              # prepare the database and get your password
 make reset-password     # get a new one and sign out every device
 make devices            # see which devices are signed in
 make google-setup       # connect Google Calendar, with a step by step guide
@@ -129,29 +132,25 @@ never needs to reach your machine.
 
 ### Opening Lykke on your phone
 
-Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run these in
-`backend/`, each in its own terminal:
+Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run these,
+each in its own terminal:
 
 ```bash
-make serve             # API, worker and scheduler
-make serve-frontend    # the built app, on port 8888
+make serve
+make serve-frontend
 tailscale funnel 8888
 ```
 
-Don't put `npm run dev` behind a public address: it serves the source code.
+Don't put `make serve-frontend-dev` behind a public address: it serves the source code.
 
 ### Common Commands
 
 ```bash
-# backend/
-make test
-make typecheck
-make check
-
-# frontend/
-npm run test
-npm run type-check
-npm run lint
+make check             # everything below
+make check-backend     # types, mappers, handlers and tests
+make check-frontend    # types, imports, lint and tests
+make test              # only the backend's tests
+make install           # after pulling changes
 ```
 
 ## Contributing
@@ -160,7 +159,7 @@ Contributions are welcome, especially if you are interested in AI-assisted devel
 
 Before opening a PR:
 
-1. Run checks (`make check` in `backend/`, tests/lint in `frontend/`)
+1. Run `make check`
 2. Keep changes small and explicit
 3. Add or update tests when behavior changes
 4. Document any prompt, workflow, or guardrail improvements

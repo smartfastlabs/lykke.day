@@ -169,7 +169,6 @@ def serialize_day_context(
     messages = [
         {
             "id": str(message.id),
-            "user_id": str(message.user_id),
             "role": message.role.value,
             "content": message.content,
             "meta": message.meta,

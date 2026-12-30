@@ -7,10 +7,8 @@ from uuid import UUID
 
 from loguru import logger
 
-from lykke.application.commands.push_subscription import (
-    SendPushNotificationCommand,
-    SendPushNotificationHandler,
-)
+from lykke.application.background import run_after_commit
+from lykke.application.commands.push_subscription import SendPushNotificationCommand
 from lykke.application.notifications import (
     build_notification_payload_for_calendar_entry_change,
 )
@@ -29,14 +27,13 @@ from lykke.domain.events.calendar_entry_events import (
 from .base import DomainEventHandler
 
 if TYPE_CHECKING:
-    from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
-    from lykke.domain.entities import CalendarEntryEntity, UserEntity
+    from lykke.domain.entities import CalendarEntryEntity
 
 
 class CalendarEntryPushNotificationHandler(DomainEventHandler):
     """Sends push notifications when calendar entries are created, updated, or deleted.
 
-    For each event, loads all of the calendar entry owner's push subscriptions
+    For each event, loads all push subscriptions
     and sends a push notification to each one.
     """
 
@@ -48,7 +45,6 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
 
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     push_subscription_ro_repo: PushSubscriptionRepositoryReadOnlyProtocol
-    send_push_notification_handler: SendPushNotificationHandler
 
     async def handle(self, event: DomainEvent) -> None:
         """Handle calendar entry events by sending push notifications.
@@ -56,20 +52,17 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
         Args:
             event: The calendar entry event (created/updated/deleted)
         """
-        # Extract user_id and calendar_entry_id from event
-        user_id: UUID
+        # Extract calendar_entry_id from event
         calendar_entry_id: UUID
         change_type: str
         entry_data: CalendarEntryEntity | dict[str, Any] | None
 
         if isinstance(event, CalendarEntryCreatedEvent):
-            user_id = event.user_id
             calendar_entry_id = event.calendar_entry_id
             change_type = "created"
             entry_data = None  # Will need to load the entry
             attendance_status_override = None
         elif isinstance(event, CalendarEntryUpdatedEvent):
-            user_id = event.user_id
             calendar_entry_id = event.calendar_entry_id
             change_type = "edited"
             entry_data = None  # Will need to load the entry
@@ -79,7 +72,6 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
             # marks an entry as NOT_GOING / MISSED / etc.
             attendance_status_override = event.update_object.attendance_status
         elif isinstance(event, CalendarEntryDeletedEvent):
-            user_id = event.user_id
             calendar_entry_id = event.calendar_entry_id
             change_type = "deleted"
             entry_data = event.entry_snapshot  # Already have snapshot
@@ -92,7 +84,7 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
         subscriptions = await self.push_subscription_ro_repo.all()
 
         if not subscriptions:
-            logger.debug(f"No push subscriptions found for user {user_id}")
+            logger.debug("No push subscriptions found")
             return
 
         # For created/updated events, load the entry to get full data
@@ -117,7 +109,9 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
             attendance_status = getattr(entry_data, "attendance_status")
         else:
             attendance_status = (
-                entry_data.get("attendance_status") if isinstance(entry_data, dict) else None
+                entry_data.get("attendance_status")
+                if isinstance(entry_data, dict)
+                else None
             )
 
         if attendance_status_override is not None:
@@ -143,26 +137,16 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
             )
             return
 
-        # Send push notification to all subscriptions in one batch
-        if self._uow_factory is None:
-            logger.error(
-                "UnitOfWorkFactory not available for sending push notifications"
+        # Not now: event handlers run before the change is saved.
+        run_after_commit(
+            SendPushNotificationCommand(
+                subscriptions=subscriptions,
+                content=payload,
+                referenced_entities=[
+                    value_objects.LLMReferencedEntitySnapshot(
+                        entity_type="calendar_entry",
+                        entity_id=calendar_entry_id,
+                    )
+                ],
             )
-            return
-
-        command = SendPushNotificationCommand(
-            subscriptions=subscriptions,
-            content=payload,
-            referenced_entities=[
-                value_objects.LLMReferencedEntitySnapshot(
-                    entity_type="calendar_entry",
-                    entity_id=calendar_entry_id,
-                )
-            ],
-        )
-        await self.send_push_notification_handler.handle(command)
-
-        logger.info(
-            f"Sent {change_type} notifications for calendar entry {calendar_entry_id} "
-            f"to {len(subscriptions)} subscription(s)"
         )

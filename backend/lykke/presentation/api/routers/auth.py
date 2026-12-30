@@ -10,21 +10,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from loguru import logger
 
 from lykke.application.commands.auth import (
-    AuthenticatedDevice,
     LogInCommand,
     LogInHandler,
     RemoveDeviceCommand,
     RemoveDeviceHandler,
 )
-from lykke.application.unit_of_work import UnitOfWorkFactory
 from lykke.core.config import settings
 from lykke.core.exceptions import AuthenticationError
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
+from lykke.domain.entities import DeviceSessionEntity
 from lykke.presentation.api.schemas.auth import LoginSchema
 
+from .dependencies.device import COOKIE_NAME, authenticate_device
 from .dependencies.factories import create_command_handler
-from .dependencies.services import get_unit_of_work_factory
-from .dependencies.user import COOKIE_NAME, authenticate_device
 
 public_router = APIRouter()
 router = APIRouter()
@@ -83,23 +80,14 @@ def _cookie_is_secure() -> bool:
     return urlsplit(settings.WEB_DOMAIN).scheme == "https"
 
 
-def get_log_in_handler(
-    uow_factory: Annotated[UnitOfWorkFactory, Depends(get_unit_of_work_factory)],
-) -> LogInHandler:
-    """Get the login handler. Nobody is signed in yet, so it isn't user-scoped."""
-    return LogInHandler(
-        identity_access=UnauthenticatedIdentityAccess(), uow_factory=uow_factory
-    )
-
-
 @public_router.post("/login", status_code=204)
 async def login(
     data: LoginSchema,
     request: Request,
     response: Response,
-    handler: Annotated[LogInHandler, Depends(get_log_in_handler)],
+    handler: Annotated[LogInHandler, Depends(create_command_handler(LogInHandler))],
 ) -> None:
-    """Sign this device in with the owner's password."""
+    """Sign this device in with the password."""
     try:
         token = await handler.handle(
             LogInCommand(
@@ -125,13 +113,13 @@ async def login(
 @router.post("/logout", status_code=204)
 async def logout(
     response: Response,
-    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
+    device: Annotated[DeviceSessionEntity, Depends(authenticate_device)],
     handler: Annotated[
         RemoveDeviceHandler, Depends(create_command_handler(RemoveDeviceHandler))
     ],
 ) -> None:
     """Sign this device out."""
-    await handler.handle(RemoveDeviceCommand(device_session_id=device.session_id))
+    await handler.handle(RemoveDeviceCommand(device_session_id=device.id))
     response.delete_cookie(
         COOKIE_NAME, httponly=True, secure=_cookie_is_secure(), samesite="lax"
     )

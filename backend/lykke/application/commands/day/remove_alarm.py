@@ -41,7 +41,7 @@ class RemoveAlarmFromDayHandler(
         """
         async with self.new_uow() as uow:
             # Get the existing day
-            day_id = DayEntity.id_from_date_and_user(command.date, self.user.id)
+            day_id = DayEntity.id_from_date(command.date)
             day = await self.day_ro_repo.get(day_id)
 
             # Remove the alarm (this emits a domain event)

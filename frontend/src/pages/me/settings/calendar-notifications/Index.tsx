@@ -2,14 +2,12 @@ import { Component, For, Show, createEffect, createSignal } from "solid-js";
 import SettingsPage from "@/components/shared/SettingsPage";
 import { Input, Select } from "@/components/forms";
 import { useAuth } from "@/providers/auth";
-import { authAPI } from "@/utils/api";
+import { settingsAPI } from "@/utils/api";
 import { globalNotifications } from "@/providers/notifications";
 import type {
   CalendarEntryNotificationChannel,
   CalendarEntryNotificationRule,
-  CalendarEntryNotificationSettings,
-  UserProfileUpdate,
-} from "@/types/api/user";
+} from "@/types/api/settings";
 
 const CHANNEL_OPTIONS: Array<{
   value: CalendarEntryNotificationChannel;
@@ -26,23 +24,23 @@ const DEFAULT_RULES: CalendarEntryNotificationRule[] = [
 ];
 
 const CalendarNotificationSettingsPage: Component = () => {
-  const { user, refetch } = useAuth();
+  const { settings, refetch } = useAuth();
   const [enabled, setEnabled] = createSignal(true);
   const [rules, setRules] = createSignal<CalendarEntryNotificationRule[]>([]);
   const [isSaving, setIsSaving] = createSignal(false);
   const [error, setError] = createSignal("");
 
   createEffect(() => {
-    const current = user();
+    const current = settings();
     if (!current) return;
-    const settings = current.settings.calendar_entry_notification_settings;
-    if (!settings) {
+    const reminders = current.calendar_entry_notification_settings;
+    if (!reminders) {
       setEnabled(true);
       setRules([...DEFAULT_RULES]);
       return;
     }
-    setEnabled(settings.enabled ?? true);
-    setRules(settings.rules?.length ? [...settings.rules] : [...DEFAULT_RULES]);
+    setEnabled(reminders.enabled ?? true);
+    setRules(reminders.rules?.length ? [...reminders.rules] : [...DEFAULT_RULES]);
   });
 
   const updateRule = (index: number, next: Partial<CalendarEntryNotificationRule>) => {
@@ -65,18 +63,15 @@ const CalendarNotificationSettingsPage: Component = () => {
     setIsSaving(true);
     setError("");
     try {
-      const payload: UserProfileUpdate = {
-        settings: {
-          calendar_entry_notification_settings: {
-            enabled: enabled(),
-            rules: rules().map((rule) => ({
-              channel: rule.channel,
-              minutes_before: Math.max(0, Number(rule.minutes_before) || 0),
-            })),
-          } satisfies CalendarEntryNotificationSettings,
+      await settingsAPI.update({
+        calendar_entry_notification_settings: {
+          enabled: enabled(),
+          rules: rules().map((rule) => ({
+            channel: rule.channel,
+            minutes_before: Math.max(0, Number(rule.minutes_before) || 0),
+          })),
         },
-      };
-      await authAPI.updateProfile(payload);
+      });
       await refetch();
       globalNotifications.addSuccess("Calendar reminder settings saved");
     } catch (err) {

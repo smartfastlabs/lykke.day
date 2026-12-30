@@ -6,12 +6,11 @@ This codebase follows a **strict Clean Architecture (Hexagonal Architecture)** w
 
 ## Quick Reference: Make Commands
 
-All commands should be run from the `backend/` directory:
+Run `make` from the root of the repository, where the `Makefile` is:
 
 ```bash
 # Database Migrations
-make migrate-dev                    # Apply migrations to dev database
-make migrate-test                   # Apply migrations to test database
+make migrate                        # Apply migrations to your database
 make migrate-create MSG='message'   # Create a new migration
 
 # Testing & Quality
@@ -22,14 +21,15 @@ make typecheck          # Run mypy type checking
 make check-mappers      # Check for missing mappers/schemas
 make check-handlers     # Check command and query handlers against the patterns
 make check-routes       # Check API routes against the patterns
-make check              # Run both typecheck and tests
+make check-backend      # Run all of the above
+make check              # Run all of the above, and the frontend's checks
 
 # Type Generation
 make export-openapi     # Export OpenAPI schema
 make generate-types     # Generate TypeScript types from OpenAPI
 ```
 
-**IMPORTANT: Always use `poetry run` for any Python commands:**
+**IMPORTANT: Always use `poetry run`, from `backend/`, for any Python commands:**
 
 ```bash
 poetry run alembic upgrade head    # Run migrations
@@ -148,8 +148,7 @@ The codebase is organized into five layers, with strict dependency rules:
 - `gateways/` - External API implementations (Google Calendar, Web Push, LLMs, etc.)
 - `database/` - SQLAlchemy table definitions and connection management
 - `unit_of_work.py` - SQLAlchemy implementation of Unit of Work
-- `auth/` - Authentication schemas and configuration
-- `workers/` - Background worker configuration
+- `single_instance.py` - Makes sure only one copy of the app runs
 
 **What It Does:**
 
@@ -174,8 +173,8 @@ The codebase is organized into five layers, with strict dependency rules:
 - `api/routers/` - FastAPI route handlers
 - `api/schemas/` - Pydantic request/response models
 - `api/schemas/mappers.py` - Functions to convert entities to schemas
-- `middlewares/` - HTTP middlewares
-- `workers/` - Background task workers
+- `background/` - Runs commands in the background, and the clock that starts scheduled ones
+- `cli/` - Commands for the machine that runs Lykke, such as setup and connecting Google
 
 **What It Does:**
 
@@ -335,17 +334,17 @@ All domain events extend `DomainEvent`:
 - Emitted by entities when state changes
 - Handled by `DomainEventHandler` classes
 - **Execute BEFORE commit** (can modify data atomically)
-- Published to Redis **AFTER commit** (all events)
+- Published to open apps **AFTER commit** (unless `is_broadcast` is `False`)
 
-### 2. Domain Event Redis Channels/Streams (Post-Commit)
+### 2. Domain Event Channel and Stream (Post-Commit)
 
-After successful commit, UoW publishes serialized events:
-- PubSub channel: `domain-events:{user_id}`
-- Stream: `latest-domain-event` (maxlen 1)
+After successful commit, UoW publishes serialized events in memory, through `PubSubGatewayProtocol`:
+- Channel: `domain-events`, for whoever is listening right now
+- Stream: `domain-events`, to catch up from
 
 ### 3. Entity Change Stream (Incremental Sync)
 
-UoW also appends entity changes to per-user Redis stream:
+UoW also appends entity changes to a stream, which is kept in memory for a while:
 - Stream: `entity-changes`
 - Includes `change_type`, `entity_type`, `entity_id`, `entity_date`, `entity_patch`
 - Used by websocket incremental sync APIs
@@ -357,14 +356,14 @@ Entity emits event
   → UoW processes entities
   → Dispatch handlers (BEFORE commit)
   → Commit transaction
-  → Publish ALL domain events to Redis (AFTER commit)
+  → Publish domain events to open apps (AFTER commit)
   → Append entity-changes stream records (AFTER commit)
   → WebSocket clients sync by stream/event cursors
 ```
 
 **Key Rules:**
 - Handlers run BEFORE commit → can modify data atomically
-- Redis publishing AFTER commit → external systems see only committed data
+- Publishing AFTER commit → open apps see only committed data
 - No audit-log-table dependency in the event pipeline
 
 ---
@@ -389,15 +388,15 @@ Entity emits event
 - Protocols defined in `application/repositories/`
 - Implementations in `infrastructure/repositories/`
 - Read-only and read-write protocols separated
-- User-scoped repositories are constructed with `user: UserEntity`
-- Base user scoping is enforced by `UserScopedBaseRepository`
+- Implementations extend `BaseRepository`
 
-### Identity Access Pattern
+### One Person, One Process
 
-- Do not use a generic unscoped user repository in app flows
-- Use `CurrentUserAccessProtocol` for authenticated self updates
-- Use `UnauthenticatedIdentityAccessProtocol` for login/signup and cross-user identity lookups
-- Keep cross-user identity access isolated to `infrastructure/unauthenticated/identity_access.py`
+- Lykke is for one person. There is no user entity and no `user_id`
+- What they chose is in `value_objects.Settings`. Every handler has it as `self.settings`
+- Settings are in `settings.yaml` and the password's hash is in `credentials.json`, next to the database in `~/.lykke`. To change them, a handler declares `settings_store: SettingsStoreProtocol` or `credentials_store: CredentialsStoreProtocol`
+- The router checks that a request comes from a signed-in device (`authenticate_device`), so handlers don't have to
+- One process serves the API and does everything in the background. Commands start background work with `run_after_commit()` from `application/background.py`; there is no queue or worker
 
 ### Dependency Injection
 

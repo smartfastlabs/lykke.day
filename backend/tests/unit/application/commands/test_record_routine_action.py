@@ -16,8 +16,8 @@ from lykke.domain.entities import (
     DayTemplateEntity,
     RoutineEntity,
     TaskEntity,
-    UserEntity,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_day_repo_double,
     create_read_only_repos_double,
@@ -32,30 +32,26 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
-def _make_day(user_id: object, task_date: dt_date) -> DayEntity:
+def _make_day(task_date: dt_date) -> DayEntity:
     template = DayTemplateEntity(
-        user_id=user_id,  # type: ignore[arg-type]
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
-    return DayEntity.create_for_date(task_date, user_id, template)  # type: ignore[arg-type]
+    return DayEntity.create_for_date(task_date, template)  # type: ignore[arg-type]
 
 
 def _make_tasks(
     *,
-    user_id: object,
     task_date: dt_date,
     routine_definition_id: object,
 ) -> tuple[TaskEntity, TaskEntity, TaskEntity, datetime]:
     ready_task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,  # type: ignore[arg-type]
         scheduled_date=task_date,
         name="Ready task",
         status=value_objects.TaskStatus.READY,
@@ -66,7 +62,6 @@ def _make_tasks(
     )
     punted_task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,  # type: ignore[arg-type]
         scheduled_date=task_date,
         name="Already punted",
         status=value_objects.TaskStatus.PUNT,
@@ -78,7 +73,6 @@ def _make_tasks(
     completed_at = datetime(2025, 11, 27, 12, 0, tzinfo=UTC)
     completed_task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,  # type: ignore[arg-type]
         scheduled_date=task_date,
         name="Already complete",
         status=value_objects.TaskStatus.COMPLETE,
@@ -104,14 +98,12 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
     expected_ready_status: value_objects.TaskStatus,
 ) -> None:
     """RecordRoutineActionHandler should skip tasks already punted/completed."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
     routine_definition_id = uuid4()
 
-    day = _make_day(user_id, task_date)
+    day = _make_day(task_date)
 
     routine = RoutineEntity(
-        user_id=user_id,
         date=task_date,
         routine_definition_id=routine_definition_id,
         name="Morning routine",
@@ -120,7 +112,6 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
     )
 
     ready_task, punted_task, completed_task, completed_at = _make_tasks(
-        user_id=user_id,
         task_date=task_date,
         routine_definition_id=routine_definition_id,
     )
@@ -129,7 +120,7 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
     allow(task_repo).search.and_return([ready_task, punted_task, completed_task])
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     routine_repo = create_routine_repo_double()
@@ -149,9 +140,9 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
 
     action = value_objects.Action(type=action_type)
 
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     routine_handler = RecordRoutineActionHandler(
-        user=user,
+        settings=settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

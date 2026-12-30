@@ -13,7 +13,8 @@ from lykke.application.commands.push_subscription import (
 )
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.domain import value_objects
-from lykke.domain.entities import PushSubscriptionEntity, UserEntity
+from lykke.domain.entities import PushSubscriptionEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_uow_double,
@@ -26,8 +27,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -43,9 +43,8 @@ class _GatewayFactory:
         return self._web_push_gateway
 
 
-def _build_subscription(user_id: Any) -> PushSubscriptionEntity:
+def _build_subscription() -> PushSubscriptionEntity:
     return PushSubscriptionEntity(
-        user_id=user_id,
         endpoint=f"https://example.com/push/{uuid4()}",
         p256dh="p256dh",
         auth="auth",
@@ -54,9 +53,8 @@ def _build_subscription(user_id: Any) -> PushSubscriptionEntity:
 
 @pytest.mark.asyncio
 async def test_send_push_notification_skips_without_subscriptions() -> None:
-    user_id = uuid4()
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(create_web_push_gateway_double()),
@@ -67,7 +65,6 @@ async def test_send_push_notification_skips_without_subscriptions() -> None:
 
 @pytest.mark.asyncio
 async def test_send_push_notification_tracks_success() -> None:
-    user_id = uuid4()
     uow = create_uow_double()
     web_push_gateway = create_web_push_gateway_double()
     sent: list[PushSubscriptionEntity] = []
@@ -78,9 +75,9 @@ async def test_send_push_notification_tracks_success() -> None:
         sent.append(subscription)
 
     web_push_gateway.send_notification = send_notification
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -105,11 +102,10 @@ async def test_send_push_notification_tracks_success() -> None:
 
 @pytest.mark.asyncio
 async def test_send_push_notification_tracks_partial_failures() -> None:
-    user_id = uuid4()
     uow = create_uow_double()
     web_push_gateway = create_web_push_gateway_double()
-    subscription_ok = _build_subscription(user_id)
-    subscription_fail = _build_subscription(user_id)
+    subscription_ok = _build_subscription()
+    subscription_fail = _build_subscription()
 
     async def send_notification(
         *, subscription: PushSubscriptionEntity, content: object
@@ -119,7 +115,7 @@ async def test_send_push_notification_tracks_partial_failures() -> None:
 
     web_push_gateway.send_notification = send_notification
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -139,7 +135,6 @@ async def test_send_push_notification_tracks_partial_failures() -> None:
 
 @pytest.mark.asyncio
 async def test_send_push_notification_tracks_all_failures() -> None:
-    user_id = uuid4()
     uow = create_uow_double()
     web_push_gateway = create_web_push_gateway_double()
 
@@ -149,9 +144,9 @@ async def test_send_push_notification_tracks_all_failures() -> None:
         raise RuntimeError("send failed")
 
     web_push_gateway.send_notification = send_notification
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -171,10 +166,9 @@ async def test_send_push_notification_tracks_all_failures() -> None:
 
 @pytest.mark.asyncio
 async def test_send_push_notification_deletes_invalid_subscriptions() -> None:
-    user_id = uuid4()
     uow = create_uow_double()
     web_push_gateway = create_web_push_gateway_double()
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
 
     async def send_notification(
         *, subscription: PushSubscriptionEntity, content: object
@@ -184,7 +178,7 @@ async def test_send_push_notification_deletes_invalid_subscriptions() -> None:
 
     web_push_gateway.send_notification = send_notification
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -206,7 +200,6 @@ async def test_send_push_notification_deletes_invalid_subscriptions() -> None:
 @pytest.mark.asyncio
 async def test_send_push_notification_includes_click_target_url() -> None:
     """Verify push payload includes url for service worker notificationclick handler."""
-    user_id = uuid4()
     uow = create_uow_double()
     web_push_gateway = create_web_push_gateway_double()
     captured_content: list[dict[str, Any]] = []
@@ -221,9 +214,9 @@ async def test_send_push_notification_includes_click_target_url() -> None:
             captured_content.append({"raw": content})
 
     web_push_gateway.send_notification = send_notification
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
     handler = SendPushNotificationHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),

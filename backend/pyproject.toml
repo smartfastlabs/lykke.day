@@ -9,33 +9,26 @@ packages = [{include = "lykke"}]
 
 [tool.poetry.dependencies]
 python = "^3.14"
-notion-client = "2.3.0"
-gcsa = "2.5.1"
 uvicorn = {extras = ["standard"], version = "^0.40.0"}
 alembic = "^1.11.0"
 fastapi = "^0.122.0"
 sqlalchemy = "^2.0.0"
-psycopg = {extras = ["binary", "pool"], version = "^3.2.0"}
+greenlet = "^3.3.0"  # SQLAlchemy needs it for async, but only asks for it before Python 3.14
+aiosqlite = "^0.21.0"
+pyyaml = "^6.0"
 pydantic-settings = "^2.8.1"
 google-auth-oauthlib = "^1.2.1"
 google-auth = "^2.38.0"
 google-api-python-client = "^2.166.0"
-pytz = "^2025.2"
-aiofiles = "^25.1.0"
 aiohttp = "^3.13.2"
 webpush = "^1.0.6"
-playwright = "^1.56.0"
 loguru = "^0.7.3"
 sentry-sdk = {extras = ["fastapi"], version = "^2.19.0"}
-langchain = "^1.2.4"
 langchain-anthropic = "^1.3.1"
 langchain-openai = "^1.1.7"
 bcrypt = "^4.3.0"
 jinja2 = "^3.1.6"
 blinker = "^1.9.0"
-taskiq = "^0.12.1"
-taskiq-redis = "^0.4.0"
-redis = "^4.2.0"
 cryptography = "^46.0.5"
 
 [tool.poetry.group.dev.dependencies]
@@ -43,14 +36,12 @@ black = ">=23.3.0"
 ruff = ">=0.0.278"
 mypy = ">=1.4.1"
 pytest = "^8.2.0"  
+types-pyyaml = "^6.0"
 pytest-cov = ">=4.1.0"
-pre-commit = ">=3.3.3"
 dobles = "^4.0.2"
 freezegun = "^1.5.1"
 pytest-vcr = "^1.0.2"
 pytest-asyncio = "^1.0.0"
-equals = "^3.1.2"
-pillow = "^12.1.1"
 
 
 [build-system]
@@ -118,24 +109,12 @@ module = "googleapiclient.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = "gcsa.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = "google_auth_oauthlib.flow"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "aiofiles.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "lykke.sidecars.*"
 ignore_errors = true
-
-[[tool.mypy.overrides]]
-module = "taskiq_redis.*"
-ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "sentry_sdk.*"

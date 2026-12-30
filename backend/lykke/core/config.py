@@ -1,28 +1,8 @@
 import os
-import re
+from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-
-def normalize_postgres_url(url: str) -> str:
-    """Normalize PostgreSQL URL to use psycopg (v3) driver.
-
-    Converts various PostgreSQL URL formats to postgresql+psycopg://:
-    - postgres://         -> postgresql+psycopg://
-    - postgresql://       -> postgresql+psycopg://
-    - postgresql+psycopg2:// -> postgresql+psycopg://
-    - postgresql+asyncpg:// -> postgresql+psycopg://
-    """
-    if not url:
-        return url
-
-    # Pattern to match various postgres URL schemes
-    # Captures: postgres, postgresql, postgresql+psycopg2, postgresql+asyncpg, etc.
-    pattern = r"^(postgres(?:ql)?(?:\+\w+)?)://"
-    replacement = "postgresql+psycopg://"
-
-    return re.sub(pattern, replacement, url)
 
 
 class Settings(BaseSettings):
@@ -37,10 +17,8 @@ class Settings(BaseSettings):
     # How often to check Google for calendar changes.
     CALENDAR_SYNC_INTERVAL_MINUTES: int = Field(default=5, ge=1)
     ENVIRONMENT: str = "production"
-    DATA_PATH: str = "../data"
-    DATABASE_URL: str = "postgresql+psycopg://lykke:password@localhost:5432/lykke_dev"
-    REDIS_URL: str = "redis://localhost:6379"
-    REDIS_MAX_CONNECTIONS: int = 50  # Maximum connections in the pool
+    # Everything Lykke knows: lykke.db, settings.yaml and credentials.json.
+    DATA_DIR: Path = Path("~/.lykke")
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = (
         "claude-sonnet-4-6"  # Default Sonnet; override via ANTHROPIC_MODEL env
@@ -55,11 +33,10 @@ class Settings(BaseSettings):
     SENTRY_DSN: str = ""
     BRAIN_DUMP_ENCRYPTION_KEY: str = ""
 
-    @field_validator("DATABASE_URL", mode="before")
-    @classmethod
-    def fix_database_url(cls, v: str) -> str:
-        """Normalize DATABASE_URL to use psycopg (v3) driver."""
-        return normalize_postgres_url(v)
+    @property
+    def data_dir(self) -> Path:
+        """DATA_DIR as a full path."""
+        return self.DATA_DIR.expanduser()
 
     @field_validator("VAPID_SECRET_KEY", "VAPID_PUBLIC_KEY", mode="before")
     @classmethod

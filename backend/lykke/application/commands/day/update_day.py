@@ -87,7 +87,7 @@ class UpdateDayHandler(BaseCommandHandler[UpdateDayCommand, DayEntity]):
             )
             if has_updates and not day.has_events():
                 day.add_event(
-                    DayUpdatedEvent(update_object=update_data, user_id=day.user_id)
+                    DayUpdatedEvent(update_object=update_data)
                 )
 
             if has_updates:

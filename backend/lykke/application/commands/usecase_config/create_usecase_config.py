@@ -5,7 +5,6 @@ from typing import Any
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import UseCaseConfigRepositoryReadOnlyProtocol
-from lykke.domain.entities import UserEntity
 from lykke.domain.entities.usecase_config import UseCaseConfigEntity
 from lykke.domain.events.base import EntityUpdatedEvent
 from lykke.domain.value_objects import UseCaseConfigQuery
@@ -15,7 +14,6 @@ from lykke.domain.value_objects import UseCaseConfigQuery
 class CreateUseCaseConfigCommand(Command):
     """Command to create or update a usecase config."""
 
-    user: UserEntity
     usecase: str
     config: dict[str, Any]
 
@@ -29,7 +27,7 @@ class CreateUseCaseConfigHandler(
 
     async def handle(self, command: CreateUseCaseConfigCommand) -> UseCaseConfigEntity:
         """Create or update a usecase config."""
-        async with self.new_uow(command.user) as uow:
+        async with self.new_uow() as uow:
             # Check if config already exists
             existing = await self.usecase_config_ro_repo.search(
                 UseCaseConfigQuery(usecase=command.usecase)
@@ -52,7 +50,6 @@ class CreateUseCaseConfigHandler(
                 updated_config.add_event(
                     EntityUpdatedEvent(
                         update_object=BaseUpdateObject(),
-                        user_id=existing_config.user_id,
                     )
                 )
                 # Ensure the entity is added to UoW for tracking
@@ -61,7 +58,6 @@ class CreateUseCaseConfigHandler(
             else:
                 # Create new config
                 new_config = UseCaseConfigEntity(
-                    user_id=command.user.id,
                     usecase=command.usecase,
                     config=command.config,
                 )

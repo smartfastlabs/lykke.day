@@ -11,8 +11,6 @@ from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities.base import BaseEntityObject
 from lykke.domain.events.base import (
-    EntityCreatedEvent,
-    EntityDeletedEvent,
     EntityUpdatedEvent,
 )
 from lykke.domain.events.calendar_entry_events import (
@@ -27,7 +25,6 @@ from .has_date import HasDateMixin
 
 @dataclass(kw_only=True)
 class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
-    user_id: UUID
     name: str
     calendar_id: UUID
     calendar_entry_series_id: UUID | None = None
@@ -132,7 +129,6 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
         self._add_event(
             CalendarEntryCreatedEvent(
                 calendar_entry_id=self.id,
-                user_id=self.user_id,
             )
         )
         return self
@@ -157,7 +153,6 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
         self._add_event(
             CalendarEntryDeletedEvent(
                 calendar_entry_id=self.id,
-                user_id=self.user_id,
                 entry_snapshot=entry_snapshot,
             )
         )
@@ -174,7 +169,7 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
         """Apply updates from a CalendarEntryUpdateObject and emit CalendarEntryUpdatedEvent.
 
         This is a convenience method that uses apply_update with CalendarEntryUpdatedEvent,
-        ensuring the event includes user_id and calendar_entry_id.
+        ensuring the event includes calendar_entry_id.
 
         Args:
             update_object: The update object containing optional fields to update
@@ -208,7 +203,7 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
                 )
 
         # Apply updates using base method, but we need to create the event manually
-        # to include calendar_entry_id and user_id
+        # to include calendar_entry_id
         from typing import Any
 
         update_dict: dict[str, Any] = {
@@ -225,14 +220,13 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
         update_event = CalendarEntryUpdatedEvent(
             update_object=update_object,
             calendar_entry_id=self.id,
-            user_id=self.user_id,
         )
 
         # Add both the base EntityUpdatedEvent (for UoW) and our specific event
         from lykke.domain.events.base import EntityUpdatedEvent
 
         updated_entity._add_event(
-            EntityUpdatedEvent(update_object=update_object, user_id=self.user_id)
+            EntityUpdatedEvent(update_object=update_object)
         )
         updated_entity._add_event(update_event)
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date as dt_date
 from typing import Any
-from uuid import uuid4
 
 import pytest
 from dobles import allow
@@ -15,7 +14,8 @@ from lykke.application.queries.preview_llm_snapshot import (
     PreviewLLMSnapshotQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import DayEntity, DayTemplateEntity, UserEntity
+from lykke.domain.entities import DayEntity, DayTemplateEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_repo_double,
@@ -26,8 +26,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -80,9 +79,9 @@ class _LLMGatewayFactory:
         return self.gateway
 
 
-def _build_prompt_context(user_id: object) -> value_objects.LLMPromptContext:
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2026, 3, 8), user_id, template)
+def _build_prompt_context() -> value_objects.LLMPromptContext:
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2026, 3, 8), template)
     return value_objects.LLMPromptContext(day=day)
 
 
@@ -91,32 +90,8 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """User status snapshot preview should use assessment payload generation."""
-    user_id = uuid4()
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(
-            llm_provider=value_objects.LLMProvider.OPENAI,
-            timezone="UTC",
-            status_signals=[
-                value_objects.StatusSignal(
-                    name="Anxiety",
-                    slug="anxiety",
-                    description="Stress level",
-                    goal=value_objects.StatusSignalGoal(
-                        text="Keep this low",
-                        value=30,
-                    ),
-                ),
-                value_objects.StatusSignal(
-                    name="Energy",
-                    slug="energy",
-                    description="Current energy",
-                ),
-            ],
-        ),
-    )
-    prompt_context = _build_prompt_context(user_id)
+    settings = Settings(name="Test", llm_provider=value_objects.LLMProvider.OPENAI, timezone='UTC', status_signals=[value_objects.StatusSignal(name='Anxiety', slug='anxiety', description='Stress level', goal=value_objects.StatusSignalGoal(text='Keep this low', value=30)), value_objects.StatusSignal(name='Energy', slug='energy', description='Current energy')])
+    prompt_context = _build_prompt_context()
 
     usecase_config_repo = create_repo_double(
         "lykke.application.repositories.UseCaseConfigRepositoryReadOnlyProtocol"
@@ -133,7 +108,7 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
         user_check_in_repo=user_check_in_repo,
     )
     handler = PreviewLLMSnapshotHandler(
-        user=user,
+        settings=settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.get_llm_prompt_context_handler = _PromptContextHandler(prompt_context)
@@ -164,10 +139,10 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
     async def _fake_render_system_prompt(
         *,
         usecase: str,
-        user: UserEntity,
+        settings: Settings,
         usecase_config_ro_repo: object,
     ) -> str:
-        _ = (usecase, user, usecase_config_ro_repo)
+        _ = (usecase, settings, usecase_config_ro_repo)
         return "system"
 
     monkeypatch.setattr(

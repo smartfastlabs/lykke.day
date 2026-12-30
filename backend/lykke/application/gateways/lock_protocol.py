@@ -5,7 +5,7 @@ from typing import Protocol
 
 
 class LockGatewayProtocol(Protocol):
-    """Protocol defining the interface for locks shared by every process."""
+    """Protocol defining the interface for locks."""
 
     def hold(
         self, name: str, *, wait_seconds: float = 0

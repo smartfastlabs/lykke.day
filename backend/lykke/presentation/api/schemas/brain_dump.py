@@ -2,7 +2,6 @@
 
 from datetime import date, datetime
 from typing import Any
-from uuid import UUID
 
 from lykke.domain.value_objects.day import BrainDumpStatus, BrainDumpType
 
@@ -12,7 +11,6 @@ from .base import BaseEntitySchema, BaseSchema
 class BrainDumpSchema(BaseEntitySchema):
     """API schema for BrainDump entity."""
 
-    user_id: UUID
     date: date
     text: str
     status: BrainDumpStatus

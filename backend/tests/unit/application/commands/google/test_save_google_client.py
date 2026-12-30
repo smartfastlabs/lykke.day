@@ -12,7 +12,7 @@ from lykke.application.gateways.google_sign_in_protocol import (
     GoogleSignInGatewayProtocol,
 )
 from lykke.core.exceptions import BadRequestError
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_uow_double,
@@ -32,7 +32,7 @@ class RecordingGateway:
 
 
 class RepositoryFactory:
-    def create(self, _user: object) -> object:
+    def create(self) -> object:
         return create_read_only_repos_double()
 
 
@@ -44,7 +44,7 @@ def gateway() -> RecordingGateway:
 @pytest.fixture
 def handler(gateway: RecordingGateway) -> SaveGoogleClientHandler:
     return SaveGoogleClientHandler(
-        user=UserEntity(),
+        settings=Settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=RepositoryFactory(),
         gateway_factory=GatewayFactory({GoogleSignInGatewayProtocol: gateway}),

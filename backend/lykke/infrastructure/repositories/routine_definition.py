@@ -10,11 +10,11 @@ from lykke.domain.value_objects.task import TaskCategory
 from lykke.infrastructure.database.tables import routine_definitions_tbl
 from lykke.infrastructure.repositories.base.utils import filter_init_false_fields
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class RoutineDefinitionRepository(
-    UserScopedBaseRepository[RoutineDefinitionEntity, RoutineDefinitionQuery]
+    BaseRepository[RoutineDefinitionEntity, RoutineDefinitionQuery]
 ):
     Object = RoutineDefinitionEntity
     table = routine_definitions_tbl
@@ -29,7 +29,6 @@ class RoutineDefinitionRepository(
         """
         row: dict[str, Any] = {
             "id": routine_definition.id,
-            "user_id": routine_definition.user_id,
             "name": routine_definition.name,
             "category": routine_definition.category.value
             if hasattr(routine_definition.category, "value")
@@ -78,10 +77,6 @@ class RoutineDefinitionRepository(
         entity_id = data.get("id")
         if entity_id and isinstance(entity_id, str):
             data["id"] = UUID(entity_id)
-
-        user_id = data.get("user_id")
-        if user_id and isinstance(user_id, str):
-            data["user_id"] = UUID(user_id)
 
         category = data.get("category")
         if isinstance(category, str):

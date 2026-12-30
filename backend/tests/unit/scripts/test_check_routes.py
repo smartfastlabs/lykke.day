@@ -29,7 +29,7 @@ async def get_note(
 @router.post("/", response_model=NoteSchema, status_code=status.HTTP_201_CREATED)
 async def create_note(
     data: NoteCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_current_settings)],
     handler: Annotated[
         CreateNoteHandler, Depends(create_command_handler(CreateNoteHandler))
     ],
@@ -44,9 +44,7 @@ async def delete_note(uuid: UUID) -> None: ...
 @router.websocket("/live")
 async def live_notes(
     websocket: WebSocket,
-    handler: Annotated[
-        GetNoteHandler, Depends(create_query_handler_websocket(GetNoteHandler))
-    ],
+    handler: Annotated[GetNoteHandler, Depends(create_query_handler(GetNoteHandler))],
 ) -> None: ...
 """
 
@@ -100,17 +98,12 @@ def test_accepts_routes_that_follow_the_patterns(file):
             "Depends(create_command_handler(CreateNoteHandler))",
         ),
         (
-            "create_query_handler_websocket(",
-            "create_query_handler(",
-            "Depends(create_query_handler_websocket(GetNoteHandler))",
+            "settings: Annotated[Settings, Depends(get_current_settings)]",
+            "*, settings: Settings = Depends(get_current_settings)",
+            "Write settings as Annotated",
         ),
         (
-            "user: Annotated[UserEntity, Depends(get_current_user)]",
-            "*, user: UserEntity = Depends(get_current_user)",
-            "Write user as Annotated",
-        ),
-        (
-            "user: Annotated[UserEntity, Depends(get_current_user)]",
+            "settings: Annotated[Settings, Depends(get_current_settings)]",
             "repo: Annotated[NoteRepositoryReadOnlyProtocol, Depends(get_note_repo)]",
             "Routes don't read or write data themselves",
         ),
@@ -119,13 +112,6 @@ def test_accepts_routes_that_follow_the_patterns(file):
 def test_reports_what_breaks_a_pattern(file, old, new, problem):
     assert old in ROUTES
     assert problem in check(file, ROUTES.replace(old, new, 1))
-
-
-def test_public_routes_may_build_their_own_handlers(file):
-    source = ROUTES.replace("@router.get", "@public_router.get").replace(
-        "Depends(create_query_handler(GetNoteHandler))", "Depends(get_note_handler)"
-    )
-    assert check(file, source) == ""
 
 
 def test_ignores_other_files():

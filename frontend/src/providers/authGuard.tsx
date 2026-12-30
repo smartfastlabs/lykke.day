@@ -7,9 +7,9 @@ import TimezoneMismatchPrompt from "@/components/shared/TimezoneMismatchPrompt";
 
 function AuthenticatedBoundary(props: ParentProps) {
   const navigate = useNavigate();
-  const { user, isLoading, error } = useAuth();
+  const { settings, isLoading, error } = useAuth();
 
-  const isUnauthenticated = createMemo(() => !isLoading() && user() === null);
+  const isUnauthenticated = createMemo(() => !isLoading() && settings() === null);
 
   createEffect(() => {
     if (isUnauthenticated()) {
@@ -27,7 +27,7 @@ function AuthenticatedBoundary(props: ParentProps) {
 
   return (
     <Show
-      when={!isLoading() && Boolean(user())}
+      when={!isLoading() && Boolean(settings())}
       fallback={
         <div class="p-8 text-center text-gray-400">
           {isUnauthenticated() ? "Redirecting..." : "Loading..."}

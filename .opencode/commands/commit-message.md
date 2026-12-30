@@ -20,12 +20,9 @@ Do not suggest fixing unrelated or pre-existing issues.
 
 If there are no issues, then do:
 
-- `nvm use 25 && ./check-all.sh` passes -- if anything fails fix them and then continue
-  - to run frontend only: `cd frontend && nvm use 25 && node run check`
-  - to run backend:
-    - tests: make test
-    - mypy: make typecheck
-    - all: make check
+- `nvm use 25 && make check` passes -- if anything fails fix them and then continue
+  - to run frontend only: `nvm use 25 && make check-frontend`
+  - to run backend only: `make check-backend`
 
 - write a commit message, follow this pattern:
 

@@ -35,8 +35,6 @@ class DayTemplateCreateSchema(BaseSchema):
 class DayTemplateSchema(DayTemplateCreateSchema, BaseEntitySchema):
     """API schema for DayTemplate entity."""
 
-    user_id: UUID
-
 
 class DayTemplateUpdateSchema(BaseSchema):
     """API schema for DayTemplate update requests."""

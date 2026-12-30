@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from lykke.domain.value_objects.update import (
-    BotPersonalityUpdateObject,
     FactoidUpdateObject,
 )
 
@@ -16,7 +15,6 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 __all__ = [
-    "BotPersonalityUpdatedEvent",
     "FactoidCreatedEvent",
     "FactoidCriticalityUpdatedEvent",
     "FactoidUpdatedEvent",
@@ -85,8 +83,3 @@ class FactoidCriticalityUpdatedEvent(DomainEvent):
 @dataclass(frozen=True, kw_only=True)
 class FactoidUpdatedEvent(EntityUpdatedEvent[FactoidUpdateObject]):
     """Event raised when a factoid is updated via apply_update()."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class BotPersonalityUpdatedEvent(EntityUpdatedEvent[BotPersonalityUpdateObject]):
-    """Event raised when a bot personality is updated."""

@@ -1,12 +1,8 @@
 """Fixtures for unit tests - uses mocked dependencies via dobles."""
 
-from uuid import uuid4
-
 import pytest
 
 from lykke.application.repositories import MessageRepositoryReadOnlyProtocol
-from lykke.domain.entities import UserEntity
-from lykke.domain.value_objects.user import UserSetting
 from tests.support.dobles import (
     create_auth_token_repo_double,
     create_brain_dump_repo_double,
@@ -145,24 +141,6 @@ def mock_web_push_gateway():
 def mock_pubsub_gateway():
     """Mocked PubSubGatewayProtocol for unit tests."""
     return create_pubsub_gateway_double()
-
-
-# Test user UUID fixture
-@pytest.fixture
-def test_user_id():
-    """Test user UUID for unit tests."""
-    return uuid4()
-
-
-# Test user fixture
-@pytest.fixture
-def test_user(test_user_id):
-    """Test user entity for unit tests."""
-    return UserEntity(
-        id=test_user_id,
-        name="Test",
-        settings=UserSetting(template_defaults=["default"] * 7),
-    )
 
 
 # UnitOfWork fixtures

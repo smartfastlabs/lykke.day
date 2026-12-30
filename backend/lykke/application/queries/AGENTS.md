@@ -33,9 +33,7 @@ Queries follow a pattern with a `Query` dataclass and handler class extending `B
 from dataclasses import dataclass
 from datetime import date
 
-from lykke.application.handler_factory_protocols import ReadOnlyRepositoryFactoryProtocol
 from lykke.application.queries.base import BaseQueryHandler, Query
-from lykke.domain.entities import UserEntity
 from lykke.domain import value_objects
 
 
@@ -58,8 +56,7 @@ class GetDayContextHandler(BaseQueryHandler[GetDayContextQuery, value_objects.Da
         tasks = await self.task_ro_repo.search(
             value_objects.TaskQuery(date=query.date)
         )
-        # self.user is always available on BaseHandler
-        day_id = DayEntity.id_from_date_and_user(query.date, self.user.id)
+        day_id = DayEntity.id_from_date(query.date)
         day = await self.day_ro_repo.get(day_id)
         return value_objects.DayContext(day=day, tasks=tasks)
 ```
@@ -126,7 +123,7 @@ class GetDayContextHandler(BaseQueryHandler[GetDayContextQuery, DayContext]):
 
 ```python
 # Wrong - using UoW for reads
-async with self._uow_factory.create(self.user) as uow:
+async with self._uow_factory.create() as uow:
     tasks = await uow.task_ro_repo.search(query)
 
 # Right - using ro_repo properties
@@ -172,10 +169,10 @@ class NoisyHandler(BaseQueryHandler[Q, R]):
     def __init__(
         self,
         *,
-        user: UserEntity,
-        repository_factory: ReadOnlyRepositoryFactoryProtocol,
+        settings: Settings,
+        repository_factory: ReadOnlyRepositoryFactory,
     ) -> None:
-        super().__init__(user=user, repository_factory=repository_factory)
+        super().__init__(settings=settings, repository_factory=repository_factory)
 
 # Right - no __init__ unless you have extra setup
 class CleanHandler(BaseQueryHandler[Q, R]):
@@ -219,15 +216,15 @@ Test query handlers with mocked read-only repositories:
 
 ```python
 @pytest.mark.asyncio
-async def test_get_day_context(mock_ro_repo_factory, test_user):
+async def test_get_day_context(mock_ro_repo_factory):
     """Test get_day_context query."""
     handler = GetDayContextHandler(
-        user=test_user,
+        settings=Settings(),
         repository_factory=mock_ro_repo_factory,
     )
 
-    # Handler creates repos via factory.create(user)
-    allow(mock_ro_repo_factory).create(test_user).and_return(mock_ro_repos)
+    # Handler creates repos via factory.create()
+    allow(mock_ro_repo_factory).create().and_return(mock_ro_repos)
     allow(mock_ro_repos.task_ro_repo).search(...).and_return([task1, task2])
     allow(mock_ro_repos.day_ro_repo).get(...).and_return(day)
 

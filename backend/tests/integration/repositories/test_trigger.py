@@ -6,14 +6,12 @@ import pytest
 
 from lykke.core.exceptions import NotFoundError
 from lykke.domain.entities import TacticEntity, TriggerEntity
-from lykke.infrastructure.repositories import TriggerRepository
 
 
 @pytest.mark.asyncio
-async def test_get(trigger_repo, test_user):
+async def test_get(trigger_repo):
     """Test getting a trigger by ID."""
     trigger = TriggerEntity(
-        user_id=test_user.id,
         name="Anxiety Attack",
         description="Sudden anxiety spike",
     )
@@ -33,10 +31,9 @@ async def test_get_not_found(trigger_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(trigger_repo, test_user):
+async def test_put(trigger_repo):
     """Test creating a new trigger."""
     trigger = TriggerEntity(
-        user_id=test_user.id,
         name="Late",
         description="Running behind schedule",
     )
@@ -48,15 +45,13 @@ async def test_put(trigger_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_all(trigger_repo, test_user):
+async def test_all(trigger_repo):
     """Test getting all triggers."""
     trigger1 = TriggerEntity(
-        user_id=test_user.id,
         name="Work Stress",
         description="Overwhelmed by work",
     )
     trigger2 = TriggerEntity(
-        user_id=test_user.id,
         name="Can't Sleep",
         description="Trouble falling asleep",
     )
@@ -71,39 +66,19 @@ async def test_all(trigger_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_user_isolation(trigger_repo, test_user, create_test_user):
-    """Test that different users' triggers are properly isolated."""
-    trigger = TriggerEntity(
-        user_id=test_user.id,
-        name="Want to Drink",
-        description="Craving alcohol",
-    )
-    await trigger_repo.put(trigger)
-
-    user2 = await create_test_user()
-    trigger_repo2 = TriggerRepository(user=user2)
-
-    with pytest.raises(NotFoundError):
-        await trigger_repo2.get(trigger.id)
-
-
-@pytest.mark.asyncio
-async def test_set_and_list_tactics(trigger_repo, tactic_repo, test_user):
+async def test_set_and_list_tactics(trigger_repo, tactic_repo):
     """Test linking tactics to a trigger."""
     trigger = TriggerEntity(
-        user_id=test_user.id,
         name="Anxiety Attack",
         description="Sudden anxiety spike",
     )
     await trigger_repo.put(trigger)
 
     tactic1 = TacticEntity(
-        user_id=test_user.id,
         name="Box breathing",
         description="Inhale 4, hold 4, exhale 4, hold 4",
     )
     tactic2 = TacticEntity(
-        user_id=test_user.id,
         name="Guided meditation",
         description="Short calming meditation",
     )

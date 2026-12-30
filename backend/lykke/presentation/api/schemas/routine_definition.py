@@ -52,7 +52,6 @@ class RoutineDefinitionCreateSchema(BaseSchema):
 class RoutineDefinitionSchema(BaseEntitySchema):
     """API schema for RoutineDefinition entity."""
 
-    user_id: UUID
     name: str
     category: TaskCategory
     routine_definition_schedule: RecurrenceScheduleSchema

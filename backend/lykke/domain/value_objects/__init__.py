@@ -31,7 +31,6 @@ from .push import NotificationAction, NotificationPayload
 from .query import (
     AuthTokenQuery,
     BaseQuery,
-    BotPersonalityQuery,
     BrainDumpQuery,
     CalendarEntryQuery,
     CalendarEntrySeriesQuery,
@@ -61,6 +60,16 @@ from .routine_definition import (
     RoutineDefinitionTask,
     TimeWindow,
 )
+from .settings import (
+    CalendarEntryNotificationChannel,
+    CalendarEntryNotificationRule,
+    CalendarEntryNotificationSettings,
+    Credentials,
+    Settings,
+    SettingsUpdate,
+    StatusSignal,
+    StatusSignalGoal,
+)
 from .sync import CalendarSyncError
 from .task import (
     CalendarEntryAttendanceStatus,
@@ -80,7 +89,6 @@ from .time_block import (
 from .timing_status import TimingStatus, TimingStatusInfo
 from .update import (
     BaseUpdateObject,
-    BotPersonalityUpdateObject,
     CalendarEntrySeriesUpdateObject,
     CalendarEntryUpdateObject,
     CalendarUpdateObject,
@@ -95,19 +103,8 @@ from .update import (
     TaskUpdateObject,
     TimeBlockDefinitionUpdateObject,
     TriggerUpdateObject,
-    UserUpdateObject,
 )
 from .usecase_config import NotificationUseCaseConfig
-from .user import (
-    CalendarEntryNotificationChannel,
-    CalendarEntryNotificationRule,
-    CalendarEntryNotificationSettings,
-    StatusSignal,
-    StatusSignalGoal,
-    UserCredentials,
-    UserSetting,
-    UserSettingUpdate,
-)
 from .user_check_in import CheckInScoreStats, UserCheckInSource
 
 __all__ = [
@@ -123,8 +120,6 @@ __all__ = [
     "BaseResponseObject",
     "BaseUpdateObject",
     "BaseValueObject",
-    "BotPersonalityQuery",
-    "BotPersonalityUpdateObject",
     "BrainDumpQuery",
     "BrainDumpStatus",
     "BrainDumpType",
@@ -206,8 +201,7 @@ __all__ = [
     "UseCaseConfigQuery",
     "UserCheckInQuery",
     "UserCheckInSource",
-    "UserCredentials",
-    "UserSetting",
-    "UserSettingUpdate",
-    "UserUpdateObject",
+    "Credentials",
+    "Settings",
+    "SettingsUpdate",
 ]

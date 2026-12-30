@@ -1,7 +1,6 @@
 """Unit tests for DeviceSessionEntity."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
 
 import pytest
 
@@ -13,7 +12,7 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 def _session(last_seen_at: datetime = NOW) -> DeviceSessionEntity:
     return DeviceSessionEntity(
-        user_id=uuid4(), token_hash="hash", name="iPhone", last_seen_at=last_seen_at
+        token_hash="hash", name="iPhone", last_seen_at=last_seen_at
     )
 
 

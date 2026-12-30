@@ -14,8 +14,8 @@ from lykke.domain.entities import (
     DayTemplateEntity,
     TaskEntity,
     TimeBlockDefinitionEntity,
-    UserEntity,
 )
+from lykke.domain.value_objects import Settings
 from lykke.domain.value_objects.time_block import TimeBlockCategory, TimeBlockType
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
@@ -36,35 +36,31 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
-def _make_user(user_id):
-    return UserEntity(id=user_id, name="Test")
+def _make_settings():
+    return Settings(name="Test")
 
 
 @pytest.mark.asyncio
 async def test_schedule_day_creates_day_and_tasks():
     """Verify schedule_day creates day and tasks."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     # Create test data
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     tasks = [
         TaskEntity(
             id=uuid4(),
-            user_id=user_id,
             scheduled_date=task_date,
             name="Task 1",
             status=value_objects.TaskStatus.READY,
@@ -74,7 +70,6 @@ async def test_schedule_day_creates_day_and_tasks():
         ),
         TaskEntity(
             id=uuid4(),
-            user_id=user_id,
             scheduled_date=task_date,
             name="Task 2",
             status=value_objects.TaskStatus.READY,
@@ -123,7 +118,7 @@ async def test_schedule_day_creates_day_and_tasks():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -136,7 +131,6 @@ async def test_schedule_day_creates_day_and_tasks():
 
     # Assert
     assert result.day.date == task_date
-    assert result.day.user_id == user_id
     assert result.day.status == value_objects.DayStatus.SCHEDULED
     assert len(result.tasks) == 2
 
@@ -153,21 +147,18 @@ async def test_schedule_day_creates_day_and_tasks():
 @pytest.mark.asyncio
 async def test_schedule_day_returns_existing_day_without_creating():
     """Verify schedule_day returns existing day without creating tasks."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
     tasks = [
         TaskEntity(
             id=uuid4(),
-            user_id=user_id,
             scheduled_date=task_date,
             name="Task 1",
             status=value_objects.TaskStatus.READY,
@@ -182,7 +173,7 @@ async def test_schedule_day_returns_existing_day_without_creating():
     allow(day_template_repo).search_one.and_return(template)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     task_repo = create_task_repo_double()
@@ -221,7 +212,7 @@ async def test_schedule_day_returns_existing_day_without_creating():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -241,17 +232,15 @@ async def test_schedule_day_returns_existing_day_without_creating():
 @pytest.mark.asyncio
 async def test_schedule_day_deletes_existing_tasks():
     """Verify schedule_day deletes existing tasks for the date."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     # Setup repositories
     day_template_repo = create_day_template_repo_double()
@@ -297,7 +286,7 @@ async def test_schedule_day_deletes_existing_tasks():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -319,18 +308,16 @@ async def test_schedule_day_deletes_existing_tasks():
 @pytest.mark.asyncio
 async def test_schedule_day_raises_error_if_no_template():
     """Verify schedule_day raises error if day has no template."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
     # Create day without template
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
     day.template = None  # Remove template
 
     day_template_repo = create_day_template_repo_double()
@@ -376,7 +363,7 @@ async def test_schedule_day_raises_error_if_no_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -392,17 +379,15 @@ async def test_schedule_day_raises_error_if_no_template():
 @pytest.mark.asyncio
 async def test_schedule_day_uses_template_id_if_provided():
     """Verify schedule_day uses provided template_id."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     day_template_repo = create_day_template_repo_double()
     allow(day_template_repo).get.and_return(template)
@@ -447,7 +432,7 @@ async def test_schedule_day_uses_template_id_if_provided():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -465,14 +450,12 @@ async def test_schedule_day_uses_template_id_if_provided():
 @pytest.mark.asyncio
 async def test_schedule_day_copies_timeblocks_from_template():
     """Verify schedule_day copies timeblocks from the day template to the day."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     # Create a time block definition
     time_block_def_id = uuid4()
     time_block_def = TimeBlockDefinitionEntity(
         id=time_block_def_id,
-        user_id=user_id,
         name="Work Block",
         description="Focused work time",
         type=TimeBlockType.WORK,
@@ -481,7 +464,6 @@ async def test_schedule_day_copies_timeblocks_from_template():
 
     # Create template with timeblocks
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[
@@ -500,7 +482,7 @@ async def test_schedule_day_copies_timeblocks_from_template():
         ],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     # Setup repositories
     day_template_repo = create_day_template_repo_double()
@@ -553,7 +535,7 @@ async def test_schedule_day_copies_timeblocks_from_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -593,12 +575,10 @@ async def test_schedule_day_copies_timeblocks_from_template():
 @pytest.mark.asyncio
 async def test_schedule_day_copies_high_level_plan_from_template():
     """Verify schedule_day copies high_level_plan (including intentions) from template to day."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     # Create template with high_level_plan including intentions
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
@@ -609,7 +589,7 @@ async def test_schedule_day_copies_high_level_plan_from_template():
         ),
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     # Setup repositories
     day_template_repo = create_day_template_repo_double()
@@ -655,7 +635,7 @@ async def test_schedule_day_copies_high_level_plan_from_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -684,11 +664,9 @@ async def test_schedule_day_copies_high_level_plan_from_template():
 @pytest.mark.asyncio
 async def test_schedule_day_copies_alarms_from_template():
     """Verify schedule_day copies alarms from the day template to the day."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
@@ -703,7 +681,7 @@ async def test_schedule_day_copies_alarms_from_template():
         ],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     day_template_repo = create_day_template_repo_double()
     allow(day_template_repo).get.and_return(template)
@@ -748,7 +726,7 @@ async def test_schedule_day_copies_alarms_from_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        user=_make_user(user_id),
+        settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

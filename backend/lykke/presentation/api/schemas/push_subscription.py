@@ -9,7 +9,6 @@ from .base import BaseEntitySchema, BaseSchema
 class PushSubscriptionSchema(BaseEntitySchema):
     """API schema for PushSubscription entity."""
 
-    user_id: UUID
     device_name: str | None = None
     endpoint: str
     p256dh: str

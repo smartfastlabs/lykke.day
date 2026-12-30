@@ -63,7 +63,6 @@ class WebSocketConnectionAckSchema(BaseSchema):
     """Server → Client: Connection established successfully."""
 
     type: Literal["connection_ack"] = "connection_ack"
-    user_id: UUID
 
 
 class WebSocketSyncRequestSchema(BaseSchema):
@@ -74,7 +73,7 @@ class WebSocketSyncRequestSchema(BaseSchema):
         None  # ISO format datetime - if provided, only return changes since this time
     )
     since_change_stream_id: str | None = (
-        None  # Redis stream id for entity change stream incremental sync
+        None  # Stream ID for entity change stream incremental sync
     )
     last_seen_domain_event_id: str | None = None
     partial_key: DayContextPartKey | None = None

@@ -5,12 +5,10 @@ from sqlalchemy.sql import Select
 from lykke.domain.entities import AuthTokenEntity
 from lykke.infrastructure.database.tables import auth_tokens_tbl
 
-from .base import AuthTokenQuery, UserScopedBaseRepository
+from .base import AuthTokenQuery, BaseRepository
 
 
-class AuthTokenRepository(UserScopedBaseRepository[AuthTokenEntity, AuthTokenQuery]):
-    """AuthTokenRepository is user-scoped to the current user."""
-
+class AuthTokenRepository(BaseRepository[AuthTokenEntity, AuthTokenQuery]):
     Object = AuthTokenEntity
     table = auth_tokens_tbl
     QueryClass = AuthTokenQuery
@@ -29,7 +27,6 @@ class AuthTokenRepository(UserScopedBaseRepository[AuthTokenEntity, AuthTokenQue
         """Convert an AuthToken entity to a database row dict."""
         row: dict[str, Any] = {
             "id": auth_token.id,
-            "user_id": auth_token.user_id,
             "platform": auth_token.platform,
             "token": auth_token.token,
             "refresh_token": auth_token.refresh_token,
@@ -40,7 +37,7 @@ class AuthTokenRepository(UserScopedBaseRepository[AuthTokenEntity, AuthTokenQue
             "created_at": auth_token.created_at,
         }
 
-        # Handle JSONB fields
+        # Handle JSON fields
         if auth_token.scopes:
             row["scopes"] = auth_token.scopes
 

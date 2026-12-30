@@ -5,7 +5,7 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_create_task_definition(authenticated_client) -> None:
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     response = client.post(
         "/task-definitions/create",
@@ -14,4 +14,3 @@ async def test_create_task_definition(authenticated_client) -> None:
 
     assert response.status_code == 201
     assert response.json()["name"] == "Dishes"
-    assert response.json()["user_id"] == str(user.id)

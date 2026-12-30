@@ -1,7 +1,6 @@
 """Protocol for signing in to Google from the machine Lykke runs on."""
 
 from typing import Any, Protocol
-from uuid import UUID
 
 from lykke.domain.entities import AuthTokenEntity
 
@@ -17,9 +16,7 @@ class GoogleSignInGatewayProtocol(Protocol):
         """Save a Google client, replacing any earlier one."""
         ...
 
-    async def sign_in(
-        self, user_id: UUID, *, open_browser: bool, port: int
-    ) -> AuthTokenEntity:
+    async def sign_in(self, *, open_browser: bool, port: int) -> AuthTokenEntity:
         """Let the owner sign in with their browser, and return what Google grants.
 
         Raises:

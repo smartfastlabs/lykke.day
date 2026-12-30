@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date as dt_date, timedelta
+from datetime import date as dt_date, datetime, timedelta
 from uuid import UUID
 
 from lykke.application.commands.base import BaseCommandHandler, Command
@@ -12,7 +12,7 @@ from lykke.application.repositories import (
 )
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.domain import value_objects
-from lykke.domain.entities import RoutineEntity, TaskEntity
+from lykke.domain.entities import TaskEntity
 from lykke.domain.events.timing_status_events import (
     RoutineTimingStatusChangedEvent,
     TaskTimingStatusChangedEvent,
@@ -25,7 +25,8 @@ class EvaluateTimingStatusCommand(Command):
     """Command to evaluate and emit timing status changes for today."""
 
     date: dt_date | None = None
-    poll_interval_seconds: int = 60
+    # When this was last checked. By default, a minute ago.
+    since: datetime | None = None
 
 
 class EvaluateTimingStatusHandler(
@@ -38,14 +39,13 @@ class EvaluateTimingStatusHandler(
 
     async def handle(self, command: EvaluateTimingStatusCommand) -> None:
         async with self.new_uow() as uow:
-            try:
-                user = self.user
-                user_timezone = user.settings.timezone if user.settings else None
-            except Exception:
-                user_timezone = None
-
+            user_timezone = self.settings.timezone
             now = get_current_datetime_in_timezone(user_timezone)
-            previous_time = now - timedelta(seconds=command.poll_interval_seconds)
+            previous_time = (
+                command.since.astimezone(now.tzinfo)
+                if command.since
+                else now - timedelta(minutes=1)
+            )
             target_date = command.date or get_current_date(user_timezone)
 
             tasks = await self.task_ro_repo.search(
@@ -74,7 +74,6 @@ class EvaluateTimingStatusHandler(
                     continue
 
                 task_event = TaskTimingStatusChangedEvent(
-                    user_id=self.user.id,
                     task_id=task.id,
                     old_timing_status=previous_status.status,
                     new_timing_status=current_status.status,
@@ -110,7 +109,6 @@ class EvaluateTimingStatusHandler(
                     continue
 
                 routine_event = RoutineTimingStatusChangedEvent(
-                    user_id=self.user.id,
                     routine_id=routine.id,
                     old_timing_status=previous_status.status,
                     new_timing_status=current_status.status,

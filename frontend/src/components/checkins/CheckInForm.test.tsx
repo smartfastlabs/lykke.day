@@ -7,17 +7,15 @@ const addSuccess = vi.fn();
 
 vi.mock("@/providers/auth", () => ({
   useAuth: () => ({
-    user: () => ({
-      settings: {
-        status_signals: [
-          {
-            name: "Energy",
-            slug: "energy",
-            description: "Current energy",
-            goal: { text: "", value: null },
-          },
-        ],
-      },
+    settings: () => ({
+      status_signals: [
+        {
+          name: "Energy",
+          slug: "energy",
+          description: "Current energy",
+          goal: { text: "", value: null },
+        },
+      ],
     }),
   }),
 }));

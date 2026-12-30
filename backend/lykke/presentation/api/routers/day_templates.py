@@ -28,7 +28,6 @@ from lykke.application.queries.day_template import (
     SearchDayTemplatesQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.presentation.api.schemas import (
     DayTemplateCreateSchema,
@@ -45,7 +44,6 @@ from .dependencies.factories import (
     create_command_handler,
     create_query_handler,
 )
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -83,7 +81,6 @@ async def search_day_templates(
 )
 async def create_day_template(
     day_template_data: DayTemplateCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[
         CreateDayTemplateHandler, Depends(create_command_handler(CreateDayTemplateHandler))
     ],
@@ -105,7 +102,6 @@ async def create_day_template(
     ]
 
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug=day_template_data.slug,
         start_time=day_template_data.start_time,
         end_time=day_template_data.end_time,

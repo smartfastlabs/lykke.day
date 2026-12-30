@@ -1,7 +1,6 @@
 """Unit tests for CreateAdhocTaskHandler."""
 
 from datetime import date as dt_date, time as dt_time
-from uuid import uuid4
 
 import pytest
 from dobles import allow
@@ -11,7 +10,8 @@ from lykke.application.commands.task import (
     CreateAdhocTaskHandler,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import DayEntity, DayTemplateEntity, UserEntity
+from lykke.domain.entities import DayEntity, DayTemplateEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_day_repo_double,
@@ -27,26 +27,23 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_create_adhoc_task_sets_adhoc_fields():
     """Verify adhoc task uses ADHOC type and ONCE frequency."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     day_template_repo = create_day_template_repo_double()
@@ -72,9 +69,9 @@ async def test_create_adhoc_task_sets_adhoc_fields():
         calendar_entry_repo=calendar_entry_repo,
     )
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = CreateAdhocTaskHandler(
-        user=user,
+        settings=settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -105,18 +102,16 @@ async def test_create_adhoc_task_sets_adhoc_fields():
 @pytest.mark.asyncio
 async def test_create_adhoc_task_with_reminder_type():
     """Verify creating a reminder task uses REMINDER type."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     day_template_repo = create_day_template_repo_double()
@@ -142,9 +137,9 @@ async def test_create_adhoc_task_with_reminder_type():
         calendar_entry_repo=calendar_entry_repo,
     )
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = CreateAdhocTaskHandler(
-        user=user,
+        settings=settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

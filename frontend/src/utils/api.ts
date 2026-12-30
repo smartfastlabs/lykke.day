@@ -29,9 +29,9 @@ import {
 } from "@/types/api";
 import type {
   BasePersonalityOption,
-  CurrentUser,
-  UserProfileUpdate,
-} from "@/types/api/user";
+  Settings,
+  SettingsUpdate,
+} from "@/types/api/settings";
 import type {
   ApiResponse,
   ApiError,
@@ -423,10 +423,11 @@ export const dayAPI = {
     }),
 };
 
-export const authAPI = {
-  me: async (): Promise<CurrentUser | null> => {
+export const settingsAPI = {
+  /** The settings, or null if this device isn't signed in. */
+  get: async (): Promise<Settings | null> => {
     try {
-      return await fetchData<CurrentUser>("/api/me", {
+      return await fetchData<Settings>("/api/settings", {
         suppressAuthRedirect: true,
         suppressError: true,
       });
@@ -438,6 +439,15 @@ export const authAPI = {
     }
   },
 
+  /** Change the settings that are given, and leave the rest alone. */
+  update: (changes: SettingsUpdate): Promise<Settings> =>
+    fetchData<Settings>("/api/settings", {
+      method: "PUT",
+      body: JSON.stringify(changes),
+    }),
+};
+
+export const authAPI = {
   login: async (password: string): Promise<void> => {
     const response = await fetch("/api/auth/login", {
       method: "POST",
@@ -466,13 +476,6 @@ export const authAPI = {
     if (!response.ok && response.status !== 401) {
       throw new ApiRequestError("Logout failed", response.status);
     }
-  },
-
-  updateProfile: async (payload: UserProfileUpdate): Promise<CurrentUser> => {
-    return fetchData<CurrentUser>("/api/me", {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    });
   },
 
   getLLMSystemPromptPreview: (): Promise<{ rendered_prompt: string }> =>

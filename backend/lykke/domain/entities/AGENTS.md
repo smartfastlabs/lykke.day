@@ -20,7 +20,6 @@ from lykke.domain.events.task_events import TaskUpdatedEvent
 @dataclass(kw_only=True)
 class TaskEntity(BaseEntityObject[TaskUpdateObject, TaskUpdatedEvent]):
     id: UUID = field(default_factory=uuid4)
-    user_id: UUID
     name: str
     status: TaskStatus
     # ... other fields
@@ -94,7 +93,6 @@ Entities emit domain events through methods on `BaseEntityObject`:
 
 ```python
 task = TaskEntity(
-    user_id=user_id,
     scheduled_date=date(2025, 1, 1),
     name="Complete project",
     status=TaskStatus.NOT_STARTED,
@@ -138,10 +136,10 @@ def mark_pending(self) -> TaskStatus:
 
 ```python
 # Auto-generate ID
-task = TaskEntity(user_id=..., name=..., ...)
+task = TaskEntity(name=..., ...)
 
 # Explicit ID (useful for testing or when ID comes from external source)
-task = TaskEntity(id=existing_id, user_id=..., name=..., ...)
+task = TaskEntity(id=existing_id, name=..., ...)
 ```
 
 ### 2. Domain Events Are Collected, Not Dispatched
@@ -240,14 +238,12 @@ Entities often have factory methods for common creation patterns:
 def create_for_date(
     cls,
     date: dt_date,
-    user_id: UUID,
     template: DayTemplateEntity,
 ) -> "DayEntity":
     """Create a Day entity for a specific date."""
-    day_id = cls.id_from_date_and_user(date, user_id)
+    day_id = cls.id_from_date(date)
     return cls(
         id=day_id,
-        user_id=user_id,
         date=date,
         template=template,
         ...
@@ -260,9 +256,9 @@ Static methods for generating IDs:
 
 ```python
 @staticmethod
-def id_from_date_and_user(date: dt_date, user_id: UUID) -> UUID:
-    """Generate a deterministic ID from date and user."""
-    return uuid5(user_id, str(date))
+def id_from_date(date: dt_date) -> UUID:
+    """Generate a deterministic ID from the date."""
+    return uuid5(NAMESPACE, date.isoformat())
 ```
 
 ### Status Transitions

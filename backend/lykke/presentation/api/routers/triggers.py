@@ -24,7 +24,7 @@ from lykke.application.queries.trigger import (
     SearchTriggersQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import TriggerEntity, UserEntity
+from lykke.domain.entities import TriggerEntity
 from lykke.infrastructure.data.default_triggers import DEFAULT_TRIGGERS
 from lykke.presentation.api.schemas import (
     PagedResponseSchema,
@@ -41,7 +41,6 @@ from lykke.presentation.api.schemas.mappers import (
 )
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -59,7 +58,6 @@ async def list_default_triggers() -> list[TriggerCreateSchema]:
     status_code=status.HTTP_201_CREATED,
 )
 async def import_default_triggers(
-    user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[SearchTriggersHandler, Depends(create_query_handler(SearchTriggersHandler))],
     command_handler: Annotated[CreateTriggerHandler, Depends(create_command_handler(CreateTriggerHandler))],
 ) -> list[TriggerSchema]:
@@ -72,7 +70,6 @@ async def import_default_triggers(
         if entry["name"] in existing_names:
             continue
         trigger = TriggerEntity(
-            user_id=user.id,
             name=entry["name"],
             description=entry["description"],
         )
@@ -110,12 +107,10 @@ async def search_triggers(
 )
 async def create_trigger(
     trigger_data: TriggerCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[CreateTriggerHandler, Depends(create_command_handler(CreateTriggerHandler))],
 ) -> TriggerSchema:
     """Create a new trigger."""
     trigger = TriggerEntity(
-        user_id=user.id,
         name=trigger_data.name,
         description=trigger_data.description,
     )

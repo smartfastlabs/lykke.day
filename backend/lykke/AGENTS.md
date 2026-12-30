@@ -9,18 +9,19 @@ This guide reflects the current event model in the codebase.
 - Domain events are dataclasses extending `DomainEvent` (`domain/events/base.py`)
 - Events are emitted by entities and collected by `SqlAlchemyUnitOfWork`
 - Handlers run **before commit** via `send_domain_events()`
-- All events include `user_id` and `occurred_at`
+- All events include `occurred_at`
 
-### 2) Redis PubSub domain-events channel (post-commit)
+### 2) `domain-events` channel and stream (post-commit)
 
-- After a successful commit, UoW publishes serialized domain events to:
-  - `domain-events:{user_id}` channel
-  - `latest-domain-event` user stream (maxlen 1)
-- This happens in `SqlAlchemyUnitOfWork._broadcast_domain_events_to_redis`
+- After a successful commit, UoW publishes serialized domain events to both
+- The channel is for whoever is listening right now; the stream is to catch up from
+- They are in memory (`InMemoryPubSubGateway`), so a restart empties them
+- Events with `is_broadcast = False` stay inside the backend
+- This happens in `SqlAlchemyUnitOfWork._broadcast_domain_events`
 
-### 3) Redis entity-changes stream (post-commit incremental sync)
+### 3) `entity-changes` stream (post-commit incremental sync)
 
-- UoW emits entity change records to `entity-changes` stream per user
+- UoW emits entity change records to the `entity-changes` stream
 - Used for websocket incremental sync and "since stream id" flows
 - Includes: `change_type`, `entity_type`, `entity_id`, `entity_date`, `entity_patch`, timestamps
 
@@ -44,18 +45,18 @@ Do not introduce new dependencies on removed audit log primitives.
 4. UoW dispatches events to handlers (**before commit**)
 5. DB transaction commits
 6. UoW publishes:
-   - domain events (PubSub + latest-domain-event stream)
+   - domain events (`domain-events` channel and stream)
    - entity changes (`entity-changes` stream)
 
 ## Handler Rules
 
 - Handlers extend `DomainEventHandler`
-- Handler instances are created per user from `event.user_id`
+- A handler instance is created for each event, with the current settings
 - Handler constructor uses:
-  - `user: UserEntity`
-  - `repository_factory: ReadOnlyRepositoryFactoryProtocol`
+  - `settings: Settings`
+  - `repository_factory: ReadOnlyRepositoryFactory`
   - optional `uow_factory: UnitOfWorkFactory`
-- If handler opens UoW, use `self._uow_factory.create(self.user)`
+- If handler opens UoW, use `self._uow_factory.create()`
 
 ## WebSocket Guidance
 
@@ -73,6 +74,6 @@ Do not introduce new dependencies on removed audit log primitives.
 
 - **Do:** model business occurrences as `DomainEvent`
 - **Do:** keep handler work transactional and fast
-- **Do:** use Redis streams/channels for post-commit real-time sync
+- **Do:** use the streams and channels for post-commit real-time sync
 - **Don't:** query audit logs for business logic
 - **Don't:** add back audit-log-specific repositories/entities unless architecture changes

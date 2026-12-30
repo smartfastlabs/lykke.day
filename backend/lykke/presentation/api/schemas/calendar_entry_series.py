@@ -13,7 +13,6 @@ from .base import BaseEntitySchema, BaseSchema
 class CalendarEntrySeriesSchema(BaseEntitySchema):
     """API schema for CalendarEntrySeries entity."""
 
-    user_id: UUID
     calendar_id: UUID
     name: str
     platform_id: str

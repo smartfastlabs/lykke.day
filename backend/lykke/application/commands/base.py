@@ -14,7 +14,7 @@ from lykke.application.unit_of_work import (
     UnitOfWorkFactory,
     UnitOfWorkProtocol,
 )
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 
 # Command type and result type
 CommandT = TypeVar("CommandT", bound="Command")
@@ -44,7 +44,7 @@ class CommandHandler(ABC, Generic[CommandT, ResultT]):
     Example:
         class ScheduleDayHandler(CommandHandler[ScheduleDayCommand, DayContext]):
             async def handle(self, cmd: ScheduleDayCommand) -> DayContext:
-                async with self.uow_factory.create(cmd.user) as uow:
+                async with self.new_uow() as uow:
                     day = await self._create_day(uow, cmd)
                     day.schedule(template)
                     await uow.create(day)
@@ -78,7 +78,7 @@ class BaseCommandHandler(
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         uow_factory: UnitOfWorkFactory,
         command_factory: CommandHandlerFactoryProtocol | None = None,
         gateway_factory: GatewayFactoryProtocol | None = None,
@@ -86,7 +86,7 @@ class BaseCommandHandler(
     ) -> None:
         """Initialize the command handler with its dependencies."""
         super().__init__(
-            user,
+            settings,
             command_factory=command_factory,
             uow_factory=uow_factory,
             gateway_factory=gateway_factory,
@@ -94,13 +94,6 @@ class BaseCommandHandler(
         )
         self._uow_factory = uow_factory
 
-    def new_uow(self, user: UserEntity | None = None) -> UnitOfWorkProtocol:
-        """Create a new UnitOfWork instance.
-
-        Args:
-            user: Optional user entity. If not provided, uses self.user.
-
-        Returns:
-            A UnitOfWork context manager instance.
-        """
-        return self._uow_factory.create(user or self.user)
+    def new_uow(self) -> UnitOfWorkProtocol:
+        """Create a new UnitOfWork, to use as a context manager."""
+        return self._uow_factory.create()

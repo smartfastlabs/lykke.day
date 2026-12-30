@@ -9,9 +9,8 @@ from lykke.domain.entities import BrainDumpEntity
 
 
 @pytest.mark.asyncio
-async def test_brain_dump_put_round_trip(brain_dump_repo, test_user, test_date):
+async def test_brain_dump_put_round_trip(brain_dump_repo, test_date):
     item = BrainDumpEntity(
-        user_id=test_user.id,
         date=test_date,
         text="Remember to buy bread",
         status=value_objects.BrainDumpStatus.ACTIVE,
@@ -29,15 +28,13 @@ async def test_brain_dump_put_round_trip(brain_dump_repo, test_user, test_date):
 
 @pytest.mark.asyncio
 async def test_brain_dump_search_by_date(
-    brain_dump_repo, test_user, test_date, test_date_tomorrow
+    brain_dump_repo, test_date, test_date_tomorrow
 ):
     item_today = BrainDumpEntity(
-        user_id=test_user.id,
         date=test_date,
         text="Today item",
     )
     item_other = BrainDumpEntity(
-        user_id=test_user.id,
         date=test_date_tomorrow,
         text="Other day",
     )

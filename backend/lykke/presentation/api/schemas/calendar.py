@@ -22,7 +22,6 @@ class CalendarCreateSchema(BaseSchema):
 class CalendarSchema(CalendarCreateSchema, BaseEntitySchema):
     """API schema for Calendar entity."""
 
-    user_id: UUID
     sync_enabled: bool = False
     last_sync_at: datetime | None = None
     sync_error: CalendarSyncError | None = None

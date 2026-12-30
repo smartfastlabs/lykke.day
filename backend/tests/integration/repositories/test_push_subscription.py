@@ -6,15 +6,13 @@ import pytest
 
 from lykke.core.exceptions import NotFoundError
 from lykke.domain.entities import PushSubscriptionEntity
-from lykke.infrastructure.repositories import PushSubscriptionRepository
 
 
 @pytest.mark.asyncio
-async def test_get(push_subscription_repo, test_user):
+async def test_get(push_subscription_repo):
     """Test getting a push subscription by ID."""
     subscription = PushSubscriptionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         device_name="Test Device",
         endpoint="https://example.com/push",
         p256dh="p256dh_key",
@@ -36,11 +34,10 @@ async def test_get_not_found(push_subscription_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(push_subscription_repo, test_user):
+async def test_put(push_subscription_repo):
     """Test creating a new push subscription."""
     subscription = PushSubscriptionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         device_name="New Device",
         endpoint="https://example.com/push",
         p256dh="p256dh_key",
@@ -54,11 +51,10 @@ async def test_put(push_subscription_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_all(push_subscription_repo, test_user):
+async def test_all(push_subscription_repo):
     """Test getting all push subscriptions."""
     sub1 = PushSubscriptionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         device_name="Device 1",
         endpoint="https://example.com/push1",
         p256dh="p256dh_key1",
@@ -66,7 +62,6 @@ async def test_all(push_subscription_repo, test_user):
     )
     sub2 = PushSubscriptionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         device_name="Device 2",
         endpoint="https://example.com/push2",
         p256dh="p256dh_key2",
@@ -80,25 +75,3 @@ async def test_all(push_subscription_repo, test_user):
     sub_ids = [s.id for s in all_subs]
     assert sub1.id in sub_ids
     assert sub2.id in sub_ids
-
-
-@pytest.mark.asyncio
-async def test_user_isolation(push_subscription_repo, test_user, create_test_user):
-    """Test that different users' push subscriptions are properly isolated."""
-    subscription = PushSubscriptionEntity(
-        id=uuid4(),
-        user_id=test_user.id,
-        device_name="User1 Device",
-        endpoint="https://example.com/push",
-        p256dh="p256dh_key",
-        auth="auth_key",
-    )
-    await push_subscription_repo.put(subscription)
-
-    # Create another user
-    user2 = await create_test_user()
-    push_subscription_repo2 = PushSubscriptionRepository(user=user2)
-
-    # User2 should not see user1's subscription
-    with pytest.raises(NotFoundError):
-        await push_subscription_repo2.get(subscription.id)

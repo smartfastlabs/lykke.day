@@ -15,7 +15,6 @@ from lykke.domain.value_objects import (
 
 def _build_task(*, scheduled_date: date, time_window: TimeWindow) -> TaskEntity:
     return TaskEntity(
-        user_id=uuid4(),
         scheduled_date=scheduled_date,
         name="Test Task",
         status=TaskStatus.NOT_STARTED,
@@ -104,7 +103,6 @@ def test_routine_timing_status_inactive_when_task_upcoming() -> None:
     now = datetime(2025, 1, 1, 9, 40, tzinfo=UTC)
     routine_definition_id = uuid4()
     routine = RoutineEntity(
-        user_id=uuid4(),
         date=now.date(),
         routine_definition_id=routine_definition_id,
         name="Morning",

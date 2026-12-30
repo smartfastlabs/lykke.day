@@ -63,7 +63,6 @@ class UserStatusUseCaseHandler(
         generated = self._normalize_assessment(result.assessment)
 
         entity = UserCheckInEntity(
-            user_id=self.user.id,
             source=value_objects.UserCheckInSource.LLM_USE_CASE,
             source_name=self.template_usecase,
             source_metadata={
@@ -79,7 +78,7 @@ class UserStatusUseCaseHandler(
             await uow.create(entity)
 
         logger.info(
-            f"Persisted {self.template_usecase} check-in for user {self.user.id}"
+            f"Persisted {self.template_usecase} check-in"
         )
 
     async def build_prompt_input(self, date: dt_date) -> UseCasePromptInput:
@@ -129,7 +128,7 @@ class UserStatusUseCaseHandler(
         return cleaned
 
     def _status_signals_for_prompt(self) -> list[dict[str, object]]:
-        if not self.user.settings or not self.user.settings.status_signals:
+        if not self.settings.status_signals:
             return []
         return [
             {
@@ -141,7 +140,7 @@ class UserStatusUseCaseHandler(
                     "value": signal.goal.value,
                 },
             }
-            for signal in self.user.settings.status_signals
+            for signal in self.settings.status_signals
         ]
 
     def _normalize_assessment(self, assessment: object) -> GeneratedUserStatusCheckIn:

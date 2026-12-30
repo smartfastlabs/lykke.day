@@ -1,6 +1,5 @@
 from .auth_token import AuthTokenEntity
 from .base import BaseEntityObject, BaseObject
-from .bot_personality import BotPersonalityEntity
 from .brain_dump import BrainDumpEntity
 from .calendar import CalendarEntity
 from .calendar_entry import CalendarEntryEntity
@@ -21,14 +20,12 @@ from .task_definition import TaskDefinitionEntity
 from .time_block_definition import TimeBlockDefinitionEntity
 from .trigger import TriggerEntity
 from .usecase_config import UseCaseConfigEntity
-from .user import UserEntity
 from .user_check_in import UserCheckInEntity
 
 __all__ = [
     "AuthTokenEntity",
     "BaseEntityObject",
     "BaseObject",
-    "BotPersonalityEntity",
     "BrainDumpEntity",
     "CalendarEntity",
     "CalendarEntryEntity",
@@ -50,5 +47,4 @@ __all__ = [
     "TriggerEntity",
     "UseCaseConfigEntity",
     "UserCheckInEntity",
-    "UserEntity",
 ]

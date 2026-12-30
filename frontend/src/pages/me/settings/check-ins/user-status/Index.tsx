@@ -9,12 +9,12 @@ import {
 import UseCaseConfigPageLayout from "@/components/settings/UseCaseConfigPageLayout";
 import { globalNotifications } from "@/providers/notifications";
 import type {
-  CurrentUser,
+  Settings,
   LLMRunResultSnapshot,
   StatusSignal,
   UserStatusCheckInPreview,
 } from "@/types/api";
-import { authAPI, usecaseConfigAPI } from "@/utils/api";
+import { settingsAPI, usecaseConfigAPI } from "@/utils/api";
 
 const USER_STATUS_USECASE = "user_status_use_case";
 const DEFAULT_USER_STATUS_SIGNALS: StatusSignal[] = [
@@ -169,8 +169,8 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
       user_amendments: [],
     }),
   );
-  const [currentUser, { refetch: refetchCurrentUser }] = createResource<CurrentUser | null>(
-    () => authAPI.me(),
+  const [settings, { refetch: refetchSettings }] = createResource<Settings | null>(
+    () => settingsAPI.get(),
   );
   const [snapshotPreview, { refetch: refetchSnapshotPreview }] =
     createResource<LLMRunResultSnapshot | null>(() =>
@@ -213,9 +213,9 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
   });
 
   createEffect(() => {
-    const userData = currentUser();
-    if (!userData) return;
-    setStatusSignals(normalizeStatusSignals(userData.settings?.status_signals));
+    const current = settings();
+    if (!current) return;
+    setStatusSignals(normalizeStatusSignals(current.status_signals));
   });
 
   const addStatusSignal = () => {
@@ -263,10 +263,8 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
     setError("");
     try {
       const wasConfigured = isConfigured();
-      await authAPI.updateProfile({
-        settings: {
-          status_signals: sanitizedStatusSignals(),
-        },
+      await settingsAPI.update({
+        status_signals: sanitizedStatusSignals(),
       });
       const updated = await usecaseConfigAPI.updateConfigForUseCase(
         USER_STATUS_USECASE,
@@ -275,7 +273,7 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
         },
       );
       mutate({ config: updated, exists: true });
-      await refetchCurrentUser();
+      await refetchSettings();
       setIsConfigured(true);
       refetchSnapshotPreview();
       globalNotifications.addSuccess(

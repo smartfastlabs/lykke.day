@@ -5,23 +5,23 @@ import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import SettingsPage from "@/components/shared/SettingsPage";
 import { FormError, Input, Select } from "@/components/forms";
 import { useAuth } from "@/providers/auth";
-import { authAPI } from "@/utils/api";
+import { settingsAPI } from "@/utils/api";
 import { globalNotifications } from "@/providers/notifications";
 import type { AlarmPreset, AlarmType } from "@/types/api";
 
 const AlarmPresetsPage: Component = () => {
   const navigate = useNavigate();
-  const { user, refetch } = useAuth();
+  const { settings, refetch } = useAuth();
   const [presets, setPresets] = createStore<AlarmPreset[]>([]);
   const [isSaving, setIsSaving] = createSignal(false);
   const [error, setError] = createSignal("");
 
   createEffect(() => {
-    const current = user();
+    const current = settings();
     if (!current) {
       return;
     }
-    const existing = current.settings.alarm_presets ?? [];
+    const existing = current.alarm_presets ?? [];
     const normalized = existing.map((preset) => ({
       ...preset,
       id: preset.id ?? crypto.randomUUID(),
@@ -58,10 +58,8 @@ const AlarmPresetsPage: Component = () => {
         type: preset.type ?? "URL",
         url: preset.url?.trim() || "",
       }));
-      await authAPI.updateProfile({
-        settings: {
-          alarm_presets: payload,
-        },
+      await settingsAPI.update({
+        alarm_presets: payload,
       });
       await refetch();
       globalNotifications.addSuccess("Alarm presets updated.");

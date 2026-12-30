@@ -1,6 +1,6 @@
 # Presentation Layer Rules
 
-The Presentation layer is the HTTP API layer that translates between HTTP requests/responses and the application layer. It uses FastAPI for routing, request validation, and response serialization.
+The Presentation layer is how people and clocks reach Lykke: the HTTP API, the command line and the background jobs. The HTTP API translates between HTTP requests/responses and the application layer. It uses FastAPI for routing, request validation, and response serialization.
 
 ---
 
@@ -14,10 +14,9 @@ presentation/
 │   │   ├── days.py        # Day routes
 │   │   ├── day_templates.py # DayTemplate routes
 │   │   ├── dependencies/  # Dependency injection
-│   │   │   ├── commands/  # Command handler DI (when not using factory)
-│   │   │   ├── factories.py # query_handler_factory, command_handler_factory
-│   │   │   ├── services/  # Service DI functions
-│   │   │   └── user.py    # get_current_user, get_current_user_from_token
+│   │   │   ├── factories.py # create_query_handler, create_command_handler
+│   │   │   ├── services/  # get_current_settings, get_unit_of_work_factory, ...
+│   │   │   └── device.py  # authenticate_device
 │   │   └── ...
 │   └── schemas/           # Pydantic request/response models
 │       ├── base.py        # BaseSchema, BaseEntitySchema
@@ -25,10 +24,9 @@ presentation/
 │       ├── day.py         # DaySchema, DayUpdateSchema
 │       ├── mappers.py     # Functions to convert entities to schemas
 │       └── ...
-├── handler_factory.py     # QueryHandlerFactory, CommandHandlerFactory
-├── middlewares/           # HTTP middlewares
-└── workers/               # Background task workers (Taskiq)
-    └── tasks/             # Task definitions and registration
+├── background/            # Runs commands in the background and on a schedule
+├── cli/                   # Setup, password, devices and Google, on this machine only
+└── handler_factory.py     # QueryHandlerFactory, CommandHandlerFactory
 ```
 
 ---
@@ -62,13 +60,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from lykke.application.commands import UpdateDayCommand, UpdateDayHandler
-from lykke.domain.entities import UserEntity
 from lykke.domain.value_objects import DayUpdateObject
 from lykke.presentation.api.schemas import DaySchema, DayUpdateSchema
 from lykke.presentation.api.schemas.mappers import map_day_to_schema
 
 from .dependencies.factories import create_command_handler
-from .dependencies.user import get_current_user
 
 router = APIRouter()
 
@@ -77,7 +73,6 @@ router = APIRouter()
 async def update_day(
     day_id: UUID,
     update_data: DayUpdateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[
         UpdateDayHandler, Depends(create_command_handler(UpdateDayHandler))
     ],
@@ -133,7 +128,6 @@ from lykke.presentation.api.schemas.base import BaseEntitySchema, BaseSchema
 class DayTemplateSchema(BaseEntitySchema):
     """Schema for DayTemplate entity."""
     
-    user_id: UUID
     slug: str = Field(..., min_length=1, max_length=100)
     icon: str | None = None
     routine_ids: list[UUID] = Field(default_factory=list)
@@ -172,7 +166,6 @@ def map_task_to_schema(task: TaskEntity) -> TaskSchema:
     """Convert Task entity to Task schema."""
     return TaskSchema(
         id=task.id,
-        user_id=task.user_id,
         scheduled_date=task.scheduled_date,
         name=task.name,
         status=task.status,
@@ -201,10 +194,9 @@ Routers obtain command and query handlers via **dependency factories** that retu
 
 ### How It Works
 
-- **`create_query_handler(handler_class)`** – Returns a FastAPI dependency that builds `QueryHandlerFactory(user, ro_repo_factory)` and returns `factory.create(handler_class)`. Use for read-only handlers.
-- **`create_command_handler(handler_class)`** – Returns a dependency that builds `CommandHandlerFactory(user, ro_repo_factory, uow_factory)` and returns `factory.create(handler_class)`. Use for write handlers.
-- **WebSocket routes** – Use `create_query_handler_websocket(HandlerClass)` and `create_command_handler_websocket(HandlerClass)` (they use `get_current_user_from_token` and, for commands, `get_unit_of_work_factory_websocket`).
-- **Sign-in routes** – They run before there is a user, so `routers/auth.py` builds those handlers itself from `UnauthenticatedIdentityAccess` and the unit of work factory.
+- **`create_query_handler(handler_class)`** – Returns a FastAPI dependency that builds a `QueryHandlerFactory` and returns `factory.create(handler_class)`. Use for read-only handlers.
+- **`create_command_handler(handler_class)`** – Returns a dependency that builds a `CommandHandlerFactory` and returns `factory.create(handler_class)`. Use for write handlers.
+- **WebSocket routes** – Use the same functions.
 
 ### Query Handler
 
@@ -259,8 +251,8 @@ command_handler: Annotated[UpdateCalendarHandler, Depends(create_command_handler
 
 1. **Use the generic factories** – Use `Depends(create_query_handler(MyHandler))` or `Depends(create_command_handler(MyHandler))`; do not add custom `_get_*_handler` functions per handler type.
 2. **Inject the handler instance** – The dependency returns a wired handler; call `await handler.handle(command_or_query)` directly.
-3. **User is inside the factory** – The create_* functions pull `get_current_user` (or `get_current_user_from_token` for WebSockets) and build the handler with that user.
-4. **Custom wiring** – Handlers that need gateways or other handlers are registered in `handler_factory.py` with a provider function; most handlers use the default constructor wiring.
+3. **Settings are inside the factory** – The create_* functions load the current settings, which handlers have as `self.settings`.
+4. **Gateways and other handlers** – A handler declares them as typed class attributes. `handler_factory.py` knows how to make each gateway.
 
 ---
 
@@ -274,15 +266,12 @@ Defined in `presentation/api/routers/dependencies/factories.py`:
 
 - **`create_query_handler(handler_class)`** – Returns a dependency that yields a wired query handler for HTTP routes. Usage: `handler: Annotated[MyHandler, Depends(create_query_handler(MyHandler))]`.
 - **`create_command_handler(handler_class)`** – Returns a dependency that yields a wired command handler for HTTP routes.
-- **`create_query_handler_websocket(handler_class)`** / **`create_command_handler_websocket(handler_class)`** – Same for WebSocket routes (use `get_current_user_from_token` and, for commands, `get_unit_of_work_factory_websocket`).
-
-The same file still defines **`query_handler_factory`** and **`command_handler_factory`** for rare cases where a route needs the factory (e.g. building multiple handlers or unauthenticated flows that resolve user elsewhere). Prefer the `create_*_handler(HandlerClass)` pattern.
 
 ### Key Rules for Dependencies
 
 1. **Use generic handler factories** – Use `Depends(create_query_handler(MyHandler))` or `Depends(create_command_handler(MyHandler))`; avoid custom `def _get_*_handler(...)` per handler.
 2. **Use `Annotated` with `Depends()`** – Type annotations for dependency injection.
-3. **Get user from dependencies** – User is resolved inside the create_* functions via `get_current_user` or `get_current_user_from_token`.
+3. **Signing in is checked by the router** – `authenticate_device` guards every router that needs it, in `app.py`. Don't check it again in a route.
 
 ---
 
@@ -299,23 +288,18 @@ async def days_context_websocket(
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     day_context_handler: Annotated[
         GetDayContextHandler,
-        Depends(create_query_handler_websocket(GetDayContextHandler)),
+        Depends(create_query_handler(GetDayContextHandler)),
     ],
 ) -> None:
     """WebSocket endpoint for real-time DayContext sync."""
     await websocket.accept()
     
     try:
-        user_id = day_context_handler.user.id
-        
-        # Subscribe to user's domain-events channel
-        async with pubsub_gateway.subscribe_to_user_channel(
-            user_id=user_id, channel_type="domain-events"
-        ) as subscription:
+        async with pubsub_gateway.subscribe("domain-events") as subscription:
             # Handle client messages and real-time events
             ...
     except WebSocketDisconnect:
-        logger.info(f"WebSocket disconnected for user {user_id}")
+        logger.info("WebSocket disconnected")
 ```
 
 ---

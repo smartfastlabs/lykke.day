@@ -45,7 +45,7 @@ class RecordRoutineActionHandler(
         async with self.new_uow() as uow:
             routine = await self.routine_ro_repo.get(command.routine_id)
 
-            day_id = DayEntity.id_from_date_and_user(routine.date, self.user.id)
+            day_id = DayEntity.id_from_date(routine.date)
             day = await self.day_ro_repo.get(day_id)
 
             tasks = await self.task_ro_repo.search(

@@ -23,7 +23,6 @@ VALUE_OBJECTS = value_objects
 class DayTemplateEntity(
     BaseEntityObject[DayTemplateUpdateObject, "DayTemplateUpdatedEvent"]
 ):
-    user_id: UUID
     slug: str
     start_time: dt_time | None = None
     end_time: dt_time | None = None
@@ -35,18 +34,17 @@ class DayTemplateEntity(
     id: UUID = field(default=None, init=True)  # type: ignore[assignment]
 
     def __post_init__(self) -> None:
-        """Generate deterministic UUID5 based on slug and user_id."""
+        """Generate deterministic UUID5 based on the slug."""
         current_id = object.__getattribute__(self, "id")
         if current_id is None:
-            generated_id = self.id_from_slug_and_user(self.slug, self.user_id)
+            generated_id = self.id_from_slug(self.slug)
             object.__setattr__(self, "id", generated_id)
 
     @classmethod
-    def id_from_slug_and_user(cls, slug: str, user_id: UUID) -> UUID:
-        """Generate deterministic UUID5 from slug and user_id."""
+    def id_from_slug(cls, slug: str) -> UUID:
+        """Generate deterministic UUID5 from the slug."""
         namespace = uuid.uuid5(uuid.NAMESPACE_DNS, "lykke.day")
-        name = f"{user_id}:{slug}"
-        return uuid.uuid5(namespace, name)
+        return uuid.uuid5(namespace, slug)
 
     def _copy_with_routine_definition_ids(
         self, routine_definition_ids: list[UUID]
@@ -54,7 +52,6 @@ class DayTemplateEntity(
         """Return a copy of this day template with updated routine_definition_ids."""
         return DayTemplateEntity(
             id=self.id,
-            user_id=self.user_id,
             slug=self.slug,
             start_time=self.start_time,
             end_time=self.end_time,
@@ -78,7 +75,6 @@ class DayTemplateEntity(
                 update_object=DayTemplateUpdateObject(
                     routine_definition_ids=updated.routine_definition_ids
                 ),
-                user_id=self.user_id,
             )
         )
         return updated
@@ -98,7 +94,6 @@ class DayTemplateEntity(
                 update_object=DayTemplateUpdateObject(
                     routine_definition_ids=updated.routine_definition_ids
                 ),
-                user_id=self.user_id,
             )
         )
         return updated
@@ -109,7 +104,6 @@ class DayTemplateEntity(
         """Return a copy of this day template with updated time_blocks."""
         return DayTemplateEntity(
             id=self.id,
-            user_id=self.user_id,
             slug=self.slug,
             start_time=self.start_time,
             end_time=self.end_time,
@@ -138,7 +132,6 @@ class DayTemplateEntity(
                 update_object=DayTemplateUpdateObject(
                     time_blocks=updated.time_blocks
                 ),
-                user_id=self.user_id,
             )
         )
         return updated
@@ -168,7 +161,6 @@ class DayTemplateEntity(
                 update_object=DayTemplateUpdateObject(
                     time_blocks=updated.time_blocks
                 ),
-                user_id=self.user_id,
             )
         )
         return updated

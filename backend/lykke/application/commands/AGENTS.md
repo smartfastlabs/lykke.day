@@ -30,9 +30,8 @@ Commands follow a specific pattern with a `Command` dataclass and `CommandHandle
 from dataclasses import dataclass
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.handler_factory_protocols import ReadOnlyRepositoryFactoryProtocol
+from lykke.application.handler_factory_protocols import ReadOnlyRepositoryFactory
 from lykke.application.unit_of_work import UnitOfWorkFactory
-from lykke.domain.entities import UserEntity
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
 
@@ -59,7 +58,6 @@ class ScheduleDayHandler(BaseCommandHandler[ScheduleDayCommand, value_objects.Da
             # Create new entity
             day = DayEntity.create_for_date(
                 command.date,
-                user_id=self.user.id,
                 template=template,
             )
             
@@ -118,7 +116,7 @@ async with self.new_uow() as uow:
 2. Collects domain events from all aggregates
 3. Dispatches domain events to handlers (BEFORE commit)
 4. Commits the database transaction
-5. Publishes events to Redis (AFTER commit)
+5. Publishes events to open apps (AFTER commit)
 
 ---
 
@@ -128,7 +126,7 @@ The UoW provides convenience methods for entity lifecycle:
 
 ```python
 # Create new entity - marks as created, adds EntityCreatedEvent
-day = DayEntity.create_for_date(date, user_id=user_id, template=template)
+day = DayEntity.create_for_date(date, template=template)
 await uow.create(day)  # Equivalent to: day.create(); uow.add(day)
 
 # Update entity - just add it to UoW (entity methods add appropriate events)
@@ -153,7 +151,7 @@ uow.add(updated_day)
 
 ```python
 # Wrong
-repo = TaskRepository(user=self.user)
+repo = TaskRepository()
 task = await repo.get(task_id)
 
 # Right
@@ -167,11 +165,11 @@ async with self.new_uow() as uow:
 
 ```python
 # Wrong
-day = DayEntity.create_for_date(date, user_id=user_id, template=template)
+day = DayEntity.create_for_date(date, template=template)
 # Entity won't be saved!
 
 # Right
-day = DayEntity.create_for_date(date, user_id=user_id, template=template)
+day = DayEntity.create_for_date(date, template=template)
 await uow.create(day)  # Now it will be saved
 ```
 
@@ -189,15 +187,15 @@ async with self.new_uow() as uow:
 
 ### 4. Use BaseCommandHandler Dependencies
 
-**Issue:** `BaseCommandHandler` has `self.user`, `self.new_uow()`, and annotation-wired dependencies.
+**Issue:** `BaseCommandHandler` has `self.settings`, `self.new_uow()`, and annotation-wired dependencies.
 
 ```python
 class MyHandler(BaseCommandHandler[MyCommand, MyResult]):
     task_ro_repo: TaskRepositoryReadOnlyProtocol
 
     async def handle(self, command: MyCommand) -> MyResult:
-        # self.user is already the authenticated user entity
-        user = self.user
+        # self.settings is what the person using Lykke chose
+        timezone = self.settings.timezone
 
         # Annotation-backed read-only repo access
         task = await self.task_ro_repo.get(command.task_id)
@@ -235,12 +233,12 @@ class NoisyCommandHandler(BaseCommandHandler[Cmd, Result]):
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         uow_factory: UnitOfWorkFactory,
-        repository_factory: ReadOnlyRepositoryFactoryProtocol,
+        repository_factory: ReadOnlyRepositoryFactory,
     ) -> None:
         super().__init__(
-            user=user,
+            settings=settings,
             uow_factory=uow_factory,
             repository_factory=repository_factory,
         )
@@ -264,15 +262,15 @@ Test command handlers with mocked Unit of Work:
 from dobles import allow, expect
 
 @pytest.mark.asyncio
-async def test_schedule_day(mock_ro_repo_factory, mock_uow_factory, mock_uow, test_user):
+async def test_schedule_day(mock_ro_repo_factory, mock_uow_factory, mock_uow):
     """Test schedule_day command."""
     handler = ScheduleDayHandler(
-        user=test_user,
+        settings=Settings(),
         uow_factory=mock_uow_factory,
         repository_factory=mock_ro_repo_factory,
     )
 
-    allow(mock_uow_factory).create(test_user).and_return(mock_uow)
+    allow(mock_uow_factory).create().and_return(mock_uow)
     # Mock UoW context manager
     allow(mock_uow).__aenter__().and_return(mock_uow)
     allow(mock_uow).__aexit__(...).and_return(None)
@@ -338,13 +336,13 @@ class ScheduleDayHandler(BaseCommandHandler[ScheduleDayCommand, DayContext]):
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         uow_factory: UnitOfWorkFactory,
-        repository_factory: ReadOnlyRepositoryFactoryProtocol,
+        repository_factory: ReadOnlyRepositoryFactory,
         preview_day_handler: PreviewDayHandler,  # Injected handler
     ) -> None:
         super().__init__(
-            user=user,
+            settings=settings,
             uow_factory=uow_factory,
             repository_factory=repository_factory,
         )

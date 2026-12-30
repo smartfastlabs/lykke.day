@@ -37,13 +37,10 @@ class CreateAdhocTaskHandler(BaseCommandHandler[CreateAdhocTaskCommand, TaskEnti
             The created Task entity
         """
         async with self.new_uow() as uow:
-            day_id = DayEntity.id_from_date_and_user(
-                command.scheduled_date, self.user.id
-            )
+            day_id = DayEntity.id_from_date(command.scheduled_date)
             await self.day_ro_repo.get(day_id)
 
             task = TaskEntity(
-                user_id=self.user.id,
                 scheduled_date=command.scheduled_date,
                 name=command.name,
                 status=value_objects.TaskStatus.NOT_STARTED,

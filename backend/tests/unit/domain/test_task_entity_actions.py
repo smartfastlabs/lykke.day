@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, date as dt_date, datetime
-from uuid import uuid4
 
 import pytest
 
@@ -15,7 +14,6 @@ from lykke.domain.events.task_events import TaskStateUpdatedEvent
 
 def _build_task(status: value_objects.TaskStatus) -> TaskEntity:
     return TaskEntity(
-        user_id=uuid4(),
         scheduled_date=dt_date(2025, 11, 27),
         name="Task",
         status=status,

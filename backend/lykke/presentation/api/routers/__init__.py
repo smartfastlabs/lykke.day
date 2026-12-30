@@ -14,6 +14,7 @@ from . import (
     push_subscriptions,
     routine_definitions,
     routines,
+    settings,
     tactics,
     task_definitions,
     tasks,
@@ -30,18 +31,16 @@ public_router = APIRouter()
 public_router.include_router(auth.public_router, prefix="/auth", tags=["auth"])
 
 router.include_router(auth.router, prefix="/auth", tags=["auth"])
+router.include_router(settings.router, prefix="/settings", tags=["settings"])
 router.include_router(
     me.router,
     prefix="/me",
-    tags=[
-        "auth",
-        "user",
-    ],
+    tags=["me"],
 )
 router.include_router(
     user_check_ins.router,
     prefix="/me/check-ins",
-    tags=["check-ins", "user"],
+    tags=["check-ins"],
 )
 router.include_router(
     brain_dump.router,

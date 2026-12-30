@@ -2,19 +2,21 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import uuid4
 
 import pytest
 
-from lykke.application.commands.calendar import EnsureLykkeCalendarHandler
-from lykke.application.commands.calendar import EnsureLykkeCalendarCommand
+from lykke.application.commands.calendar import (
+    EnsureLykkeCalendarCommand,
+    EnsureLykkeCalendarHandler,
+)
 from lykke.application.commands.calendar_entry import (
     CreateCalendarEntryCommand,
     CreateCalendarEntryHandler,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import CalendarEntity, CalendarEntryEntity, UserEntity
+from lykke.domain.entities import CalendarEntity, CalendarEntryEntity
 from lykke.domain.events.base import EntityCreatedEvent
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_read_only_repos_double,
@@ -48,25 +50,18 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> None:
-    user_id = uuid4()
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(timezone="America/Los_Angeles"),
-    )
+    settings = Settings(name="Test", timezone='America/Los_Angeles')
 
     calendar = CalendarEntity(
-        user_id=user_id,
         name="Lykke Calendar",
         platform="lykke",
-        platform_id=f"lykke:{user_id}",
+        platform_id="lykke",
         auth_token_id=None,
     )
 
@@ -81,7 +76,7 @@ async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> Non
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
 
     handler = CreateCalendarEntryHandler(
-        user=user,
+        settings=settings,
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
@@ -101,7 +96,6 @@ async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> Non
     assert isinstance(result, CalendarEntryEntity)
     assert uow.added == [result]
 
-    assert result.user_id == user_id
     assert result.calendar_id == calendar.id
     assert result.platform == "lykke"
     assert result.status == "confirmed"

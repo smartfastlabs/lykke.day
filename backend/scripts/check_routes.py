@@ -68,7 +68,7 @@ def handler_kinds(tree: ast.Module) -> dict[str, str]:
 
 
 def check_dependency(
-    parameter: ast.arg, default: ast.expr | None, method: str, kinds: dict[str, str]
+    parameter: ast.arg, default: ast.expr | None, kinds: dict[str, str]
 ) -> Iterator[Problem]:
     line, annotation = parameter.lineno, parameter.annotation
     if default is not None and text(default).startswith("Depends("):
@@ -94,13 +94,12 @@ def check_dependency(
     if not handler.endswith("Handler"):
         return
     kind = kinds.get(handler, "(?:command|query)")
-    suffix = "_websocket" if method == "websocket" else ""
-    expected = rf"Depends\(create_{kind}_handler{suffix}\({re.escape(handler)}\)\)"
+    expected = rf"Depends\(create_{kind}_handler\({re.escape(handler)}\)\)"
     if not any(re.fullmatch(expected, text(item)) for item in parts[1:]):
         name = kinds.get(handler, "command")
         yield (
             line,
-            f"Get {handler} with Depends(create_{name}_handler{suffix}({handler})).",
+            f"Get {handler} with Depends(create_{name}_handler({handler})).",
         )
 
 
@@ -142,16 +141,14 @@ def check_route(
     if not isinstance(function, ast.AsyncFunctionDef):
         yield function.lineno, f"{function.name} must be async."
 
-    # Nobody is signed in yet on public routes, and the usual dependencies need a user.
-    if text(decorator.func.value) != "public_router":
-        arguments = function.args
-        positional = [*arguments.posonlyargs, *arguments.args]
-        missing = [None] * (len(positional) - len(arguments.defaults))
-        for parameter, default in [
-            *zip(positional, [*missing, *arguments.defaults], strict=True),
-            *zip(arguments.kwonlyargs, arguments.kw_defaults, strict=True),
-        ]:
-            yield from check_dependency(parameter, default, method, kinds)
+    arguments = function.args
+    positional = [*arguments.posonlyargs, *arguments.args]
+    missing = [None] * (len(positional) - len(arguments.defaults))
+    for parameter, default in [
+        *zip(positional, [*missing, *arguments.defaults], strict=True),
+        *zip(arguments.kwonlyargs, arguments.kw_defaults, strict=True),
+    ]:
+        yield from check_dependency(parameter, default, kinds)
 
     if method != "websocket":
         yield from check_response(function, decorator)

@@ -58,7 +58,7 @@ export default function Login() {
         <p class="text-sm text-center text-stone-500">
           Forgot it? Run{" "}
           <code class="text-stone-700">make reset-password</code> in the
-          backend folder on the computer that runs Lykke.
+          lykke.day folder on the computer that runs Lykke.
         </p>
       </form>
     </ModalPage>

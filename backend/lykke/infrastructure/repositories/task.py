@@ -13,10 +13,10 @@ from lykke.infrastructure.repositories.base.utils import (
 )
 from sqlalchemy.sql import Select
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuery]):
+class TaskRepository(BaseRepository[TaskEntity, value_objects.TaskQuery]):
     Object = TaskEntity
     table = tasks_tbl
     QueryClass = value_objects.TaskQuery
@@ -60,10 +60,9 @@ class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuer
 
         row: dict[str, Any] = {
             "id": task.id,
-            "user_id": task.user_id,
             "date": task.date,
             "day_id": task.day_id
-            or DayEntity.id_from_date_and_user(task.date, task.user_id),
+            or DayEntity.id_from_date(task.date),
             "scheduled_date": task.scheduled_date,
             "name": task.name,
             "status": get_enum_value(task.status),
@@ -76,7 +75,7 @@ class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuer
             "routine_definition_id": task.routine_definition_id,
         }
 
-        # Handle JSONB fields
+        # Handle JSON fields
         if task.time_window:
             row["time_window"] = dataclass_to_json_dict(task.time_window)
 
@@ -109,7 +108,7 @@ class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuer
         if "frequency" in data and isinstance(data["frequency"], str):
             data["frequency"] = value_objects.TaskFrequency(data["frequency"])
 
-        # Handle JSONB fields - time_window, tags, actions
+        # Handle JSON fields - time_window, tags, actions
 
         if isinstance(data.get("time_window"), dict):
             # TimeWindow value object
@@ -136,7 +135,7 @@ class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuer
                 for tag in data["tags"]
             ]
 
-        # Handle actions - they come as dicts from JSONB, need to convert to value objects
+        # Handle actions - they come as dicts from JSON, need to convert to value objects
         if data.get("actions"):
             data["actions"] = [
                 value_objects.Action(

@@ -14,7 +14,7 @@ from lykke.domain.value_objects.task import (
     TaskType,
 )
 from lykke.infrastructure.repositories import TaskRepository
-from tests.e2e.conftest import schedule_day_for_user
+from tests.e2e.conftest import schedule_day
 
 
 @pytest.mark.asyncio
@@ -27,16 +27,15 @@ async def test_complete_task_action(authenticated_client, test_date):
     The bug was caused by using str(enum) instead of enum.value when serializing
     to the database, which produced 'TaskStatus.NOT_STARTED' instead of 'NOT_STARTED'.
     """
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Ensure day exists by scheduling it
-    await schedule_day_for_user(user.id, test_date)
+    await schedule_day(test_date)
 
     # Create a test task
-    task_repo = TaskRepository(user=user)
+    task_repo = TaskRepository()
     test_task = TaskEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Task",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -69,16 +68,15 @@ async def test_complete_task_action(authenticated_client, test_date):
 @pytest.mark.asyncio
 async def test_punt_task_action(authenticated_client, test_date):
     """Test punting a task via the API."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Ensure day exists by scheduling it
-    await schedule_day_for_user(user.id, test_date)
+    await schedule_day(test_date)
 
     # Create a test task
-    task_repo = TaskRepository(user=user)
+    task_repo = TaskRepository()
     test_task = TaskEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Task to Punt",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -110,16 +108,15 @@ async def test_punt_task_action(authenticated_client, test_date):
 @pytest.mark.asyncio
 async def test_snooze_task_action(authenticated_client, test_date):
     """Test snoozing a task via the API persists to DB."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Ensure day exists by scheduling it
-    await schedule_day_for_user(user.id, test_date)
+    await schedule_day(test_date)
 
     # Create a test task
-    task_repo = TaskRepository(user=user)
+    task_repo = TaskRepository()
     test_task = TaskEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Task to Snooze",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,

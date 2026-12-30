@@ -1,7 +1,7 @@
 """Utilities for serializing and deserializing DomainEvent instances for pub/sub messaging.
 
 DomainEvents are Python dataclass instances that need to be serialized to JSON
-for Redis pub/sub broadcasting, then deserialized back to the original event type
+for live updates, then deserialized back to the original event type
 on the receiving end (WebSocket handlers).
 """
 
@@ -41,7 +41,6 @@ def serialize_domain_event(event: DomainEvent) -> dict[str, Any]:
 
     Example:
         >>> event = TaskCompletedEvent(
-        ...     user_id=uuid4(),
         ...     task_id=uuid4(),
         ...     completed_at=datetime(2024, 1, 1, 12, 0, tzinfo=UTC),
         ... )
@@ -49,7 +48,6 @@ def serialize_domain_event(event: DomainEvent) -> dict[str, Any]:
         {
             "event_type": "lykke.domain.events.task_events.TaskCompletedEvent",
             "event_data": {
-                "user_id": "123e4567-e89b-12d3-a456-426614174001",
                 "task_id": "123e4567-e89b-12d3-a456-426614174000",
                 "completed_at": "2024-01-01T12:00:00+00:00",
                 "occurred_at": "2024-01-01T12:00:05.123456+00:00"
@@ -185,7 +183,7 @@ def _get_event_type_hints(
             hints = get_type_hints(
                 cls, globalns=cls_namespace, localns=cls_namespace, include_extras=True
             )
-        except (NameError, TypeError, SyntaxError):
+        except NameError, TypeError, SyntaxError:
             hints = {}
         merged.update(hints)
     return merged

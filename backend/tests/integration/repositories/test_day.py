@@ -14,9 +14,7 @@ from lykke.infrastructure.database.tables import days_tbl
 
 
 @pytest.mark.asyncio
-async def test_get(
-    day_repo, day_template_repo, test_user, test_date, setup_day_templates
-):
+async def test_get(day_repo, day_template_repo, test_date, setup_day_templates):
     """Test getting a day by date."""
     await setup_day_templates
     templates = await day_template_repo.all()
@@ -25,7 +23,6 @@ async def test_get(
         pytest.skip("No templates available")
 
     day = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.SCHEDULED,
         scheduled_at=get_current_datetime(),
@@ -37,7 +34,6 @@ async def test_get(
 
     assert result.date == test_date
     assert result.status == value_objects.DayStatus.SCHEDULED
-    assert result.user_id == test_user.id
 
 
 @pytest.mark.asyncio
@@ -48,9 +44,7 @@ async def test_get_not_found(day_repo, test_date):
 
 
 @pytest.mark.asyncio
-async def test_put(
-    day_repo, day_template_repo, test_user, test_date, setup_day_templates
-):
+async def test_put(day_repo, day_template_repo, test_date, setup_day_templates):
     """Test creating a new day."""
     await setup_day_templates
     templates = await day_template_repo.all()
@@ -59,7 +53,6 @@ async def test_put(
         pytest.skip("No templates available")
 
     day = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.UNSCHEDULED,
         template=default_template,
@@ -69,13 +62,10 @@ async def test_put(
 
     assert result.date == test_date
     assert result.status == value_objects.DayStatus.UNSCHEDULED
-    assert result.user_id == test_user.id
 
 
 @pytest.mark.asyncio
-async def test_put_update(
-    day_repo, day_template_repo, test_user, test_date, setup_day_templates
-):
+async def test_put_update(day_repo, day_template_repo, test_date, setup_day_templates):
     """Test updating an existing day."""
     await setup_day_templates
     templates = await day_template_repo.all()
@@ -84,7 +74,6 @@ async def test_put_update(
         pytest.skip("No templates available")
 
     day = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.UNSCHEDULED,
         template=default_template,
@@ -108,7 +97,6 @@ async def test_put_update(
 async def test_all(
     day_repo,
     day_template_repo,
-    test_user,
     test_date,
     test_date_tomorrow,
     setup_day_templates,
@@ -121,14 +109,12 @@ async def test_all(
         pytest.skip("No templates available")
 
     day1 = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.SCHEDULED,
         scheduled_at=get_current_datetime(),
         template=default_template,
     )
     day2 = DayEntity(
-        user_id=test_user.id,
         date=test_date_tomorrow,
         status=value_objects.DayStatus.UNSCHEDULED,
         template=default_template,
@@ -147,7 +133,6 @@ async def test_all(
 async def test_search_query(
     day_repo,
     day_template_repo,
-    test_user,
     test_date,
     test_date_tomorrow,
     setup_day_templates,
@@ -160,14 +145,12 @@ async def test_search_query(
         pytest.skip("No templates available")
 
     day1 = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.SCHEDULED,
         scheduled_at=get_current_datetime(),
         template=default_template,
     )
     day2 = DayEntity(
-        user_id=test_user.id,
         date=test_date_tomorrow,
         status=value_objects.DayStatus.UNSCHEDULED,
         template=default_template,
@@ -185,48 +168,7 @@ async def test_search_query(
 
 
 @pytest.mark.asyncio
-async def test_user_isolation(
-    day_repo,
-    day_template_repo,
-    test_user,
-    create_test_user,
-    test_date,
-    setup_day_templates,
-):
-    """Test that different users' days are properly isolated."""
-    await setup_day_templates
-    templates = await day_template_repo.all()
-    default_template = templates[0] if templates else None
-    if not default_template:
-        pytest.skip("No templates available")
-
-    # Create day for test_user
-    day1 = DayEntity(
-        user_id=test_user.id,
-        date=test_date,
-        status=value_objects.DayStatus.SCHEDULED,
-        scheduled_at=get_current_datetime(),
-        template=default_template,
-    )
-    await day_repo.put(day1)
-
-    # Create another user
-    user2 = await create_test_user()
-    day_repo2 = day_repo.__class__(user=user2)
-
-    # User2 should not see user1's day
-    with pytest.raises(NotFoundError):
-        await day_repo2.get(day1.id)
-
-    # User1 should still see their day
-    result = await day_repo.get(day1.id)
-    assert result.user_id == test_user.id
-
-
-@pytest.mark.asyncio
-async def test_delete(
-    day_repo, day_template_repo, test_user, test_date, setup_day_templates
-):
+async def test_delete(day_repo, day_template_repo, test_date, setup_day_templates):
     """Test deleting a day."""
     await setup_day_templates
     templates = await day_template_repo.all()
@@ -235,7 +177,6 @@ async def test_delete(
         pytest.skip("No templates available")
 
     day = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.SCHEDULED,
         scheduled_at=get_current_datetime(),
@@ -253,7 +194,7 @@ async def test_delete(
 
 @pytest.mark.asyncio
 async def test_put_with_alarms_persists_to_database(
-    day_repo, day_template_repo, test_user, test_date, setup_day_templates
+    day_repo, day_template_repo, test_date, setup_day_templates
 ):
     """Test that creating a day with alarms persists them to the database."""
     await setup_day_templates
@@ -265,7 +206,6 @@ async def test_put_with_alarms_persists_to_database(
     alarm_time = time(8, 15, 0)
     alarm_dt = datetime(2025, 11, 27, 8, 15, tzinfo=UTC)
     day = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.SCHEDULED,
         scheduled_at=get_current_datetime(),
@@ -301,7 +241,7 @@ async def test_put_with_alarms_persists_to_database(
 
 @pytest.mark.asyncio
 async def test_remove_all_alarms_clears_field_in_database(
-    day_repo, day_template_repo, test_user, test_date, setup_day_templates
+    day_repo, day_template_repo, test_date, setup_day_templates
 ):
     """Test that removing all alarms clears the alarms field in the database."""
     await setup_day_templates
@@ -313,7 +253,6 @@ async def test_remove_all_alarms_clears_field_in_database(
     alarm_time = time(8, 15, 0)
     alarm_dt = datetime(2025, 11, 27, 8, 15, tzinfo=UTC)
     day = DayEntity(
-        user_id=test_user.id,
         date=test_date,
         status=value_objects.DayStatus.SCHEDULED,
         scheduled_at=get_current_datetime(),
@@ -342,17 +281,14 @@ async def test_remove_all_alarms_clears_field_in_database(
 
 
 @pytest.mark.asyncio
-async def test_get_handles_legacy_routine_ids_in_template(
-    day_repo, test_user, test_date
-):
+async def test_get_handles_legacy_routine_ids_in_template(day_repo, test_date):
     """Regression test: handle legacy routine_ids in stored day templates."""
     routine_definition_id = uuid4()
-    template_id = DayTemplateEntity.id_from_slug_and_user("default", test_user.id)
-    day_id = DayEntity.id_from_date_and_user(test_date, test_user.id)
+    template_id = DayTemplateEntity.id_from_slug("default")
+    day_id = DayEntity.id_from_date(test_date)
 
     template_payload = {
         "id": str(template_id),
-        "user_id": str(test_user.id),
         "slug": "default",
         "routine_ids": [str(routine_definition_id)],
     }
@@ -361,7 +297,6 @@ async def test_get_handles_legacy_routine_ids_in_template(
         await conn.execute(
             days_tbl.insert().values(
                 id=day_id,
-                user_id=test_user.id,
                 date=test_date,
                 status=value_objects.DayStatus.UNSCHEDULED.value,
                 template=template_payload,
