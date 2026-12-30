@@ -53,7 +53,7 @@ class AddAlarmToDayHandler(
             day_id = DayEntity.id_from_date(command.date)
             day = await self.day_ro_repo.get(day_id)
 
-            day_clock = self.settings.day_clock
+            day_clock = self.user_settings.day_clock
             alarm_at = day_clock.at(command.date, command.time)
             # It would go off right away. This minute is still fine.
             if alarm_at < day_clock.now().replace(second=0, microsecond=0):

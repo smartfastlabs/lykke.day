@@ -14,7 +14,7 @@ from lykke.application.unit_of_work import (
     UnitOfWorkFactory,
     UnitOfWorkProtocol,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 
 # Command type and result type
 CommandT = TypeVar("CommandT", bound="Command")
@@ -78,7 +78,7 @@ class BaseCommandHandler(
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         uow_factory: UnitOfWorkFactory,
         command_factory: CommandHandlerFactoryProtocol | None = None,
         gateway_factory: GatewayFactoryProtocol | None = None,
@@ -86,7 +86,7 @@ class BaseCommandHandler(
     ) -> None:
         """Initialize the command handler with its dependencies."""
         super().__init__(
-            settings,
+            user_settings,
             command_factory=command_factory,
             uow_factory=uow_factory,
             gateway_factory=gateway_factory,

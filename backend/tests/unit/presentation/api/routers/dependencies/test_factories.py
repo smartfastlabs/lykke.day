@@ -8,7 +8,7 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
 from lykke.application.queries.preview_llm_snapshot import PreviewLLMSnapshotHandler
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from lykke.presentation.api.routers.dependencies.factories import create_query_handler
 from lykke.presentation.handler_factory import QueryHandlerFactory
 
@@ -24,7 +24,7 @@ class _UnitOfWorkFactory:
 
 
 def test_create_query_handler_wires_gateway_factory(monkeypatch) -> None:
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     captured: dict[str, object] = {}
     sentinel = object()
 
@@ -36,7 +36,7 @@ def test_create_query_handler_wires_gateway_factory(monkeypatch) -> None:
     monkeypatch.setattr(QueryHandlerFactory, "create", _fake_create)
     dependency = create_query_handler(PreviewLLMSnapshotHandler)
     result = dependency(
-        settings=settings,
+        user_settings=user_settings,
         ro_repo_factory=_RepositoryFactory(),
         uow_factory=_UnitOfWorkFactory(),
     )

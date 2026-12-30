@@ -14,13 +14,12 @@ from lykke.application.commands.push_subscription import (
     UpdatePushSubscriptionHandler,
 )
 from lykke.application.queries.push_subscription import (
-    GetApplicationServerKeyHandler,
-    GetApplicationServerKeyQuery,
     GetPushSubscriptionHandler,
     GetPushSubscriptionQuery,
     SearchPushSubscriptionsHandler,
     SearchPushSubscriptionsQuery,
 )
+from lykke.core.config import app_config
 from lykke.domain import value_objects
 from lykke.domain.entities import PushSubscriptionEntity
 from lykke.presentation.api.schemas import (
@@ -110,15 +109,9 @@ async def delete_subscription(
 
 
 @router.get("/application-server-key/", response_model=ApplicationServerKeySchema)
-async def get_application_server_key(
-    handler: Annotated[
-        GetApplicationServerKeyHandler,
-        Depends(create_query_handler(GetApplicationServerKeyHandler)),
-    ],
-) -> ApplicationServerKeySchema:
+async def get_application_server_key() -> ApplicationServerKeySchema:
     """Get the key that a browser needs to subscribe to notifications."""
-    key = await handler.handle(GetApplicationServerKeyQuery())
-    return ApplicationServerKeySchema(key=key)
+    return ApplicationServerKeySchema(key=app_config.application_server_key)
 
 
 @router.post("/subscribe/", response_model=PushSubscriptionSchema)

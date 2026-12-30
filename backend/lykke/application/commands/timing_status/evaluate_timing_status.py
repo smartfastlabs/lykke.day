@@ -35,7 +35,7 @@ class EvaluateTimingStatusHandler(
 
     async def handle(self, command: EvaluateTimingStatusCommand) -> None:
         async with self.new_uow() as uow:
-            day_clock = self.settings.day_clock
+            day_clock = self.user_settings.day_clock
             now = day_clock.now()
             previous_time = (
                 command.since.astimezone(now.tzinfo)

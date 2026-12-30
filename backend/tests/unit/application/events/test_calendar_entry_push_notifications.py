@@ -25,7 +25,7 @@ from lykke.domain.events.calendar_entry_events import (
     CalendarEntryDeletedEvent,
     CalendarEntryUpdatedEvent,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_push_subscription_repo_double,
@@ -34,7 +34,7 @@ from tests.support.dobles import (
     create_uow_factory_double,
 )
 
-USER = Settings(name="Test")
+USER = UserSettings(name="Test")
 SUBSCRIPTION = PushSubscriptionEntity(
     endpoint="https://example.com/push/entry",
     p256dh="p256dh",
@@ -93,7 +93,7 @@ async def _notifications_for(
     calendar_entry_repo = create_calendar_entry_repo_double()
     calendar_entry_repo.get = get_entry
     handler = CalendarEntryPushNotificationHandler(
-        settings=USER,
+        user_settings=USER,
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
                 push_subscription_repo=push_subscription_repo,

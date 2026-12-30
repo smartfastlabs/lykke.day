@@ -75,11 +75,11 @@ class PreviewLLMSnapshotHandler(
         }:
             return None
 
-        if not self.settings.llm_provider:
+        if not self.user_settings.llm_provider:
             return None
 
-        current_time = self.settings.day_clock.now()
-        current_date = self.settings.day_clock.today()
+        current_time = self.user_settings.day_clock.now()
+        current_date = self.user_settings.day_clock.today()
         prompt_context = await self.get_llm_prompt_context_handler.handle(
             GetLLMPromptContextQuery(date=current_date)
         )
@@ -119,14 +119,14 @@ class PreviewLLMSnapshotHandler(
 
         system_prompt = await render_system_prompt(
             usecase=query.usecase,
-            settings=self.settings,
+            user_settings=self.user_settings,
             usecase_config_ro_repo=self.usecase_config_ro_repo,
         )
         context_prompt = render_context_prompt(
             usecase=query.usecase,
             prompt_context=prompt_context,
             current_time=current_time,
-            day_clock=self.settings.day_clock,
+            day_clock=self.user_settings.day_clock,
             extra_template_vars=extra_template_vars,
         )
         ask_prompt = render_ask_prompt(
@@ -153,14 +153,14 @@ class PreviewLLMSnapshotHandler(
             return None
 
         try:
-            llm_gateway = llm_gateway_factory.create_gateway(self.settings.llm_provider)
+            llm_gateway = llm_gateway_factory.create_gateway(self.user_settings.llm_provider)
         except DomainError:
             return None
 
         metadata = {
             "handler": "preview_llm_snapshot",
             "usecase": query.usecase,
-            "llm_provider": self.settings.llm_provider.value,
+            "llm_provider": self.user_settings.llm_provider.value,
         }
         if query.usecase == "user_status_use_case":
             request_payload = await llm_gateway.preview_assessment_usecase(
@@ -185,7 +185,7 @@ class PreviewLLMSnapshotHandler(
 
         return value_objects.LLMRunResultSnapshot(
             current_time=current_time,
-            llm_provider=self.settings.llm_provider,
+            llm_provider=self.user_settings.llm_provider,
             system_prompt=system_prompt,
             referenced_entities=build_referenced_entities(prompt_context),
             messages=request_messages,
@@ -208,7 +208,7 @@ class PreviewLLMSnapshotHandler(
         )
 
     def _get_user_status_signals(self) -> list[dict[str, object]]:
-        if not self.settings.status_signals:
+        if not self.user_settings.status_signals:
             return []
         return [
             {
@@ -220,7 +220,7 @@ class PreviewLLMSnapshotHandler(
                     "value": signal.goal.value,
                 },
             }
-            for signal in self.settings.status_signals
+            for signal in self.user_settings.status_signals
         ]
 
     @staticmethod

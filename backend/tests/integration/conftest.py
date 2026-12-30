@@ -47,7 +47,7 @@ def pubsub() -> InMemoryPubSubGateway:
 def handlers(user_settings, background, pubsub) -> CommandHandlerFactory:
     """Handlers that use the real database."""
     return CommandHandlerFactory(
-        settings=user_settings,
+        user_settings=user_settings,
         ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
         uow_factory=SqlAlchemyUnitOfWorkFactory(
             pubsub_gateway=pubsub, background=background

@@ -1,8 +1,8 @@
 """Settings command handlers."""
 
-from .update_settings import UpdateSettingsCommand, UpdateSettingsHandler
+from .update_settings import UpdateUserSettingsCommand, UpdateUserSettingsHandler
 
 __all__ = [
-    "UpdateSettingsCommand",
-    "UpdateSettingsHandler",
+    "UpdateUserSettingsCommand",
+    "UpdateUserSettingsHandler",
 ]

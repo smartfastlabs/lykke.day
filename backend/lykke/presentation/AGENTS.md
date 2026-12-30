@@ -15,7 +15,7 @@ presentation/
 │   │   ├── day_templates.py # DayTemplate routes
 │   │   ├── dependencies/  # Dependency injection
 │   │   │   ├── factories.py # create_query_handler, create_command_handler
-│   │   │   ├── services/  # get_current_settings, get_unit_of_work_factory, ...
+│   │   │   ├── services/  # get_current_user_settings, get_unit_of_work_factory, ...
 │   │   │   └── device.py  # authenticate_device
 │   │   └── ...
 │   └── schemas/           # Pydantic request/response models
@@ -251,7 +251,7 @@ command_handler: Annotated[UpdateCalendarHandler, Depends(create_command_handler
 
 1. **Use the generic factories** – Use `Depends(create_query_handler(MyHandler))` or `Depends(create_command_handler(MyHandler))`; do not add custom `_get_*_handler` functions per handler type.
 2. **Inject the handler instance** – The dependency returns a wired handler; call `await handler.handle(command_or_query)` directly.
-3. **Settings are inside the factory** – The create_* functions load the current settings, which handlers have as `self.settings`.
+3. **Settings are inside the factory** – The create_* functions load the current settings, which handlers have as `self.user_settings`.
 4. **Gateways and other handlers** – A handler declares them as typed class attributes. `handler_factory.py` knows how to make each gateway.
 
 ---

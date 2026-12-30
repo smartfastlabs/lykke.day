@@ -112,7 +112,7 @@ class Scheduler:
         handlers = self._runner.get_handlers()
         if handlers is None:
             return False
-        day_clock = handlers.settings.day_clock
+        day_clock = handlers.user_settings.day_clock
 
         if since is not None:
             for command in find_due_commands(since, now, day_clock):

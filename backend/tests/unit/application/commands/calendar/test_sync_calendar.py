@@ -307,7 +307,7 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -422,7 +422,7 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -513,7 +513,7 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -591,7 +591,7 @@ async def test_sync_calendar_series_creation_emits_single_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -672,7 +672,7 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -759,7 +759,7 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -843,7 +843,7 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -907,7 +907,7 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),

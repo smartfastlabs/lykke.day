@@ -12,7 +12,7 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
 )
 from lykke.application.queries.base import BaseQueryHandler, Query
 from lykke.application.repositories import BrainDumpRepositoryReadOnlyProtocol
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 
 
 class _DummyCommand(Command):
@@ -86,7 +86,7 @@ class _DummyHandler(BaseHandler):
 
 
 def test_base_handler_wires_dependencies() -> None:
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     repo_sentinel = object()
     ro_repos = SimpleNamespace(brain_dump_ro_repo=repo_sentinel)
 
@@ -95,7 +95,7 @@ def test_base_handler_wires_dependencies() -> None:
     llm_gateway_factory_sentinel = object()
 
     handler = _DummyHandler(
-        settings=settings,
+        user_settings=user_settings,
         command_factory=_CommandFactory(
             handlers={_DummyCommandHandler: command_handler_sentinel},
             query_factory=_QueryFactory(handler=query_handler_sentinel),

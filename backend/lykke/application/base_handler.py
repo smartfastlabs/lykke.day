@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from lykke.application.unit_of_work import (
         UnitOfWorkFactory,
     )
-    from lykke.domain.value_objects import Settings
+    from lykke.domain.value_objects import UserSettings
 
 
 class BaseHandler:
@@ -51,7 +51,7 @@ class BaseHandler:
 
     def __init__(
         self,
-        settings: Settings,
+        user_settings: UserSettings,
         *,
         command_factory: CommandHandlerFactoryProtocol | None = None,
         uow_factory: UnitOfWorkFactory | None = None,
@@ -61,9 +61,9 @@ class BaseHandler:
         """Initialize the handler with its dependencies.
 
         Args:
-            settings: The settings when this handler was created
+            user_settings: The settings when this handler was created
         """
-        self.settings = settings
+        self.user_settings = user_settings
         self.command_factory = command_factory
         self.gateway_factory = gateway_factory
         self._uow_factory = uow_factory

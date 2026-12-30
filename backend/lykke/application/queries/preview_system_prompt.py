@@ -23,6 +23,6 @@ class PreviewSystemPromptHandler(BaseQueryHandler[PreviewSystemPromptQuery, str]
         """Render the system prompt, including the user's amendments."""
         return await render_system_prompt(
             usecase=query.usecase,
-            settings=self.settings,
+            user_settings=self.user_settings,
             usecase_config_ro_repo=self.usecase_config_ro_repo,
         )

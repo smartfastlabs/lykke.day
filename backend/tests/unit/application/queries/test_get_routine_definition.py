@@ -12,7 +12,7 @@ from lykke.application.queries.routine_definition import (
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import RoutineDefinitionEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_routine_definition_repo_double,
@@ -48,9 +48,9 @@ async def test_get_routine_definition_returns_routine_definition_by_id():
         routine_definition
     )
     ro_repos = create_read_only_repos_double(routine_definition_repo=routine_repo)
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = GetRoutineDefinitionHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 
@@ -76,9 +76,9 @@ async def test_get_routine_definition_raises_not_found_for_invalid_id():
         NotFoundError("Routine definition not found")
     )
     ro_repos = create_read_only_repos_double(routine_definition_repo=routine_repo)
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = GetRoutineDefinitionHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 

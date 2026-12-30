@@ -11,7 +11,7 @@ from lykke.application.commands.auth import (
     SetUpHandler,
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.domain.entities import DeviceSessionEntity
 
 from .terminal import CliError, ask, confirm, time_ago
@@ -33,13 +33,15 @@ def set_up(args: argparse.Namespace) -> None:
                 "Lykke is already set up. Use `make reset-password` for a new password."
             )
         handlers = get_setup_handlers()
-        name = args.name or ask("What should Lykke call you?", handlers.settings.name)
+        name = args.name or ask(
+            "What should Lykke call you?", handlers.user_settings.name
+        )
         return await handlers.create(SetUpHandler).handle(
             SetUpCommand(name=name or None)
         )
 
     password = run_async(create)
-    print(f"\nLykke is ready at {settings.WEB_DOMAIN}")
+    print(f"\nLykke is ready at {app_config.WEB_DOMAIN}")
     _print_password(password)
 
 

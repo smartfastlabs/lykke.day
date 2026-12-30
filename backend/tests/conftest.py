@@ -7,9 +7,9 @@ from datetime import UTC
 import pytest
 from freezegun import freeze_time
 
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.dates import DayClock
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from lykke.infrastructure.database.migrations import migrate
 
 
@@ -18,7 +18,8 @@ def empty_database(tmp_path_factory):
     """A database that only has its tables."""
     folder = tmp_path_factory.mktemp("database")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(settings, "DATA_DIR", folder)
+        # It's frozen, so patch.setattr is refused.
+        patch.setitem(vars(app_config), "DATA_DIR", folder)
         migrate()
     return folder / "lykke.db"
 
@@ -28,14 +29,14 @@ def database(empty_database, tmp_path, monkeypatch):
     """Give every test its own database and settings, and keep them away from the real ones."""
     path = tmp_path / "lykke.db"
     shutil.copy(empty_database, path)
-    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setitem(vars(app_config), "DATA_DIR", tmp_path)
     return path
 
 
 @pytest.fixture
-def user_settings() -> Settings:
+def user_settings() -> UserSettings:
     """What handlers are told about the person using Lykke."""
-    return Settings(
+    return UserSettings(
         name="Test", template_defaults=["default"] * 5 + ["weekend", "weekend"]
     )
 

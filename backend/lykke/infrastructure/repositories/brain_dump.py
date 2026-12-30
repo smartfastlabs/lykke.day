@@ -4,12 +4,12 @@ from uuid import UUID
 
 from sqlalchemy.sql import Select
 
+from lykke.core.config import app_config
 from lykke.core.utils.encryption import decrypt_text, encrypt_text
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import BrainDumpEntity, DayEntity
 from lykke.infrastructure.database.tables import brain_dumps_tbl
-from lykke.infrastructure.gateways.settings_files import KeysFile
 from lykke.infrastructure.repositories.base.utils import (
     ensure_datetimes_utc,
     filter_init_false_fields,
@@ -33,7 +33,7 @@ class BrainDumpRepository(
             "date": item.date,
             "day_id": item.day_id
             or DayEntity.id_from_date(item.date),
-            "text": encrypt_text(item.text, KeysFile().get().brain_dump_key),
+            "text": encrypt_text(item.text, app_config.BRAIN_DUMP_ENCRYPTION_KEY),
             "status": item.status.value,
             "type": item.type.value,
             "llm_run_result": dataclass_to_json_dict(item.llm_run_result)
@@ -57,7 +57,7 @@ class BrainDumpRepository(
 
         text = data.get("text")
         if isinstance(text, str):
-            data["text"] = decrypt_text(text, KeysFile().get().brain_dump_key)
+            data["text"] = decrypt_text(text, app_config.BRAIN_DUMP_ENCRYPTION_KEY)
 
         llm_run_result = data.get("llm_run_result")
         if isinstance(llm_run_result, dict):

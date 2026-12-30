@@ -15,7 +15,7 @@ from lykke.application.gateways.llm_protocol import (
     LLMToolCallResult,
     LLMToolRunResult,
 )
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.infrastructure.gateways.llm_tools import build_tool_spec_from_callable
 from pydantic import BaseModel, SecretStr
@@ -120,8 +120,8 @@ class OpenAILLMGateway:
     def __init__(self) -> None:
         """Initialize OpenAI LLM gateway."""
         self._llm = ChatOpenAI(
-            model=settings.OPENAI_MODEL,
-            api_key=SecretStr(settings.OPENAI_API_KEY),
+            model=app_config.OPENAI_MODEL,
+            api_key=SecretStr(app_config.OPENAI_API_KEY),
             temperature=0.7,
         )
 
@@ -261,7 +261,7 @@ class OpenAILLMGateway:
             event_data = {
                 "source": "llm",
                 "provider": "openai",
-                "model": settings.OPENAI_MODEL,
+                "model": app_config.OPENAI_MODEL,
                 "status": status,
                 "started_at": started_at.isoformat(),
                 "finished_at": finished_at.isoformat(),
@@ -339,7 +339,7 @@ class OpenAILLMGateway:
             event_data = {
                 "source": "llm",
                 "provider": "openai",
-                "model": settings.OPENAI_MODEL,
+                "model": app_config.OPENAI_MODEL,
                 "status": status,
                 "started_at": started_at.isoformat(),
                 "finished_at": finished_at.isoformat(),
@@ -370,7 +370,7 @@ class OpenAILLMGateway:
         ]
         request_tool_choice = "auto"
         request_model_params = {
-            "model": settings.OPENAI_MODEL,
+            "model": app_config.OPENAI_MODEL,
             "temperature": getattr(self._llm, "temperature", 0.7),
         }
         return {
@@ -394,7 +394,7 @@ class OpenAILLMGateway:
             {"role": "user", "content": ask_prompt},
         ]
         request_model_params = {
-            "model": settings.OPENAI_MODEL,
+            "model": app_config.OPENAI_MODEL,
             "temperature": getattr(self._llm, "temperature", 0.7),
         }
         return {

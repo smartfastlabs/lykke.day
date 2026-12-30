@@ -128,7 +128,7 @@ class UserStatusUseCaseHandler(
         return cleaned
 
     def _status_signals_for_prompt(self) -> list[dict[str, object]]:
-        if not self.settings.status_signals:
+        if not self.user_settings.status_signals:
             return []
         return [
             {
@@ -140,7 +140,7 @@ class UserStatusUseCaseHandler(
                     "value": signal.goal.value,
                 },
             }
-            for signal in self.settings.status_signals
+            for signal in self.user_settings.status_signals
         ]
 
     def _normalize_assessment(self, assessment: object) -> GeneratedUserStatusCheckIn:

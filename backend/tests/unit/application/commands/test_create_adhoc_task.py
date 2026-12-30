@@ -11,7 +11,7 @@ from lykke.application.commands.task import (
 )
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, DayTemplateEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_day_repo_double,
@@ -69,9 +69,9 @@ async def test_create_adhoc_task_sets_adhoc_fields():
         calendar_entry_repo=calendar_entry_repo,
     )
     uow_factory = create_uow_factory_double(uow)
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = CreateAdhocTaskHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -137,9 +137,9 @@ async def test_create_adhoc_task_with_reminder_type():
         calendar_entry_repo=calendar_entry_repo,
     )
     uow_factory = create_uow_factory_double(uow)
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = CreateAdhocTaskHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

@@ -11,7 +11,7 @@ from lykke.application.commands.day import (
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, DayTemplateEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_day_repo_double,
     create_read_only_repos_double,
@@ -52,7 +52,7 @@ async def _statuses_at(
     day_repo = create_day_repo_double()
     day_repo.get = get
     handler = TriggerAlarmsHandler(
-        settings=Settings(),
+        user_settings=UserSettings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(day_repo=day_repo)

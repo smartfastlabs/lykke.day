@@ -1,6 +1,7 @@
 """What Lykke relies on SQLite for."""
 
 import asyncio
+import os
 import sqlite3
 import subprocess
 import sys
@@ -91,16 +92,17 @@ async def test_references_are_checked() -> None:
 
 def test_lykke_runs_only_once(database) -> None:
     script = (
-        "from pathlib import Path\n"
-        "from lykke.core.config import settings\n"
         "from lykke.infrastructure.single_instance import only_instance\n"
-        f"settings.DATA_DIR = Path({str(database.parent)!r})\n"
         "with only_instance(): print('started')\n"
     )
 
     def start_another() -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, "-c", script], capture_output=True, text=True, check=False
+            [sys.executable, "-c", script],
+            env={**os.environ, "DATA_DIR": str(database.parent)},
+            capture_output=True,
+            text=True,
+            check=False,
         )
 
     with only_instance():

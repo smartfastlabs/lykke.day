@@ -39,7 +39,7 @@ class TriggerAlarmsHandler(BaseCommandHandler[TriggerAlarmsCommand, None]):
         What was snoozed until today is one of today's alarms by now.
         """
         evaluation_time = command.evaluation_datetime or get_current_datetime()
-        target_date = command.target_date or self.settings.day_clock.today()
+        target_date = command.target_date or self.user_settings.day_clock.today()
 
         async with self.new_uow() as uow:
             try:

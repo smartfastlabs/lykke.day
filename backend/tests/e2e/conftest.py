@@ -11,8 +11,8 @@ from lykke.application.commands.day import ScheduleDayCommand, ScheduleDayHandle
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
-from lykke.domain.value_objects import Settings
-from lykke.infrastructure.gateways import InMemoryPubSubGateway, SettingsFile
+from lykke.domain.value_objects import UserSettings
+from lykke.infrastructure.gateways import InMemoryPubSubGateway, UserSettingsFile
 from lykke.infrastructure.repositories import (
     DayTemplateRepository,
     DeviceSessionRepository,
@@ -75,7 +75,7 @@ def authenticated_client(test_client):
     """Test client signed in through a real device session."""
 
     async def _authenticated_client() -> TestClient:
-        SettingsFile().save(Settings(name="Test"))
+        UserSettingsFile().save(UserSettings(name="Test"))
         await DayTemplateRepository().put(DayTemplateEntity(slug="default"))
         token = generate_device_token()
         await DeviceSessionRepository().insert(

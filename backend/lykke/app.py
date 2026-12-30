@@ -10,13 +10,13 @@ from fastapi.responses import JSONResponse
 from loguru import logger
 
 from lykke.application.events import register_all_handlers
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.exceptions import BaseError
 from lykke.core.observability import init_sentry_fastapi
 from lykke.infrastructure.gateways import (
     CredentialsFile,
     InMemoryPubSubGateway,
-    SettingsFile,
+    UserSettingsFile,
 )
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
@@ -46,9 +46,9 @@ logger.add(
 async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     """Share what everything in this process uses, and run the background work."""
     with only_instance():
-        settings_file = SettingsFile()
+        user_settings_file = UserSettingsFile()
         # Say so right away if somebody made a mistake in one of these.
-        settings_file.get()
+        user_settings_file.get()
         CredentialsFile().get()
 
         pubsub_gateway = InMemoryPubSubGateway()
@@ -61,7 +61,7 @@ async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
             uow_factory=SqlAlchemyUnitOfWorkFactory(
                 pubsub_gateway=pubsub_gateway, background=background
             ),
-            settings_store=settings_file,
+            user_settings_store=user_settings_file,
             handler_factory=build_domain_event_handler,
         )
 
@@ -77,12 +77,12 @@ async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
             await background.stop()
 
 
-IS_DEVELOPMENT = settings.ENVIRONMENT == "development"
+IS_DEVELOPMENT = app_config.ENVIRONMENT == "development"
 
 app = FastAPI(
     title="Lykke.day",
     description="API for managing calendar events",
-    debug=settings.DEBUG,
+    debug=app_config.DEBUG,
     lifespan=init_lifespan,
     redirect_slashes=False,
     # The API docs are for development only: they'd be public otherwise.
@@ -96,7 +96,7 @@ init_sentry_fastapi(app)
 # In development, any port on this machine may call it.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.WEB_DOMAIN.rstrip("/")],
+    allow_origins=[app_config.WEB_DOMAIN.rstrip("/")],
     allow_origin_regex=(
         r"http://(localhost|127\.0\.0\.1)(:\d+)?" if IS_DEVELOPMENT else None
     ),
@@ -106,12 +106,12 @@ app.add_middleware(
 )
 
 # Reachable without signing in. Think twice before adding anything here.
-app.include_router(public_router, prefix=settings.API_PREFIX)
+app.include_router(public_router, prefix=app_config.API_PREFIX)
 
 # Everything else needs a signed-in device.
 app.include_router(
     router,
-    prefix=settings.API_PREFIX,
+    prefix=app_config.API_PREFIX,
     dependencies=[Depends(authenticate_device)],
 )
 

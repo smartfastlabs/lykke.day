@@ -2,17 +2,17 @@
 
 from typing import Protocol
 
-from lykke.domain.value_objects import Credentials, Settings
+from lykke.domain.value_objects import Credentials, UserSettings
 
 
-class SettingsStoreProtocol(Protocol):
+class UserSettingsStoreProtocol(Protocol):
     """Keeps the settings."""
 
-    def get(self) -> Settings:
+    def get(self) -> UserSettings:
         """Get the settings, or the defaults if nothing was ever changed."""
         ...
 
-    def save(self, settings: Settings) -> None:
+    def save(self, user_settings: UserSettings) -> None:
         """Replace the settings."""
         ...
 

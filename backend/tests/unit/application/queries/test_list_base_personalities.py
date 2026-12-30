@@ -6,7 +6,7 @@ from lykke.application.queries.list_base_personalities import (
     ListBasePersonalitiesHandler,
     ListBasePersonalitiesQuery,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import create_read_only_repos_double
 
 
@@ -22,7 +22,7 @@ class _RepositoryFactory:
 async def test_list_base_personalities_includes_defaults() -> None:
     """Ensure base personalities list includes expected slugs."""
     handler = ListBasePersonalitiesHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
 

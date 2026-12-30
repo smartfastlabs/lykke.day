@@ -15,7 +15,7 @@ from lykke.application.commands.auth import (
     RemoveDeviceCommand,
     RemoveDeviceHandler,
 )
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.exceptions import AuthenticationError
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.presentation.api.schemas.auth import LoginSchema
@@ -77,7 +77,7 @@ def describe_device(user_agent: str) -> str:
 
 
 def _cookie_is_secure() -> bool:
-    return urlsplit(settings.WEB_DOMAIN).scheme == "https"
+    return urlsplit(app_config.WEB_DOMAIN).scheme == "https"
 
 
 @public_router.post("/login", status_code=204)

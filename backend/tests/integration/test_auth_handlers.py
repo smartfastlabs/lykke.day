@@ -20,8 +20,8 @@ from lykke.core.exceptions import AuthenticationError, BadRequestError
 from lykke.core.utils.device_tokens import hash_device_token
 from lykke.core.utils.passwords import verify_password
 from lykke.domain.entities import DayTemplateEntity, DeviceSessionEntity
-from lykke.domain.value_objects import Settings
-from lykke.infrastructure.gateways import CredentialsFile, SettingsFile
+from lykke.domain.value_objects import UserSettings
+from lykke.infrastructure.gateways import CredentialsFile, UserSettingsFile
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ async def test_set_up_saves_a_name_password_and_day_templates(
 ) -> None:
     password = await handle(SetUpHandler, SetUpCommand(name="Sam"))
 
-    assert (SettingsFile().get()).name == "Sam"
+    assert (UserSettingsFile().get()).name == "Sam"
     credentials = CredentialsFile().get()
     assert credentials is not None
     assert verify_password(password, credentials.hashed_password)
@@ -50,13 +50,13 @@ async def test_set_up_saves_a_name_password_and_day_templates(
 
 @pytest.mark.asyncio
 async def test_set_up_keeps_what_was_imported(handle, day_template_repo) -> None:
-    SettingsFile().save(Settings(name="Old", timezone="America/Chicago"))
+    UserSettingsFile().save(UserSettings(name="Old", timezone="America/Chicago"))
     await day_template_repo.put(DayTemplateEntity(slug="default", icon="sun"))
 
     await handle(SetUpHandler, SetUpCommand(name="Sam"))
 
-    settings = SettingsFile().get()
-    assert (settings.name, settings.timezone) == ("Sam", "America/Chicago")
+    user_settings = UserSettingsFile().get()
+    assert (user_settings.name, user_settings.timezone) == ("Sam", "America/Chicago")
     icons = {t.slug: t.icon for t in await day_template_repo.all()}
     assert len(icons) == 4
     assert icons["default"] == "sun"
@@ -70,7 +70,7 @@ async def test_set_up_only_works_once(handle) -> None:
     with pytest.raises(BadRequestError):
         await handle(SetUpHandler, SetUpCommand(name="Eve"))
 
-    assert (SettingsFile().get()).name == "Sam"
+    assert (UserSettingsFile().get()).name == "Sam"
     assert CredentialsFile().get() == credentials
 
 

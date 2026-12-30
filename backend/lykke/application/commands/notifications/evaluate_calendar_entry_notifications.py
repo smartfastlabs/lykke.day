@@ -61,7 +61,7 @@ class CalendarEntryNotificationHandler(
 
     async def handle(self, command: CalendarEntryNotificationCommand) -> None:
         _ = command.triggered_by
-        reminders = self.settings.calendar_entry_notification_settings
+        reminders = self.user_settings.calendar_entry_notification_settings
         if not reminders.enabled or not reminders.rules:
             return
 
@@ -90,7 +90,7 @@ class CalendarEntryNotificationHandler(
         self, look_ahead: timedelta
     ) -> list[CalendarEntryEntity]:
         """Get what's on every day from today until as far ahead as rules go."""
-        day_clock = self.settings.day_clock
+        day_clock = self.user_settings.day_clock
         today = day_clock.today()
         last_day = day_clock.date_of(get_current_datetime() + look_ahead)
         entries: list[CalendarEntryEntity] = []
@@ -118,7 +118,7 @@ class CalendarEntryNotificationHandler(
             return
 
         # Those would go off around midnight.
-        if entry.is_all_day(self.settings.day_clock):
+        if entry.is_all_day(self.user_settings.day_clock):
             logger.debug(f"Skipping calendar entry `{entry.name}`; it takes all day")
             return
 
@@ -158,7 +158,9 @@ class CalendarEntryNotificationHandler(
         if await self._has_recent_push(triggered_by, scheduled_for):
             return
 
-        message = self._build_message(entry, rule, self.settings.timezone, triggered_by)
+        message = self._build_message(
+            entry, rule, self.user_settings.timezone, triggered_by
+        )
         payload = build_notification_payload_for_calendar_entry_reminder(
             entry,
             message,
@@ -209,7 +211,7 @@ class CalendarEntryNotificationHandler(
         content_str = json.dumps(filtered_content)
         async with self.new_uow() as uow:
             notification = PushNotificationEntity(
-                date=self.settings.day_clock.today(),
+                date=self.user_settings.day_clock.today(),
                 push_subscription_ids=[],
                 content=content_str,
                 status="skipped",
@@ -232,7 +234,9 @@ class CalendarEntryNotificationHandler(
             NAMESPACE_DNS,
             f"{entry.id}:{entry.starts_at.isoformat()}:{rule.minutes_before}:{rule.channel.value}",
         )
-        day_id = DayEntity.id_from_date(self.settings.day_clock.date_of(scheduled_for))
+        day_id = DayEntity.id_from_date(
+            self.user_settings.day_clock.date_of(scheduled_for)
+        )
         try:
             day = await self.day_ro_repo.get(day_id)
         except NotFoundError:
@@ -249,7 +253,7 @@ class CalendarEntryNotificationHandler(
                 id=alarm_id,
                 name=f"Calendar reminder: {entry.name}",
                 time=scheduled_for.astimezone(
-                    resolve_timezone(self.settings.timezone)
+                    resolve_timezone(self.user_settings.timezone)
                 ).time(),
                 datetime=scheduled_for,
                 type=value_objects.AlarmType.KIOSK,

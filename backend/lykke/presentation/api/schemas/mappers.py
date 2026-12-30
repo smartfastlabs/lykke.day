@@ -510,9 +510,9 @@ def map_user_check_in_to_schema(entity: UserCheckInEntity) -> UserCheckInSchema:
     )
 
 
-def map_settings_to_schema(settings: value_objects.Settings) -> SettingsSchema:
-    """Convert Settings value object to Settings schema."""
-    return SettingsSchema(**asdict(settings))
+def map_settings_to_schema(user_settings: value_objects.UserSettings) -> SettingsSchema:
+    """Convert UserSettings value object to Settings schema."""
+    return SettingsSchema(**asdict(user_settings))
 
 
 def map_message_to_schema(message: MessageEntity) -> MessageSchema:

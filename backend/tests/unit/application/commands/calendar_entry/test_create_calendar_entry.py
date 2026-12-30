@@ -16,7 +16,7 @@ from lykke.application.commands.calendar_entry import (
 from lykke.domain import value_objects
 from lykke.domain.entities import CalendarEntity, CalendarEntryEntity
 from lykke.domain.events.base import EntityCreatedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_read_only_repos_double,
@@ -56,7 +56,7 @@ class _RepositoryFactory:
 
 @pytest.mark.asyncio
 async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> None:
-    settings = Settings(name="Test", timezone='America/Los_Angeles')
+    user_settings = UserSettings(name="Test", timezone='America/Los_Angeles')
 
     calendar = CalendarEntity(
         name="Lykke Calendar",
@@ -76,7 +76,7 @@ async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> Non
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
 
     handler = CreateCalendarEntryHandler(
-        settings=settings,
+        user_settings=user_settings,
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),

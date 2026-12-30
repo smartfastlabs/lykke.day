@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
+from lykke.application.gateways.settings_store_protocol import UserSettingsStoreProtocol
 from lykke.application.repositories import (
     CalendarEntryRepositoryReadOnlyProtocol,
     DayRepositoryReadOnlyProtocol,
@@ -13,32 +13,34 @@ from lykke.core.utils.dates import DayClock, get_current_datetime
 from lykke.domain.value_objects import (
     CalendarEntryQuery,
     DayQuery,
-    Settings,
-    SettingsUpdate,
+    UserSettings,
+    UserSettingsUpdate,
 )
 from lykke.domain.value_objects.update import CalendarEntryUpdateObject
 
 
 @dataclass(frozen=True)
-class UpdateSettingsCommand(Command):
+class UpdateUserSettingsCommand(Command):
     """Command to change some of the settings."""
 
-    update: SettingsUpdate
+    update: UserSettingsUpdate
 
 
-class UpdateSettingsHandler(BaseCommandHandler[UpdateSettingsCommand, Settings]):
+class UpdateUserSettingsHandler(
+    BaseCommandHandler[UpdateUserSettingsCommand, UserSettings]
+):
     """Changes the settings that are in the update, and leaves the rest alone."""
 
-    settings_store: SettingsStoreProtocol
+    user_settings_store: UserSettingsStoreProtocol
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     day_ro_repo: DayRepositoryReadOnlyProtocol
 
-    async def handle(self, command: UpdateSettingsCommand) -> Settings:
+    async def handle(self, command: UpdateUserSettingsCommand) -> UserSettings:
         """Update the settings, and return all of them."""
-        # Read again, because self.settings may be out of date by now.
-        current = self.settings_store.get()
+        # Read again, because self.user_settings may be out of date by now.
+        current = self.user_settings_store.get()
         updated = command.update.merge(current)
-        self.settings_store.save(updated)
+        self.user_settings_store.save(updated)
         if updated.day_clock != current.day_clock:
             await self._move_days(current.day_clock, updated.day_clock)
             await self._move_calendar_entries(current.day_clock, updated.day_clock)

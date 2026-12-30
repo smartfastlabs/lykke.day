@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from lykke.core.config import app_config
 from lykke.domain.entities import PushNotificationEntity, PushSubscriptionEntity
 from lykke.infrastructure.gateways import web_push
 from lykke.infrastructure.repositories import (
@@ -115,3 +116,15 @@ async def test_delete_subscription_and_test_push_to_all(
     deleted = client.delete(f"/push/subscriptions/{subscription.id}")
     assert deleted.status_code == 204
     assert client.post("/push/test-push/").json() == {"device_count": 0}
+
+
+@pytest.mark.asyncio
+async def test_browsers_get_the_key_that_notifications_are_signed_with(
+    authenticated_client,
+):
+    client = await authenticated_client()
+
+    response = client.get("/push/application-server-key/")
+
+    assert response.status_code == 200
+    assert response.json() == {"key": app_config.application_server_key}

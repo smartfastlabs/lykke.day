@@ -12,7 +12,7 @@ from lykke.application.commands.brain_dump import (
 from lykke.core.exceptions import DomainError
 from lykke.domain.entities import BrainDumpEntity
 from lykke.domain.events.day_events import BrainDumpRemovedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_brain_dump_repo_double,
     create_read_only_repos_double,
@@ -43,9 +43,9 @@ async def test_delete_brain_dump_removes_item():
     ro_repos = create_read_only_repos_double(brain_dump_repo=brain_dump_repo)
     uow = create_uow_double(brain_dump_repo=brain_dump_repo)
     uow_factory = create_uow_factory_double(uow)
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = DeleteBrainDumpHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -70,9 +70,9 @@ async def test_delete_brain_dump_wrong_date():
     ro_repos = create_read_only_repos_double(brain_dump_repo=brain_dump_repo)
     uow = create_uow_double(brain_dump_repo=brain_dump_repo)
     uow_factory = create_uow_factory_double(uow)
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = DeleteBrainDumpHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

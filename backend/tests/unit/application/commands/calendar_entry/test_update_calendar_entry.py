@@ -13,7 +13,7 @@ from lykke.application.commands.calendar_entry import (
 from lykke.core.exceptions import DomainError
 from lykke.domain.entities import CalendarEntryEntity
 from lykke.domain.events.calendar_entry_events import CalendarEntryUpdatedEvent
-from lykke.domain.value_objects import CalendarEntryUpdateObject, Settings
+from lykke.domain.value_objects import CalendarEntryUpdateObject, UserSettings
 from lykke.domain.value_objects.task import CalendarEntryAttendanceStatus, TaskFrequency
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
@@ -52,7 +52,7 @@ async def test_update_calendar_entry_attendance_status():
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -95,7 +95,7 @@ async def test_cannot_mark_missed_before_meeting_starts() -> None:
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -133,7 +133,7 @@ async def test_cannot_mark_not_going_after_meeting_starts() -> None:
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -172,7 +172,7 @@ async def test_update_calendar_entry_name():
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     uow_factory = create_uow_factory_double(uow)
     handler = UpdateCalendarEntryHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

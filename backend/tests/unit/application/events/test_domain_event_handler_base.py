@@ -10,7 +10,7 @@ from dobles import InstanceDouble, allow
 from lykke.application.events.handlers.base import DomainEventHandler
 from lykke.application.unit_of_work import ReadOnlyRepositoryFactory, UnitOfWorkFactory
 from lykke.domain.events.base import DomainEvent
-from lykke.infrastructure.gateways import SettingsFile
+from lykke.infrastructure.gateways import UserSettingsFile
 from tests.support.dobles import create_read_only_repos_double
 
 
@@ -68,7 +68,7 @@ async def test_dispatch_event_creates_handler_instances() -> None:
     DomainEventHandler.register_all_handlers(
         ro_repo_factory=ro_factory,
         uow_factory=uow_factory,
-        settings_store=SettingsFile(),
+        user_settings_store=UserSettingsFile(),
     )
 
     event = _TestEvent(payload="ping")

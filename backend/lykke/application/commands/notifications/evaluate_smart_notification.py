@@ -33,7 +33,7 @@ from lykke.application.repositories import (
     UseCaseConfigRepositoryReadOnlyProtocol,
     UserCheckInRepositoryReadOnlyProtocol,
 )
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.dates import DayClock
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
@@ -260,7 +260,7 @@ class SmartNotificationHandler(
             command: The command containing the trigger info
         """
         # Check if smart notifications are enabled
-        if not settings.SMART_NOTIFICATIONS_ENABLED:
+        if not app_config.SMART_NOTIFICATIONS_ENABLED:
             logger.debug("Smart notifications are disabled")
             return
 
@@ -271,7 +271,7 @@ class SmartNotificationHandler(
         prompt_context = await self.get_llm_prompt_context_handler.handle(
             GetLLMPromptContextQuery(date=date)
         )
-        day_clock = self.settings.day_clock
+        day_clock = self.user_settings.day_clock
         current_time = day_clock.now()
         prompt_context = _filter_prompt_context_for_smart_notifications(
             prompt_context, current_time=current_time, day_clock=day_clock
@@ -399,7 +399,7 @@ class SmartNotificationHandler(
                     content_str = json.dumps(filtered_content)
                     async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
-                            date=self.settings.day_clock.today(),
+                            date=self.user_settings.day_clock.today(),
                             push_subscription_ids=[],
                             content=content_str,
                             status="skipped",

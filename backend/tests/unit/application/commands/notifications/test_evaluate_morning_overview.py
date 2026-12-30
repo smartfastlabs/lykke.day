@@ -17,7 +17,7 @@ from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
 from lykke.application.queries.compute_task_risk import TaskRiskResult, TaskRiskScore
 from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     DayEntity,
@@ -25,7 +25,7 @@ from lykke.domain.entities import (
     PushSubscriptionEntity,
     TaskEntity,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_push_subscription_repo_double,
     create_read_only_repos_double,
@@ -134,9 +134,9 @@ def _build_subscription() -> PushSubscriptionEntity:
 async def test_morning_overview_skips_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -156,7 +156,7 @@ async def test_morning_overview_skips_when_disabled(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
+    monkeypatch.setitem(vars(app_config), "SMART_NOTIFICATIONS_ENABLED", False)
 
     await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
@@ -167,9 +167,9 @@ async def test_morning_overview_skips_when_disabled(
 async def test_morning_overview_skips_without_llm_provider(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    handler_settings = value_objects.Settings()
+    handler_settings = value_objects.UserSettings()
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double()
@@ -183,7 +183,7 @@ async def test_morning_overview_skips_without_llm_provider(
         TaskRiskResult(high_risk_tasks=[])
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setitem(vars(app_config), "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
@@ -192,12 +192,12 @@ async def test_morning_overview_skips_without_llm_provider(
 async def test_morning_overview_skips_without_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    handler_settings = value_objects.Settings(
+    handler_settings = value_objects.UserSettings(
             llm_provider=value_objects.LLMProvider.OPENAI,
             timezone="UTC",
         )
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double()
@@ -219,7 +219,7 @@ async def test_morning_overview_skips_without_time(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setitem(vars(app_config), "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
@@ -247,7 +247,7 @@ async def test_morning_overview_runs_once_when_its_time_came(
     expected: bool,
 ) -> None:
     today = dt_date(2025, 11, 27)
-    handler_settings = Settings(
+    handler_settings = UserSettings(
         llm_provider=value_objects.LLMProvider.OPENAI,
         morning_overview_time=time(8, 0),
         timezone="UTC",
@@ -259,7 +259,7 @@ async def test_morning_overview_runs_once_when_its_time_came(
 
     push_notification_repo.search = search
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(push_notification_repo=push_notification_repo)
@@ -272,7 +272,7 @@ async def test_morning_overview_runs_once_when_its_time_came(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setitem(vars(app_config), "SMART_NOTIFICATIONS_ENABLED", True)
 
     with freeze_time(datetime.combine(today, now, tzinfo=UTC)):
         await handler.handle(
@@ -314,9 +314,9 @@ async def test_morning_overview_build_prompt_input_includes_risk_data() -> None:
             )
         ]
     )
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -356,9 +356,9 @@ async def test_morning_overview_build_prompt_input_skips_unrated_tasks() -> None
         push_notifications=[],
     )
 
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -382,9 +382,9 @@ async def test_morning_overview_tool_creates_skipped_notification() -> None:
     uow = create_uow_double()
     push_subscription_repo = create_push_subscription_repo_double()
     send_recorder = _Recorder(commands=[])
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -436,9 +436,9 @@ async def test_morning_overview_tool_skips_when_llm_declines() -> None:
     uow = create_uow_double()
     push_subscription_repo = create_push_subscription_repo_double()
     send_recorder = _Recorder(commands=[])
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -479,9 +479,9 @@ async def test_morning_overview_tool_sends_notification() -> None:
         return [subscription]
 
     push_subscription_repo.all = return_subscriptions
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -531,9 +531,9 @@ async def test_morning_overview_tool_handles_send_errors() -> None:
 
     send_recorder.handle = raise_send
 
-    handler_settings = Settings(name="Test")
+    handler_settings = UserSettings(name="Test")
     handler = MorningOverviewHandler(
-        settings=handler_settings,
+        user_settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(

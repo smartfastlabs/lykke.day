@@ -53,7 +53,7 @@ Do not introduce new dependencies on removed audit log primitives.
 - Handlers extend `DomainEventHandler`
 - A handler instance is created for each event, with the current settings
 - Handler constructor uses:
-  - `settings: Settings`
+  - `user_settings: UserSettings`
   - `repository_factory: ReadOnlyRepositoryFactory`
   - optional `uow_factory: UnitOfWorkFactory`
 - If handler opens UoW, use `self._uow_factory.create()`

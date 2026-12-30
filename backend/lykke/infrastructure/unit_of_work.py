@@ -52,7 +52,7 @@ from lykke.infrastructure.database.transaction import (
     reset_transaction_connection,
     set_transaction_connection,
 )
-from lykke.infrastructure.gateways.settings_files import SettingsFile
+from lykke.infrastructure.gateways.settings_files import UserSettingsFile
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
     BrainDumpRepository,
@@ -588,7 +588,7 @@ class SqlAlchemyUnitOfWork:
         Note: Events are not collected here - they remain on entities
         to be collected after processing.
         """
-        self._day_clock = SettingsFile().get().day_clock
+        self._day_clock = UserSettingsFile().get().day_clock
 
         for entity in self._added_entities:
             repo = self._get_repository_for_entity(entity)

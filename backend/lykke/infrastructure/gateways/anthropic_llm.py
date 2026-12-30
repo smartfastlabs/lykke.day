@@ -15,7 +15,7 @@ from lykke.application.gateways.llm_protocol import (
     LLMToolCallResult,
     LLMToolRunResult,
 )
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.infrastructure.gateways.llm_tools import build_tool_spec_from_callable
 from pydantic import BaseModel, SecretStr
@@ -126,8 +126,8 @@ class AnthropicLLMGateway:
     def __init__(self) -> None:
         """Initialize Anthropic LLM gateway."""
         self._llm = ChatAnthropic(
-            model_name=settings.ANTHROPIC_MODEL,
-            api_key=SecretStr(settings.ANTHROPIC_API_KEY),
+            model_name=app_config.ANTHROPIC_MODEL,
+            api_key=SecretStr(app_config.ANTHROPIC_API_KEY),
             temperature=0.7,
             timeout=None,
             stop=None,
@@ -157,7 +157,7 @@ class AnthropicLLMGateway:
         response_excerpt = ""
         response_length = 0
         error_info: dict[str, Any] | None = None
-        effective_model = settings.ANTHROPIC_MODEL
+        effective_model = app_config.ANTHROPIC_MODEL
         used_fallback = False
 
         try:
@@ -189,18 +189,18 @@ class AnthropicLLMGateway:
                 response = await llm.ainvoke(messages)
             except Exception as invoke_err:
                 if _is_model_not_found_error(invoke_err) and (
-                    settings.ANTHROPIC_FALLBACK_MODEL != settings.ANTHROPIC_MODEL
+                    app_config.ANTHROPIC_FALLBACK_MODEL != app_config.ANTHROPIC_MODEL
                 ):
                     used_fallback = True
-                    effective_model = settings.ANTHROPIC_FALLBACK_MODEL
+                    effective_model = app_config.ANTHROPIC_FALLBACK_MODEL
                     logger.warning(
                         "Anthropic model not found, retrying with fallback",
-                        configured_model=settings.ANTHROPIC_MODEL,
-                        fallback_model=settings.ANTHROPIC_FALLBACK_MODEL,
+                        configured_model=app_config.ANTHROPIC_MODEL,
+                        fallback_model=app_config.ANTHROPIC_FALLBACK_MODEL,
                     )
                     fallback_llm = ChatAnthropic(
-                        model_name=settings.ANTHROPIC_FALLBACK_MODEL,
-                        api_key=SecretStr(settings.ANTHROPIC_API_KEY),
+                        model_name=app_config.ANTHROPIC_FALLBACK_MODEL,
+                        api_key=SecretStr(app_config.ANTHROPIC_API_KEY),
                         temperature=0.7,
                         timeout=None,
                         stop=None,
@@ -292,9 +292,9 @@ class AnthropicLLMGateway:
                 logger.error(
                     "Anthropic model not found. Set ANTHROPIC_MODEL to a valid model id "
                     "(e.g. claude-sonnet-4-6). See https://docs.anthropic.com/en/api/models-list",
-                    configured_model=settings.ANTHROPIC_MODEL,
+                    configured_model=app_config.ANTHROPIC_MODEL,
                     fallback_attempted=used_fallback,
-                    fallback_model=settings.ANTHROPIC_FALLBACK_MODEL,
+                    fallback_model=app_config.ANTHROPIC_FALLBACK_MODEL,
                 )
             logger.exception(e)
             return None
@@ -340,7 +340,7 @@ class AnthropicLLMGateway:
         started_at = datetime.now(UTC)
         status = "success"
         error_info: dict[str, Any] | None = None
-        effective_model = settings.ANTHROPIC_MODEL
+        effective_model = app_config.ANTHROPIC_MODEL
         used_fallback = False
 
         try:
@@ -368,18 +368,18 @@ class AnthropicLLMGateway:
                 response = await llm.ainvoke(messages)
             except Exception as invoke_err:
                 if _is_model_not_found_error(invoke_err) and (
-                    settings.ANTHROPIC_FALLBACK_MODEL != settings.ANTHROPIC_MODEL
+                    app_config.ANTHROPIC_FALLBACK_MODEL != app_config.ANTHROPIC_MODEL
                 ):
                     used_fallback = True
-                    effective_model = settings.ANTHROPIC_FALLBACK_MODEL
+                    effective_model = app_config.ANTHROPIC_FALLBACK_MODEL
                     logger.warning(
                         "Anthropic model not found, retrying with fallback",
-                        configured_model=settings.ANTHROPIC_MODEL,
-                        fallback_model=settings.ANTHROPIC_FALLBACK_MODEL,
+                        configured_model=app_config.ANTHROPIC_MODEL,
+                        fallback_model=app_config.ANTHROPIC_FALLBACK_MODEL,
                     )
                     fallback_llm = ChatAnthropic(
-                        model_name=settings.ANTHROPIC_FALLBACK_MODEL,
-                        api_key=SecretStr(settings.ANTHROPIC_API_KEY),
+                        model_name=app_config.ANTHROPIC_FALLBACK_MODEL,
+                        api_key=SecretStr(app_config.ANTHROPIC_API_KEY),
                         temperature=0.7,
                         timeout=None,
                         stop=None,
@@ -405,9 +405,9 @@ class AnthropicLLMGateway:
                 logger.error(
                     "Anthropic model not found. Set ANTHROPIC_MODEL to a valid model id "
                     "(e.g. claude-sonnet-4-6). See https://docs.anthropic.com/en/api/models-list",
-                    configured_model=settings.ANTHROPIC_MODEL,
+                    configured_model=app_config.ANTHROPIC_MODEL,
                     fallback_attempted=used_fallback,
-                    fallback_model=settings.ANTHROPIC_FALLBACK_MODEL,
+                    fallback_model=app_config.ANTHROPIC_FALLBACK_MODEL,
                 )
             logger.exception(e)
             return None
@@ -448,7 +448,7 @@ class AnthropicLLMGateway:
         ]
         request_tool_choice = "auto"
         request_model_params = {
-            "model": getattr(self._llm, "model_name", settings.ANTHROPIC_MODEL),
+            "model": getattr(self._llm, "model_name", app_config.ANTHROPIC_MODEL),
             "temperature": getattr(self._llm, "temperature", 0.7),
         }
         return {
@@ -472,7 +472,7 @@ class AnthropicLLMGateway:
             {"role": "user", "content": ask_prompt},
         ]
         request_model_params = {
-            "model": getattr(self._llm, "model_name", settings.ANTHROPIC_MODEL),
+            "model": getattr(self._llm, "model_name", app_config.ANTHROPIC_MODEL),
             "temperature": getattr(self._llm, "temperature", 0.7),
         }
         return {

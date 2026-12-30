@@ -18,7 +18,7 @@ from lykke.domain.entities import (
     TaskEntity,
 )
 from lykke.domain.events.timing_status_events import RoutineTimingStatusChangedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_day_repo_double,
     create_read_only_repos_double,
@@ -145,9 +145,9 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
         data={"snoozed_until": datetime.now(UTC) + timedelta(hours=1)},
     )
 
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     routine_handler = RecordRoutineActionHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
