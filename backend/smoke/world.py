@@ -60,6 +60,7 @@ from lykke.infrastructure.gateways import (
     SettingsFile,
 )
 from lykke.infrastructure.repositories import (
+    BrainDumpRepository,
     CalendarEntryRepository,
     DayRepository,
     DayTemplateRepository,
@@ -368,6 +369,12 @@ class World:
 
     async def find_alarm(self, name: str, *, day: int = 0) -> value_objects.Alarm:
         return _only(name, (await self.find_day(day=day)).alarms)
+
+    async def brain_dumps(self, *, day: int = 0) -> dict[str, str]:
+        """Get the status of a day's brain dumps, by their text."""
+        query = value_objects.BrainDumpQuery(date=self.date(day))
+        items = await BrainDumpRepository().search(query)
+        return {item.text: item.status.value for item in items}
 
     async def signed_in_devices(self) -> list[str]:
         return [device.name for device in await DeviceSessionRepository().all()]

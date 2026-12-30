@@ -1208,7 +1208,9 @@ export function StreamingDataProvider(props: ParentProps) {
 
   const addBrainDump = async (text: string): Promise<void> => {
     const item = await brainDumpAPI.addItem(text);
-    updateBrainDumpsLocally([...(brainDumps() ?? []), item]);
+    // The live update may have been faster.
+    const others = brainDumps().filter((existing) => existing.id !== item.id);
+    updateBrainDumpsLocally([...others, item]);
   };
 
   const updateBrainDumpStatus = async (
@@ -1226,7 +1228,7 @@ export function StreamingDataProvider(props: ParentProps) {
 
     try {
       const updatedItem = await brainDumpAPI.updateItemStatus(item.id, status);
-      const nextItems = previousItems.map((existing) =>
+      const nextItems = brainDumps().map((existing) =>
         existing.id === updatedItem.id ? updatedItem : existing,
       );
       updateBrainDumpsLocally(nextItems);
@@ -1243,7 +1245,7 @@ export function StreamingDataProvider(props: ParentProps) {
 
     try {
       const removedItem = await brainDumpAPI.removeItem(itemId);
-      const nextItems = previousItems.filter(
+      const nextItems = brainDumps().filter(
         (item) => item.id !== removedItem.id,
       );
       updateBrainDumpsLocally(nextItems);

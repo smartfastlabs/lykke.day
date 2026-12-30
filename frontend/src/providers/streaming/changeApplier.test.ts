@@ -95,4 +95,31 @@ describe("applyEntityChanges", () => {
     expect(result.nextContext.messages?.map((m) => m.id)).toEqual(["m-1", "m-2"]);
     expect(original.messages).toHaveLength(1);
   });
+
+  it("adds, changes and removes brain dumps", () => {
+    const original = {
+      brain_dumps: [
+        { id: "b-1", status: "ACTIVE" },
+        { id: "b-2", status: "ACTIVE" },
+      ],
+    } as unknown as import("@/types/api").DayContextWithRoutines;
+    const change = (change_type: string, id: string, status: string | null) =>
+      ({
+        change_type,
+        entity_type: "brain_dump",
+        entity_id: id,
+        entity_data: status && { id, status },
+      }) as unknown as EntityChange;
+
+    const result = applyEntityChanges(original, [
+      change("created", "b-3", "ACTIVE"),
+      change("updated", "b-1", "COMPLETE"),
+      change("deleted", "b-2", null),
+    ]);
+
+    expect(result.nextContext.brain_dumps).toEqual([
+      { id: "b-1", status: "COMPLETE" },
+      { id: "b-3", status: "ACTIVE" },
+    ]);
+  });
 });

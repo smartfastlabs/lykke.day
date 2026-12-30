@@ -1,4 +1,5 @@
 import type {
+  BrainDump,
   Day,
   DayContextWithRoutines,
   Event,
@@ -11,7 +12,7 @@ export interface EntityChange {
   change_type: "created" | "updated" | "deleted";
   entity_type: string;
   entity_id: string;
-  entity_data: Task | Event | Routine | Day | Message | null;
+  entity_data: Task | Event | Routine | Day | Message | BrainDump | null;
 }
 
 const stableStringify = (value: unknown): string => {
@@ -54,6 +55,7 @@ export const applyEntityChanges = (
   const updatedEvents = [...(next.calendar_entries ?? [])];
   const updatedRoutines = [...(next.routines ?? [])];
   const updatedMessages = [...(next.messages ?? [])];
+  const updatedBrainDumps = [...(next.brain_dumps ?? [])];
 
   for (const change of changes) {
     if (change.entity_type === "task") {
@@ -152,6 +154,31 @@ export const applyEntityChanges = (
       continue;
     }
 
+    if (change.entity_type === "brain_dump") {
+      const index = updatedBrainDumps.findIndex(
+        (item) => item.id === change.entity_id,
+      );
+      if (change.change_type === "deleted") {
+        if (index >= 0) {
+          updatedBrainDumps.splice(index, 1);
+          didUpdate = true;
+        }
+        continue;
+      }
+
+      const brainDump = change.entity_data as BrainDump | null;
+      if (!brainDump) continue;
+
+      if (index < 0) {
+        updatedBrainDumps.push(brainDump);
+        didUpdate = true;
+      } else if (!areEntitiesEqual(updatedBrainDumps[index], brainDump)) {
+        updatedBrainDumps[index] = brainDump;
+        didUpdate = true;
+      }
+      continue;
+    }
+
     if (change.entity_type === "day") {
       const updatedDay = change.entity_data as Day | null;
       if (
@@ -174,6 +201,7 @@ export const applyEntityChanges = (
   next.calendar_entries = updatedEvents;
   next.routines = updatedRoutines;
   next.messages = updatedMessages;
+  next.brain_dumps = updatedBrainDumps;
 
   return { didUpdate: true, nextContext: next };
 };

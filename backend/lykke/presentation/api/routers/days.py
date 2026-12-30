@@ -1040,6 +1040,10 @@ def _entity_load_result_to_data(
         return map_message_to_schema(cast(MessageEntity, result.entity)).model_dump(
             mode="json"
         )
+    if result.entity_type == "brain_dump":
+        return map_brain_dump_to_schema(
+            cast(BrainDumpEntity, result.entity)
+        ).model_dump(mode="json")
     return {}
 
 

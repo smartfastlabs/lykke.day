@@ -29,8 +29,8 @@ export const buildChangeNotification = (
   const counts = new Map<string, number>();
 
   for (const change of changes) {
-    // Chat messages show up in the conversation itself.
-    if (change.entity_type === "message") continue;
+    // These show up in their own list, and nothing else depends on them.
+    if (["message", "brain_dump"].includes(change.entity_type)) continue;
     // A routine only follows its tasks and the time.
     if (change.entity_type === "routine" && change.change_type === "updated") {
       continue;
