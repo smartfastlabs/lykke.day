@@ -11,7 +11,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 FLOWS = Path(__file__).parent / "flows"
-VIEWPORTS = {"phone": (390, 844), "kiosk": (1280, 800)}
 
 
 @dataclass(frozen=True)
@@ -20,7 +19,6 @@ class Flow:
 
     name: str
     starts_at: datetime
-    viewport: tuple[int, int]
     text: str
     steps: list[int]
 
@@ -55,7 +53,6 @@ def load_flow(name: str) -> Flow:
         starts_at=datetime.fromisoformat(values["starts_at"]).replace(
             tzinfo=ZoneInfo(values["timezone"])
         ),
-        viewport=VIEWPORTS[values.get("viewport", "phone")],
         text=text.strip(),
         steps=steps,
     )

@@ -1,5 +1,6 @@
 """The browser a flow is done in, with its clock set by the harness."""
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,11 +16,30 @@ from playwright.async_api import (
 )
 
 _CLICK_TIMEOUT = 3000
+# Their parts depend on the locale when typed, so these are set in one go.
+_PICKED_TYPES = {"date", "time"}
 _SWIPE_DISTANCE = 150
 
 
+@dataclass(frozen=True)
+class Device:
+    """Something the owner opens Lykke on."""
+
+    viewport: tuple[int, int]
+    path: str
+    is_signed_in: bool = True
+
+
+DEVICES = {
+    "phone": Device((390, 844), "/me/today"),
+    "kiosk": Device((1280, 800), "/me/today/kiosk"),
+    # Never had Lykke open before.
+    "laptop": Device((1280, 800), "/", is_signed_in=False),
+}
+
+
 class Browser:
-    """One signed-in device."""
+    """The browser on one device."""
 
     def __init__(self, url: str, context: BrowserContext, page: Page) -> None:
         self._url = url
@@ -130,8 +150,19 @@ class Browser:
             raise ValueError(f"Couldn't click {name!r}: {error.message}") from error
 
     async def fill(self, name: str, value: str, nth: int | None = None) -> None:
+        """Replace what a field says, the way a person would."""
         target = await self._find(name, nth, any_text=False)
-        await target.fill(value, timeout=_CLICK_TIMEOUT)
+        kind = await target.evaluate("field => field.type")
+        if kind == "select-one":
+            await target.select_option(label=value, timeout=_CLICK_TIMEOUT)
+            return
+        if kind in _PICKED_TYPES:
+            await target.fill(value, timeout=_CLICK_TIMEOUT)
+            return
+        # Typing goes to whatever has the focus, so this notices when a field loses it.
+        await target.fill("", timeout=_CLICK_TIMEOUT)
+        await target.focus()
+        await self.page.keyboard.type(value)
 
     async def swipe(self, name: str, direction: str, nth: int | None = None) -> None:
         """Drag something sideways, starting from the middle of its text."""

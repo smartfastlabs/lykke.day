@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .browser import DEVICES
 from .database import BACKEND, create_database
 from .flow import list_flows, load_flow
 from .frontend import build_frontend
@@ -171,6 +172,9 @@ def _parse_arguments() -> argparse.Namespace:
         "amount"
     )
     add("open", "Go to a page. This reloads the app").add_argument("path")
+    add("use", "Switch to another device. The rest stays open").add_argument(
+        "device", choices=list(DEVICES)
+    )
     click = add("click", "Click something by its exact name")
     fill = add("fill", "Fill in a field by its exact name")
     swipe = add("swipe", "Swipe the row with this exact text")

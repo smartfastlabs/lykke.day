@@ -47,6 +47,7 @@ pass. Report what you saw and what you expected instead. `stop` gives up without
 | `pushes` | Lists every notification so far, with its time |
 | `stop-app`, `start-app` | Restarts Lykke and leaves its page open |
 | `open <path>` | Goes to a page. This reloads the app, so only do it if the step says so |
+| `use kiosk`, `use laptop`, `use phone` | Switches to another device, and opens Lykke on it the first time. The rest stays open. Nobody ever signed in on the laptop |
 | `screenshot [name]` | Saves a picture and prints its path |
 
 Time stands still between commands, so take as long as you like.
@@ -65,10 +66,10 @@ by itself, which is only right if the step says so.
 
 Add a folder to `backend/smoke/flows/` with two files, and read an existing one first.
 
-`flow.md` starts with `starts_at`, `timezone` and optionally `viewport: kiosk`, then says
-why the flow matters and what to do. Number the steps, and give each an **Expect** that
-somebody who doesn't know Lykke could judge: exact words and times, not "looks right".
-Start shortly before the interesting moment.
+`flow.md` starts with `starts_at` and `timezone`, then says why the flow matters and what
+to do. Number the steps, and give each an **Expect** that somebody who doesn't know Lykke
+could judge: exact words and times, not "looks right". Start shortly before the
+interesting moment.
 
 `flow.py` has:
 

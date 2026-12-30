@@ -29,7 +29,7 @@ from lykke.app import app as lykke_app
 from lykke.presentation.api.routers.dependencies.device import COOKIE_NAME
 from lykke.presentation.background import Scheduler
 
-from .browser import Browser
+from .browser import DEVICES, Browser
 from .flow import Flow, find_event, load_code, load_flow
 from .world import World, describe_push
 
@@ -67,7 +67,10 @@ class Harness:
             ignore=["lykke.core.utils.domain_event_serialization"],
         ).start()
         self.world: World
+        # The device that commands are about.
         self.browser: Browser
+        self.devices: dict[str, Browser] = {}
+        self._token = ""
         self.delivered = 0
         self.steps: dict[int, dict[str, Any]] = {}
         self.app_errors: list[str] = []
@@ -95,15 +98,9 @@ class Harness:
     async def set_up(self) -> None:
         self.world = await World.create(self.flow.starts_at)
         await self.code.seed(self.world)
-        token = await self.world.finish_setup(self.push_url)
+        self._token = await self.world.finish_setup(self.push_url)
         await self.start_app()
-        self.browser = await Browser.launch(
-            f"http://127.0.0.1:{self.port}",
-            viewport=self.flow.viewport,
-            timezone=self.flow.timezone,
-            now=self.now(),
-        )
-        await self.browser.sign_in(COOKIE_NAME, token)
+        await self.use("phone")
 
     async def start_app(self) -> str:
         """Start Lykke. What it kept in memory before is gone."""
@@ -152,18 +149,24 @@ class Harness:
         for tick in range(_MAX_TICKS):
             await asyncio.sleep(_TICK.total_seconds())
             self.clock.tick(_TICK)
-            await self.browser.catch_up(self.now())
+            await self._catch_up()
             await self._finish_background_work()
-            if tick >= _MIN_TICKS and self.browser.loading <= 0:
+            if tick >= _MIN_TICKS and not any(
+                device.loading > 0 for device in self.devices.values()
+            ):
                 return
         self.browser.errors.append("The page didn't stop loading")
+
+    async def _catch_up(self) -> None:
+        for device in self.devices.values():
+            await device.catch_up(self.now())
 
     async def _pass_time(self, until: datetime) -> None:
         minute = timedelta(minutes=1)
         while self.now() < until:
             next_minute = self.now().replace(second=0, microsecond=0) + minute
             self.clock.move_to(min(next_minute, until).replace(tzinfo=None))
-            await self.browser.catch_up(self.now())
+            await self._catch_up()
             if next_minute <= until and self._app_task is not None:
                 now = self.now()
                 await self._scheduler._look(self._last_look, now)
@@ -197,6 +200,24 @@ class Harness:
 
     async def look(self) -> str:
         return f"{self.local_now:%a %b %d %H:%M:%S}  {await self.browser.look()}"
+
+    async def use(self, device: str) -> str:
+        """Switch to a device. The others stay open, as if nobody is looking at them."""
+        if device not in self.devices:
+            settings = DEVICES[device]
+            browser = await Browser.launch(
+                f"http://127.0.0.1:{self.port}",
+                viewport=settings.viewport,
+                timezone=self.flow.timezone,
+                now=self.now(),
+            )
+            if settings.is_signed_in:
+                await browser.sign_in(COOKIE_NAME, self._token)
+            self.devices[device] = browser
+            await browser.open(settings.path)
+        self.browser = self.devices[device]
+        await self.settle()
+        return await self.look()
 
     async def open(self, path: str) -> str:
         await self.browser.open(path)
@@ -278,7 +299,12 @@ class Harness:
                 f"{len(sent)} notifications were saved as sent, {self.delivered} arrived"
             )
         # The same thing often goes wrong every minute.
-        problems += dict.fromkeys(self.browser.errors + self.app_errors)
+        errors = [
+            f"On the {name}: {error}"
+            for name, device in self.devices.items()
+            for error in device.errors
+        ]
+        problems += dict.fromkeys(errors + self.app_errors)
         return self._report(problems, checked)
 
     def _report(self, problems: list[str], checked: str) -> str:
@@ -322,6 +348,7 @@ def _build_control(harness: Harness, touch: Callable[[], None]) -> FastAPI:
         "step": harness.step,
         "stop-app": harness.stop_app,
         "swipe": harness.swipe,
+        "use": harness.use,
     }
 
     @control.post("/push", status_code=201)
@@ -360,7 +387,6 @@ async def main(flow_name: str, run_dir: Path, port: int, control_port: int) -> N
         last_used = loop.time()
 
     await harness.set_up()
-    await harness.open("/me/today")
     control = uvicorn.Server(
         uvicorn.Config(
             _build_control(harness, touch),
