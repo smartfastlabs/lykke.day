@@ -100,7 +100,7 @@ class _Handlers:
 def _runner(monkeypatch, handlers: _Handlers | None) -> BackgroundRunner:
     runner = BackgroundRunner(InMemoryPubSubGateway())
 
-    async def get_handlers() -> _Handlers | None:
+    def get_handlers() -> _Handlers | None:
         return handlers
 
     monkeypatch.setattr(runner, "get_handlers", get_handlers)

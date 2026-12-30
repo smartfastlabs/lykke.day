@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     # How often to check Google for calendar changes.
     CALENDAR_SYNC_INTERVAL_MINUTES: int = Field(default=5, ge=1)
     ENVIRONMENT: str = "production"
-    # Everything Lykke knows. Back it up while Lykke is stopped.
-    DATABASE_PATH: Path = Path("~/.lykke/lykke.db")
+    # Everything Lykke knows: lykke.db, settings.yaml and credentials.json.
+    DATA_DIR: Path = Path("~/.lykke")
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = (
         "claude-sonnet-4-6"  # Default Sonnet; override via ANTHROPIC_MODEL env
@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     SMART_NOTIFICATION_RATE_LIMIT_MINUTES: int = 10  # Prevent spam
     SENTRY_DSN: str = ""
     BRAIN_DUMP_ENCRYPTION_KEY: str = ""
+
+    @property
+    def data_dir(self) -> Path:
+        """DATA_DIR as a full path."""
+        return self.DATA_DIR.expanduser()
 
     @field_validator("VAPID_SECRET_KEY", "VAPID_PUBLIC_KEY", mode="before")
     @classmethod

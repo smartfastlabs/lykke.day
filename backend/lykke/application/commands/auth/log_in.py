@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.repositories import CredentialsRepositoryReadOnlyProtocol
+from lykke.application.gateways.settings_store_protocol import CredentialsStoreProtocol
 from lykke.core.exceptions import AuthenticationError
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
 from lykke.core.utils.passwords import (
@@ -40,11 +40,11 @@ def _password_matches(password: str, credentials: Credentials | None) -> bool:
 class LogInHandler(BaseCommandHandler[LogInCommand, str]):
     """Checks the password and returns a token for the device to keep."""
 
-    credentials_ro_repo: CredentialsRepositoryReadOnlyProtocol
+    credentials_store: CredentialsStoreProtocol
 
     async def handle(self, command: LogInCommand) -> str:
         """Sign the device in, or raise AuthenticationError."""
-        credentials = await self.credentials_ro_repo.get()
+        credentials = self.credentials_store.get()
         if not await asyncio.to_thread(
             _password_matches, command.password, credentials
         ):

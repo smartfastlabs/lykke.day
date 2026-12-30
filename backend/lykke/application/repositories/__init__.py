@@ -24,10 +24,6 @@ from .calendar_repository import (
     CalendarRepositoryReadOnlyProtocol,
     CalendarRepositoryReadWriteProtocol,
 )
-from .credentials_repository import (
-    CredentialsRepositoryReadOnlyProtocol,
-    CredentialsRepositoryReadWriteProtocol,
-)
 from .day_repository import (
     DayRepositoryReadOnlyProtocol,
     DayRepositoryReadWriteProtocol,
@@ -63,10 +59,6 @@ from .routine_definition_repository import (
 from .routine_repository import (
     RoutineRepositoryReadOnlyProtocol,
     RoutineRepositoryReadWriteProtocol,
-)
-from .settings_repository import (
-    SettingsRepositoryReadOnlyProtocol,
-    SettingsRepositoryReadWriteProtocol,
 )
 from .tactic_repository import (
     TacticRepositoryReadOnlyProtocol,
@@ -109,8 +101,6 @@ __all__ = [
     "CalendarEntrySeriesRepositoryReadWriteProtocol",
     "CalendarRepositoryReadOnlyProtocol",
     "CalendarRepositoryReadWriteProtocol",
-    "CredentialsRepositoryReadOnlyProtocol",
-    "CredentialsRepositoryReadWriteProtocol",
     "DayRepositoryReadOnlyProtocol",
     "DayRepositoryReadWriteProtocol",
     "DayTemplateRepositoryReadOnlyProtocol",
@@ -129,8 +119,6 @@ __all__ = [
     "RoutineDefinitionRepositoryReadWriteProtocol",
     "RoutineRepositoryReadOnlyProtocol",
     "RoutineRepositoryReadWriteProtocol",
-    "SettingsRepositoryReadOnlyProtocol",
-    "SettingsRepositoryReadWriteProtocol",
     "TacticRepositoryReadOnlyProtocol",
     "TacticRepositoryReadWriteProtocol",
     "TaskDefinitionRepositoryReadOnlyProtocol",

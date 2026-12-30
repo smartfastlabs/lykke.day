@@ -8,9 +8,9 @@ Create Date: 2026-12-29 22:00:53.774509
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 from lykke.infrastructure.database import types
 
 # revision identifiers, used by Alembic.
@@ -53,14 +53,6 @@ def upgrade() -> None:
         batch_op.create_index("idx_brain_dumps_date", ["date"], unique=False)
         batch_op.create_index("idx_brain_dumps_day_id", ["day_id"], unique=False)
 
-    op.create_table(
-        "credentials",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("hashed_password", sa.String(length=1024), nullable=False),
-        sa.Column("updated_at", types.UtcDateTime(), nullable=False),
-        sa.CheckConstraint("id = 1", name="only_one_row"),
-        sa.PrimaryKeyConstraint("id"),
-    )
     op.create_table(
         "day_templates",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -201,14 +193,6 @@ def upgrade() -> None:
         sa.Column("description", sa.String(), nullable=False),
         sa.Column("time_window", sa.JSON(none_as_null=True), nullable=True),
         sa.Column("tasks", sa.JSON(none_as_null=True), nullable=True),
-        sa.PrimaryKeyConstraint("id"),
-    )
-    op.create_table(
-        "settings",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("data", sa.JSON(none_as_null=True), nullable=False),
-        sa.Column("updated_at", types.UtcDateTime(), nullable=False),
-        sa.CheckConstraint("id = 1", name="only_one_row"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_table(
@@ -508,7 +492,6 @@ def downgrade() -> None:
     op.drop_table("time_block_definitions")
     op.drop_table("task_definitions")
     op.drop_table("tactics")
-    op.drop_table("settings")
     op.drop_table("routine_definitions")
     op.drop_table("push_subscriptions")
     with op.batch_alter_table("push_notifications", schema=None) as batch_op:
@@ -540,7 +523,6 @@ def downgrade() -> None:
         batch_op.drop_index("idx_day_templates_slug")
 
     op.drop_table("day_templates")
-    op.drop_table("credentials")
     with op.batch_alter_table("brain_dumps", schema=None) as batch_op:
         batch_op.drop_index("idx_brain_dumps_day_id")
         batch_op.drop_index("idx_brain_dumps_date")

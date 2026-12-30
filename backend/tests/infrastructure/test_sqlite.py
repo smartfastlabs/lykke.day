@@ -94,7 +94,7 @@ def test_lykke_runs_only_once(database) -> None:
         "from pathlib import Path\n"
         "from lykke.core.config import settings\n"
         "from lykke.infrastructure.single_instance import only_instance\n"
-        f"settings.DATABASE_PATH = Path({str(database)!r})\n"
+        f"settings.DATA_DIR = Path({str(database.parent)!r})\n"
         "with only_instance(): print('started')\n"
     )
 

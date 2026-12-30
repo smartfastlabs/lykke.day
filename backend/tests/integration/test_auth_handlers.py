@@ -21,7 +21,7 @@ from lykke.core.utils.device_tokens import hash_device_token
 from lykke.core.utils.passwords import verify_password
 from lykke.domain.entities import DayTemplateEntity, DeviceSessionEntity
 from lykke.domain.value_objects import Settings
-from lykke.infrastructure.repositories import CredentialsRepository, SettingsRepository
+from lykke.infrastructure.gateways import CredentialsFile, SettingsFile
 
 
 @pytest.fixture
@@ -40,8 +40,8 @@ async def test_set_up_saves_a_name_password_and_day_templates(
 ) -> None:
     password = await handle(SetUpHandler, SetUpCommand(name="Sam"))
 
-    assert (await SettingsRepository().get()).name == "Sam"
-    credentials = await CredentialsRepository().get()
+    assert (SettingsFile().get()).name == "Sam"
+    credentials = CredentialsFile().get()
     assert credentials is not None
     assert verify_password(password, credentials.hashed_password)
     slugs = {template.slug for template in await day_template_repo.all()}
@@ -50,12 +50,12 @@ async def test_set_up_saves_a_name_password_and_day_templates(
 
 @pytest.mark.asyncio
 async def test_set_up_keeps_what_was_imported(handle, day_template_repo) -> None:
-    await SettingsRepository().save(Settings(name="Old", timezone="America/Chicago"))
+    SettingsFile().save(Settings(name="Old", timezone="America/Chicago"))
     await day_template_repo.put(DayTemplateEntity(slug="default", icon="sun"))
 
     await handle(SetUpHandler, SetUpCommand(name="Sam"))
 
-    settings = await SettingsRepository().get()
+    settings = SettingsFile().get()
     assert (settings.name, settings.timezone) == ("Sam", "America/Chicago")
     icons = {t.slug: t.icon for t in await day_template_repo.all()}
     assert len(icons) == 4
@@ -65,13 +65,13 @@ async def test_set_up_keeps_what_was_imported(handle, day_template_repo) -> None
 @pytest.mark.asyncio
 async def test_set_up_only_works_once(handle) -> None:
     await handle(SetUpHandler, SetUpCommand(name="Sam"))
-    credentials = await CredentialsRepository().get()
+    credentials = CredentialsFile().get()
 
     with pytest.raises(BadRequestError):
         await handle(SetUpHandler, SetUpCommand(name="Eve"))
 
-    assert (await SettingsRepository().get()).name == "Sam"
-    assert await CredentialsRepository().get() == credentials
+    assert (SettingsFile().get()).name == "Sam"
+    assert CredentialsFile().get() == credentials
 
 
 @pytest.mark.asyncio
@@ -153,7 +153,7 @@ async def test_reset_password_signs_every_device_out(
     new = await handle(ResetPasswordHandler, ResetPasswordCommand())
 
     assert await device_session_repo.all() == []
-    credentials = await CredentialsRepository().get()
+    credentials = CredentialsFile().get()
     assert credentials is not None
     assert verify_password(new, credentials.hashed_password)
     assert not verify_password(old, credentials.hashed_password)

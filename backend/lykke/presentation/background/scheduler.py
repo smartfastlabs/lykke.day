@@ -106,7 +106,7 @@ class Scheduler:
 
     async def _look(self, since: datetime | None, now: datetime) -> bool:
         """Start what is due, and return whether Lykke is set up."""
-        handlers = await self._runner.get_handlers()
+        handlers = self._runner.get_handlers()
         if handlers is None:
             return False
         timezone = ZoneInfo(handlers.settings.timezone or "UTC")

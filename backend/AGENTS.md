@@ -392,7 +392,7 @@ Entity emits event
 
 - Lykke is for one person. There is no user entity and no `user_id`
 - What they chose is in `value_objects.Settings`. Every handler has it as `self.settings`
-- `settings` and `credentials` are tables with one row. Read them through `settings_ro_repo` and `credentials_ro_repo`, and save them with `uow.save_settings()` and `uow.save_credentials()`
+- Settings are in `settings.yaml` and the password's hash is in `credentials.json`, next to the database in `~/.lykke`. To change them, a handler declares `settings_store: SettingsStoreProtocol` or `credentials_store: CredentialsStoreProtocol`
 - The router checks that a request comes from a signed-in device (`authenticate_device`), so handlers don't have to
 - One process serves the API and does everything in the background. Commands start background work with `run_after_commit()` from `application/background.py`; there is no queue or worker
 

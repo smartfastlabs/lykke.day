@@ -25,6 +25,13 @@ class BadRequestError(BaseError):
     _message = "Invalid request"
 
 
+class InvalidFileError(BaseError):
+    """A file that people can change by hand has a mistake in it."""
+
+    status_code = 500
+    _message = "Can't read a file"
+
+
 class ConflictError(BaseError):
     status_code = 409
     _message = "Something else is still working on this"

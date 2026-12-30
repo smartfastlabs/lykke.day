@@ -48,6 +48,7 @@ from lykke.application.commands.user_check_in import (
 )
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.core.exceptions import ConflictError
+from lykke.infrastructure.gateways import CredentialsFile
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
@@ -79,16 +80,16 @@ class BackgroundRunner(BackgroundProtocol):
         )
         self._tasks: set[asyncio.Task[None]] = set()
 
-    async def get_handlers(self) -> CommandHandlerFactory | None:
+    def get_handlers(self) -> CommandHandlerFactory | None:
         """Get handlers with the current settings, or None if Lykke isn't set up yet."""
-        handlers = await CommandHandlerFactory.load(
+        if CredentialsFile().get() is None:
+            return None
+        return CommandHandlerFactory.load(
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(
                 pubsub_gateway=self._pubsub_gateway, background=self
             ),
         )
-        is_set_up = await handlers.ro_repos.credentials_ro_repo.get() is not None
-        return handlers if is_set_up else None
 
     def start(self, command: Command) -> None:
         """Start a command. Commands of the same type run one after another."""
@@ -107,7 +108,7 @@ class BackgroundRunner(BackgroundProtocol):
         name = type(command).__name__
         async with self._turns[type(command)]:
             try:
-                handlers = await self.get_handlers()
+                handlers = self.get_handlers()
                 if handlers is None:
                     return
                 await handlers.create(_HANDLERS[type(command)]).handle(command)

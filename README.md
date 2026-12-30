@@ -84,8 +84,12 @@ Commands, queries, entities and other parts of a layer have their own in their f
 
 ## Running Lykke
 
-Lykke runs on your own machine, for one person. Everything it knows is in one SQLite file,
-`~/.lykke/lykke.db`, and one process does all of the work.
+Lykke runs on your own machine, for one person. One process does all of the work, and
+everything it knows is in `~/.lykke`:
+
+- `settings.yaml` - how Lykke works for you. Change it here or in the app
+- `credentials.json` - a hash of your password
+- `lykke.db` - everything else, in SQLite
 
 ### Prerequisites
 
@@ -111,8 +115,8 @@ make serve-frontend    # the app, on http://localhost:8888
 While changing the code, use `make serve-dev` and, in `frontend/`, `npm run dev`. Both reload
 by themselves.
 
-To back Lykke up, run `sqlite3 ~/.lykke/lykke.db ".backup lykke-backup.db"`. Copying the file
-while Lykke runs can miss the latest changes. `DATABASE_PATH` in `backend/.env` moves it.
+To back Lykke up, stop it and copy `~/.lykke`. `DATA_DIR` in `backend/.env` puts it somewhere
+else.
 
 ### Your password and Google Calendar
 

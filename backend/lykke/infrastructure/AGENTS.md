@@ -20,7 +20,8 @@ infrastructure/
 │   ├── web_push.py    # WebPushGateway
 │   ├── anthropic_llm.py # Anthropic LLM gateway
 │   ├── openai_llm.py  # OpenAI LLM gateway
-│   └── in_memory_pubsub.py # Live updates for open apps
+│   ├── in_memory_pubsub.py # Live updates for open apps
+│   └── settings_files.py # settings.yaml and credentials.json
 ├── database/          # SQLAlchemy database layer
 │   ├── tables/        # Table definitions
 │   ├── transaction.py # Transaction management
@@ -78,12 +79,11 @@ class TaskRepository(BaseRepository[TaskEntity, TaskQuery]):
 
 1. **Extend base class** - Use `BaseRepository[Entity, Query]`
 2. **Set class variables** - Set `Object`, `table`, `QueryClass`
-3. **One-row tables** - Settings and credentials use `single_row.py` instead of the base class
-4. **Implement conversion methods** - Implement `entity_to_row()` and optionally `row_to_entity()`
-5. **Override `build_query()`** - Override to add custom query logic
-6. **Handle JSON fields** - Serialize/deserialize JSON fields using `dataclass_to_json_dict()`
-7. **Handle enums** - Convert enums to/from string values
-8. **Handle UUIDs** - Convert UUIDs to/from strings for JSON storage
+3. **Implement conversion methods** - Implement `entity_to_row()` and optionally `row_to_entity()`
+4. **Override `build_query()`** - Override to add custom query logic
+5. **Handle JSON fields** - Serialize/deserialize JSON fields using `dataclass_to_json_dict()`
+6. **Handle enums** - Convert enums to/from string values
+7. **Handle UUIDs** - Convert UUIDs to/from strings for JSON storage
 
 ### Entity to Row Conversion
 

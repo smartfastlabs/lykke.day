@@ -17,7 +17,6 @@ from lykke.application.repositories import (
     CalendarEntryRepositoryReadOnlyProtocol,
     CalendarEntrySeriesRepositoryReadOnlyProtocol,
     CalendarRepositoryReadOnlyProtocol,
-    CredentialsRepositoryReadOnlyProtocol,
     DayRepositoryReadOnlyProtocol,
     DayTemplateRepositoryReadOnlyProtocol,
     DeviceSessionRepositoryReadOnlyProtocol,
@@ -27,7 +26,6 @@ from lykke.application.repositories import (
     PushSubscriptionRepositoryReadOnlyProtocol,
     RoutineDefinitionRepositoryReadOnlyProtocol,
     RoutineRepositoryReadOnlyProtocol,
-    SettingsRepositoryReadOnlyProtocol,
     TacticRepositoryReadOnlyProtocol,
     TaskDefinitionRepositoryReadOnlyProtocol,
     TaskRepositoryReadOnlyProtocol,
@@ -167,14 +165,6 @@ class UnitOfWorkProtocol(Protocol):
         """Replace all tactics linked to a trigger."""
         ...
 
-    async def save_settings(self, settings: value_objects.Settings) -> None:
-        """Replace the settings."""
-        ...
-
-    async def save_credentials(self, credentials: value_objects.Credentials) -> None:
-        """Replace what the password is checked against."""
-        ...
-
 
 class UnitOfWorkFactory(Protocol):
     """Factory protocol for creating UnitOfWork instances.
@@ -202,7 +192,6 @@ class ReadOnlyRepositories(Protocol):
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     calendar_entry_series_ro_repo: CalendarEntrySeriesRepositoryReadOnlyProtocol
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
-    credentials_ro_repo: CredentialsRepositoryReadOnlyProtocol
     day_ro_repo: DayRepositoryReadOnlyProtocol
     day_template_ro_repo: DayTemplateRepositoryReadOnlyProtocol
     device_session_ro_repo: DeviceSessionRepositoryReadOnlyProtocol
@@ -212,7 +201,6 @@ class ReadOnlyRepositories(Protocol):
     push_subscription_ro_repo: PushSubscriptionRepositoryReadOnlyProtocol
     routine_ro_repo: RoutineRepositoryReadOnlyProtocol
     routine_definition_ro_repo: RoutineDefinitionRepositoryReadOnlyProtocol
-    settings_ro_repo: SettingsRepositoryReadOnlyProtocol
     tactic_ro_repo: TacticRepositoryReadOnlyProtocol
     task_definition_ro_repo: TaskDefinitionRepositoryReadOnlyProtocol
     task_ro_repo: TaskRepositoryReadOnlyProtocol

@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     
     API_PREFIX: str = ""
     DEBUG: bool = False
-    DATABASE_PATH: Path = Path("~/.lykke/lykke.db")
+    DATA_DIR: Path = Path("~/.lykke")
     VAPID_SECRET_KEY: str = ""
     VAPID_PUBLIC_KEY: str = ""
     ENVIRONMENT: str = "production"

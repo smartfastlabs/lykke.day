@@ -53,13 +53,13 @@ from lykke.infrastructure.database.transaction import (
     reset_transaction_connection,
     set_transaction_connection,
 )
+from lykke.infrastructure.gateways.settings_files import SettingsFile
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
     BrainDumpRepository,
     CalendarEntryRepository,
     CalendarEntrySeriesRepository,
     CalendarRepository,
-    CredentialsRepository,
     DayRepository,
     DayTemplateRepository,
     DeviceSessionRepository,
@@ -69,7 +69,6 @@ from lykke.infrastructure.repositories import (
     PushSubscriptionRepository,
     RoutineDefinitionRepository,
     RoutineRepository,
-    SettingsRepository,
     TacticRepository,
     TaskDefinitionRepository,
     TaskRepository,
@@ -559,14 +558,6 @@ class SqlAlchemyUnitOfWork:
 
         await self._trigger_rw_repo.set_tactics_for_trigger(trigger_id, tactic_ids)
 
-    async def save_settings(self, settings: value_objects.Settings) -> None:
-        """Replace the settings."""
-        await SettingsRepository().save(settings)
-
-    async def save_credentials(self, credentials: value_objects.Credentials) -> None:
-        """Replace what the password is checked against."""
-        await CredentialsRepository().save(credentials)
-
     def _get_repository_for_entity(self, entity: BaseEntityObject) -> Any:
         """Get the appropriate read-write repository for an entity type.
 
@@ -598,8 +589,7 @@ class SqlAlchemyUnitOfWork:
         Note: Events are not collected here - they remain on entities
         to be collected after processing.
         """
-        # Read here, so that it's right even if it was changed in this unit of work.
-        self._user_timezone = (await SettingsRepository().get()).timezone
+        self._user_timezone = SettingsFile().get().timezone
         user_timezone = self._user_timezone
 
         for entity in self._added_entities:

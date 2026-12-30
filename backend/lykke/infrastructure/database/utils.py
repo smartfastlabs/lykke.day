@@ -25,7 +25,7 @@ def prepare_database_file() -> Path:
             f"Lykke can't use SQLite {sqlite3.sqlite_version}, which has a bug that makes "
             "it freeze. Install a newer one. With Homebrew: brew upgrade sqlite"
         )
-    path = settings.DATABASE_PATH.expanduser()
+    path = settings.data_dir / "lykke.db"
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.touch(mode=0o600)
     return path

@@ -22,6 +22,7 @@ from lykke.application.unit_of_work import (
     UnitOfWorkFactory,
 )
 from lykke.domain.value_objects import Settings
+from lykke.infrastructure.gateways import SettingsFile
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
@@ -44,13 +45,9 @@ def get_read_only_repository_factory() -> ReadOnlyRepositoryFactory:
     return SqlAlchemyReadOnlyRepositoryFactory()
 
 
-async def get_current_settings(
-    ro_repo_factory: Annotated[
-        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
-    ],
-) -> Settings:
+async def get_current_settings() -> Settings:
     """Get the settings as they are at the start of the request."""
-    return await ro_repo_factory.create().settings_ro_repo.get()
+    return SettingsFile().get()
 
 
 def get_unit_of_work_factory(

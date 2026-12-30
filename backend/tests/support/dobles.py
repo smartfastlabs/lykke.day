@@ -56,13 +56,6 @@ class PreviewDayHandlerProtocol(Protocol):
         ...
 
 
-class FakeSettingsRepository:
-    """Settings that were never changed."""
-
-    async def get(self) -> value_objects.Settings:
-        return value_objects.Settings()
-
-
 def create_repo_double(protocol_class: type | str) -> InstanceDouble:
     """Create a dobles InstanceDouble for a repository protocol.
 
@@ -298,7 +291,6 @@ def create_read_only_repos_double(
     repos_double.user_check_in_ro_repo = user_check_in_repo or create_repo_double(
         UserCheckInRepositoryReadOnlyProtocol
     )
-    repos_double.settings_ro_repo = FakeSettingsRepository()
     return repos_double
 
 

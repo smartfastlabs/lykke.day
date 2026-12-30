@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from loguru import logger
 from sqlalchemy.exc import OperationalError
 
+from lykke.core.exceptions import InvalidFileError
 from lykke.infrastructure.database.migrations import migrate
 from lykke.presentation.cli import access, google
 from lykke.presentation.cli.terminal import CliError
@@ -82,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         migrate()
         args.run(args)
-    except CliError as error:
+    except (CliError, InvalidFileError) as error:
         print(error, file=sys.stderr)
         return 1
     except OperationalError as error:

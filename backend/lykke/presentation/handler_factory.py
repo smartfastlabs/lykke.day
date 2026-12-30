@@ -14,12 +14,18 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
 from lykke.application.gateways.lock_protocol import LockGatewayProtocol
+from lykke.application.gateways.settings_store_protocol import (
+    CredentialsStoreProtocol,
+    SettingsStoreProtocol,
+)
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.application.queries.base import BaseQueryHandler
 from lykke.infrastructure.gateways import (
+    CredentialsFile,
     GoogleCalendarGateway,
     GoogleSignInGateway,
     InMemoryLockGateway,
+    SettingsFile,
     WebPushGateway,
 )
 
@@ -173,19 +179,17 @@ class CommandHandlerFactory:
         return self._ro_repo_factory
 
     @classmethod
-    async def load(
+    def load(
         cls,
         *,
         ro_repo_factory: ReadOnlyRepositoryFactory,
         uow_factory: UnitOfWorkFactory,
     ) -> CommandHandlerFactory:
         """Create a factory whose handlers have the current settings."""
-        ro_repos = ro_repo_factory.create()
         return cls(
-            settings=await ro_repos.settings_ro_repo.get(),
+            settings=SettingsFile().get(),
             ro_repo_factory=ro_repo_factory,
             uow_factory=uow_factory,
-            ro_repos=ro_repos,
         )
 
     @property
@@ -237,6 +241,8 @@ class CommandHandlerFactory:
             GoogleCalendarGatewayProtocol: lambda: self.google_gateway,
             GoogleSignInGatewayProtocol: GoogleSignInGateway,
             LockGatewayProtocol: InMemoryLockGateway,
+            SettingsStoreProtocol: SettingsFile,
+            CredentialsStoreProtocol: CredentialsFile,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,
         }.get(gateway_type)

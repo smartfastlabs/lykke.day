@@ -9,6 +9,7 @@ from loguru import logger
 # Import signal here to avoid circular imports
 from lykke.application.base_handler import BaseHandler
 from lykke.application.events.signals import domain_event_signal
+from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
 from lykke.application.handler_factory_protocols import (
     CommandHandlerFactoryProtocol,
     GatewayFactoryProtocol,
@@ -57,6 +58,7 @@ class DomainEventHandler(ABC, BaseHandler):
     # Factory references for creating handler instances (class variables)
     _class_ro_repo_factory: ClassVar[ReadOnlyRepositoryFactoryProtocol | None] = None
     _class_uow_factory: ClassVar[UnitOfWorkFactory | None] = None
+    _class_settings_store: ClassVar[SettingsStoreProtocol | None] = None
     _class_handler_factory: ClassVar[
         Callable[
             [
@@ -121,10 +123,10 @@ class DomainEventHandler(ABC, BaseHandler):
         ]
         if not handler_classes:
             return
-        if cls._class_ro_repo_factory is None:
-            logger.warning("No repository factory set; cannot handle events")
+        if cls._class_ro_repo_factory is None or cls._class_settings_store is None:
+            logger.warning("No repositories or settings; cannot handle events")
             return
-        settings = await cls._class_ro_repo_factory.create().settings_ro_repo.get()
+        settings = cls._class_settings_store.get()
 
         for handler_class in handler_classes:
             if cls._class_handler_factory is not None:
@@ -147,6 +149,7 @@ class DomainEventHandler(ABC, BaseHandler):
         cls,
         ro_repo_factory: ReadOnlyRepositoryFactoryProtocol | None = None,
         uow_factory: UnitOfWorkFactory | None = None,
+        settings_store: SettingsStoreProtocol | None = None,
         handler_factory: Callable[
             [
                 type["DomainEventHandler"],
@@ -169,10 +172,12 @@ class DomainEventHandler(ABC, BaseHandler):
                 Required if any handler needs to inject repositories or handlers.
             uow_factory: Factory for creating UnitOfWork instances.
                 Required if any handler needs to inject command handlers.
+            settings_store: Where each handler's settings come from.
         """
         # Store factories as class variables for use when creating handler instances
         cls._class_ro_repo_factory = ro_repo_factory
         cls._class_uow_factory = uow_factory
+        cls._class_settings_store = settings_store
         cls._class_handler_factory = handler_factory
 
         # Connect the dispatcher to all event types handled by any registered handler

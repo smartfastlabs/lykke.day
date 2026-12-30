@@ -14,7 +14,6 @@ from lykke.infrastructure.repositories import (
     CalendarEntryRepository,
     CalendarEntrySeriesRepository,
     CalendarRepository,
-    CredentialsRepository,
     DayRepository,
     DayTemplateRepository,
     DeviceSessionRepository,
@@ -24,7 +23,6 @@ from lykke.infrastructure.repositories import (
     PushSubscriptionRepository,
     RoutineDefinitionRepository,
     RoutineRepository,
-    SettingsRepository,
     TacticRepository,
     TaskDefinitionRepository,
     TaskRepository,
@@ -41,7 +39,6 @@ if TYPE_CHECKING:
         CalendarEntryRepositoryReadOnlyProtocol,
         CalendarEntrySeriesRepositoryReadOnlyProtocol,
         CalendarRepositoryReadOnlyProtocol,
-        CredentialsRepositoryReadOnlyProtocol,
         DayRepositoryReadOnlyProtocol,
         DayTemplateRepositoryReadOnlyProtocol,
         DeviceSessionRepositoryReadOnlyProtocol,
@@ -51,7 +48,6 @@ if TYPE_CHECKING:
         PushSubscriptionRepositoryReadOnlyProtocol,
         RoutineDefinitionRepositoryReadOnlyProtocol,
         RoutineRepositoryReadOnlyProtocol,
-        SettingsRepositoryReadOnlyProtocol,
         TacticRepositoryReadOnlyProtocol,
         TaskDefinitionRepositoryReadOnlyProtocol,
         TaskRepositoryReadOnlyProtocol,
@@ -78,14 +74,6 @@ class SqlAlchemyReadOnlyRepositories:
         self.calendar_ro_repo = cast(
             "CalendarRepositoryReadOnlyProtocol",
             CalendarRepository(),
-        )
-        self.credentials_ro_repo = cast(
-            "CredentialsRepositoryReadOnlyProtocol",
-            CredentialsRepository(),
-        )
-        self.settings_ro_repo = cast(
-            "SettingsRepositoryReadOnlyProtocol",
-            SettingsRepository(),
         )
         self.day_ro_repo = cast("DayRepositoryReadOnlyProtocol", DayRepository())
         self.day_template_ro_repo = cast(

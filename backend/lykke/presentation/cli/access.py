@@ -28,11 +28,11 @@ def set_up(args: argparse.Namespace) -> None:
     """Choose a name and get a password."""
 
     async def create() -> str:
-        if await is_set_up():
+        if is_set_up():
             raise CliError(
                 "Lykke is already set up. Use `make reset-password` for a new password."
             )
-        handlers = await get_setup_handlers()
+        handlers = get_setup_handlers()
         name = args.name or ask("What should Lykke call you?", handlers.settings.name)
         return await handlers.create(SetUpHandler).handle(
             SetUpCommand(name=name or None)
@@ -47,7 +47,7 @@ def reset_password(args: argparse.Namespace) -> None:
     """Replace the password."""
 
     async def reset() -> str:
-        handlers = await get_handlers()
+        handlers = get_handlers()
         if not args.yes and not confirm(
             "This signs out all of your devices. Continue?"
         ):
@@ -65,7 +65,7 @@ def list_devices(_args: argparse.Namespace) -> None:
     """Show which devices are signed in."""
 
     async def load() -> list[DeviceSessionEntity]:
-        handlers = await get_handlers()
+        handlers = get_handlers()
         return await handlers.query_factory.create(ListDevicesHandler).handle(
             ListDevicesQuery()
         )
@@ -87,7 +87,7 @@ def remove_device(args: argparse.Namespace) -> None:
     """Sign one device out."""
 
     async def remove() -> str:
-        handlers = await get_handlers()
+        handlers = get_handlers()
         devices = await handlers.query_factory.create(ListDevicesHandler).handle(
             ListDevicesQuery()
         )

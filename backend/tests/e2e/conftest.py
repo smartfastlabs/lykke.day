@@ -12,11 +12,10 @@ from lykke.core.utils.device_tokens import generate_device_token, hash_device_to
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.domain.value_objects import Settings
-from lykke.infrastructure.gateways import InMemoryPubSubGateway
+from lykke.infrastructure.gateways import InMemoryPubSubGateway, SettingsFile
 from lykke.infrastructure.repositories import (
     DayTemplateRepository,
     DeviceSessionRepository,
-    SettingsRepository,
 )
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
@@ -28,7 +27,7 @@ from tests.support.background import RecordingBackground
 
 
 async def _get_handlers() -> CommandHandlerFactory:
-    return await CommandHandlerFactory.load(
+    return CommandHandlerFactory.load(
         ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
         uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway()),
     )
@@ -76,7 +75,7 @@ def authenticated_client(test_client):
     """Test client signed in through a real device session."""
 
     async def _authenticated_client() -> TestClient:
-        await SettingsRepository().save(Settings(name="Test"))
+        SettingsFile().save(Settings(name="Test"))
         await DayTemplateRepository().put(DayTemplateEntity(slug="default"))
         token = generate_device_token()
         await DeviceSessionRepository().insert(

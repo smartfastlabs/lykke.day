@@ -16,19 +16,19 @@ from lykke.infrastructure.database.migrations import migrate
 @pytest.fixture(scope="session")
 def empty_database(tmp_path_factory):
     """A database that only has its tables."""
-    path = tmp_path_factory.mktemp("database") / "empty.db"
+    folder = tmp_path_factory.mktemp("database")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(settings, "DATABASE_PATH", path)
+        patch.setattr(settings, "DATA_DIR", folder)
         migrate()
-    return path
+    return folder / "lykke.db"
 
 
 @pytest.fixture(autouse=True)
 def database(empty_database, tmp_path, monkeypatch):
-    """Give every test a database of its own, and keep them all away from the real one."""
+    """Give every test its own database and settings, and keep them away from the real ones."""
     path = tmp_path / "lykke.db"
     shutil.copy(empty_database, path)
-    monkeypatch.setattr(settings, "DATABASE_PATH", path)
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     return path
 
 
