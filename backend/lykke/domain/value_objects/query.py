@@ -7,7 +7,7 @@ from datetime import date as dt_date, datetime
 from typing import Generic, TypeVar
 from uuid import UUID
 
-from .base import BaseRequestObject, BaseResponseObject, BaseValueObject
+from .base import BaseResponseObject, BaseValueObject
 from .day import BrainDumpStatus, BrainDumpType
 
 
@@ -191,15 +191,6 @@ class UserCheckInQuery(BaseQuery):
 
 
 T = TypeVar("T", bound=BaseQuery)
-
-
-@dataclass(kw_only=True)
-class PagedQueryRequest(BaseRequestObject, Generic[T]):
-    """Request wrapper for paginated queries."""
-
-    limit: int = 50
-    offset: int = 0
-    query: T | None = None  # Optional nested query object (DateQuery, BaseQuery, etc.)
 
 
 EntityType = TypeVar("EntityType")

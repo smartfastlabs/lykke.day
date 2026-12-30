@@ -648,7 +648,6 @@ async def test_smart_tool_skips_when_recent_notification_sent() -> None:
     subscription = _build_subscription()
     send_recorder = _Recorder(commands=[])
     current_time = datetime(2025, 11, 27, 9, 0, tzinfo=UTC)
-    cooldown_start = current_time - timedelta(minutes=15)
 
     async def return_subscriptions() -> list[PushSubscriptionEntity]:
         return [subscription]

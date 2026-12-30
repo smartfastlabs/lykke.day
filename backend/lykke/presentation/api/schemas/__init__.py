@@ -78,8 +78,6 @@ from .trigger import (
 )
 from .usecase_config import (
     NotificationUseCaseConfigSchema,
-    UseCaseConfigCreateSchema,
-    UseCaseConfigSchema,
     UserStatusCheckInPreviewSchema,
 )
 from .user_check_in import UserCheckInCreateSchema, UserCheckInSchema
@@ -226,8 +224,6 @@ __all__ = [
     "TriggerUpdateSchema",
     "UserCheckInCreateSchema",
     "UserCheckInSchema",
-    "UseCaseConfigCreateSchema",
-    "UseCaseConfigSchema",
     "SettingsSchema",
     "SettingsUpdateSchema",
     "WebSocketConnectionAckSchema",

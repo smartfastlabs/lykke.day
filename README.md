@@ -38,8 +38,8 @@ At the architecture level, the backend follows Clean Architecture with CQRS. The
 - `core` - shared primitives, constants, config, and cross-cutting utilities
 - `domain` - entities, value objects, domain services, and domain events
 - `application` - commands, queries, protocols, and use-case orchestration
-- `infrastructure` - database/repository/gateway implementations and workers
-- `presentation` - FastAPI routes, request/response schemas, and API wiring
+- `infrastructure` - database, repository and gateway implementations
+- `presentation` - FastAPI routes, background jobs, the command line, and wiring
 
 Dependency direction is inward: outer layers depend on inner layers, never the reverse.
 
@@ -71,33 +71,37 @@ If you are reading this, treat the project as a live lab notebook rather than a 
 - [Presentation](.cursor/rules/presentation.mdc)
 - [Core](.cursor/rules/core.mdc)
 
-## Local Development
+## Running Lykke
+
+Lykke runs on your own machine, for one person. Everything it knows is in one SQLite file,
+`~/.lykke/lykke.db`, and one process does all of the work.
 
 ### Prerequisites
 
-- Docker
-- Optional: Python 3.14+ with Poetry (only if running backend commands outside Docker)
-- Node.js 18+ with npm
+- Python 3.14+ with [Poetry](https://python-poetry.org)
+- Node.js 25 with npm
+- SQLite, any version except 3.51.0 and 3.51.1, which can freeze (`brew upgrade sqlite`)
 
 ### Setup
 
 ```bash
 git clone https://github.com/smartfastlabs/lykke.day.git
-cd lykke.day
+cd lykke.day/backend
+make setup             # installs what it needs and gives you a password
+make serve             # the API and everything in the background
 
-# Backend
-cd backend
-poetry install
-make docker-up
-make init-db
-make migrate-dev
-make serve
-
-# Frontend (new terminal)
-cd frontend
+# In a second terminal
+cd lykke.day/frontend
 npm install
-npm run dev
+cd ../backend
+make serve-frontend    # the app, on http://localhost:8888
 ```
+
+While changing the code, use `make serve-dev` and, in `frontend/`, `npm run dev`. Both reload
+by themselves.
+
+To back Lykke up, run `sqlite3 ~/.lykke/lykke.db ".backup lykke-backup.db"`. Copying the file
+while Lykke runs can miss the latest changes. `DATABASE_PATH` in `backend/.env` moves it.
 
 ### Your password and Google Calendar
 
@@ -105,7 +109,6 @@ These commands only work on the machine that runs Lykke, never over the network:
 
 ```bash
 cd backend
-make setup              # prepare the database and get your password
 make reset-password     # get a new one and sign out every device
 make devices            # see which devices are signed in
 make google-setup       # connect Google Calendar, with a step by step guide
@@ -122,8 +125,8 @@ Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run t
 `backend/`, each in its own terminal:
 
 ```bash
-make serve             # API, worker and scheduler
-make serve-frontend    # the built app, on port 8888
+make serve
+make serve-frontend
 tailscale funnel 8888
 ```
 

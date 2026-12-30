@@ -24,7 +24,6 @@ from lykke.domain.entities import (
     TaskEntity,
     TimeBlockDefinitionEntity,
     TriggerEntity,
-    UseCaseConfigEntity,
     UserCheckInEntity,
 )
 from lykke.domain.services.timing_status import TimingStatusService
@@ -52,7 +51,6 @@ from lykke.presentation.api.schemas import (
     TimeBlockDefinitionSchema,
     TimeWindowSchema,
     TriggerSchema,
-    UseCaseConfigSchema,
     UserCheckInSchema,
 )
 from lykke.presentation.api.schemas.push_notification import (
@@ -505,19 +503,6 @@ def map_user_check_in_to_schema(entity: UserCheckInEntity) -> UserCheckInSchema:
 def map_settings_to_schema(settings: value_objects.Settings) -> SettingsSchema:
     """Convert Settings value object to Settings schema."""
     return SettingsSchema(**asdict(settings))
-
-
-def map_use_case_config_to_schema(
-    config: UseCaseConfigEntity,
-) -> UseCaseConfigSchema:
-    """Convert UseCaseConfig entity to UseCaseConfig schema."""
-    return UseCaseConfigSchema(
-        id=config.id,
-        usecase=config.usecase,
-        config=config.config,
-        created_at=config.created_at,
-        updated_at=config.updated_at,
-    )
 
 
 def map_message_to_schema(message: MessageEntity) -> MessageSchema:

@@ -71,33 +71,3 @@ def get_utc_day_bounds(
 def get_tomorrows_date(timezone: str | None = None) -> datetime.date:
     """Get tomorrow's date in the provided timezone (UTC fallback)."""
     return get_current_date(timezone) + datetime.timedelta(days=1)
-
-
-def get_time_between(
-    t1: datetime.time | datetime.datetime,
-    t2: datetime.time | datetime.datetime | None = None,
-    *,
-    timezone: str | None = None,
-) -> datetime.timedelta:
-    """Calculate time difference between two times/datetimes.
-
-    All datetimes are converted to UTC for comparison.
-    """
-    today = get_current_date(timezone)
-    desired_timezone = resolve_timezone(timezone)
-
-    if isinstance(t1, datetime.time):
-        # Combine with today's date in the configured timezone, then convert to UTC
-        t1 = datetime.datetime.combine(today, t1, tzinfo=desired_timezone).astimezone(
-            UTC
-        )
-
-    if not t2:
-        t2 = get_current_datetime()
-    elif isinstance(t2, datetime.time):
-        # Combine with today's date in the configured timezone, then convert to UTC
-        t2 = datetime.datetime.combine(today, t2, tzinfo=desired_timezone).astimezone(
-            UTC
-        )
-
-    return t1 - t2

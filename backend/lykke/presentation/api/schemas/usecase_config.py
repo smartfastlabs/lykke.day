@@ -1,29 +1,13 @@
 """UseCase config schemas."""
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from pydantic import Field
 
-from .base import BaseEntitySchema, BaseSchema
+from .base import BaseSchema
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
-
-class UseCaseConfigSchema(BaseEntitySchema):
-    """UseCase config schema."""
-
-    usecase: str
-    config: dict[str, Any]
-    created_at: datetime
-    updated_at: datetime | None = None
-
-
-class UseCaseConfigCreateSchema(BaseSchema):
-    """API schema for creating/updating a usecase config."""
-
-    usecase: str
-    config: dict[str, Any]
+    pass
 
 
 class NotificationUseCaseConfigSchema(BaseSchema):

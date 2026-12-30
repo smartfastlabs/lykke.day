@@ -237,23 +237,6 @@ def to_template_name(key: str) -> str:
     return f"{normalized}.j2"
 
 
-def list_system_templates() -> list[dict[str, str]]:
-    """List system templates from the file system with usecase + part."""
-    templates: list[dict[str, str]] = []
-    usecases_root = TEMPLATE_PATH / "usecases"
-    if not usecases_root.exists():
-        return templates
-    for path in sorted(usecases_root.rglob("*.j2")):
-        relative = path.relative_to(usecases_root)
-        if len(relative.parts) != 2:
-            continue
-        usecase, filename = relative.parts
-        part = normalize_template_key(filename)
-        content = path.read_text(encoding="utf-8")
-        templates.append({"usecase": usecase, "part": part, "content": content})
-    return templates
-
-
 def list_base_personalities() -> list[dict[str, str]]:
     """List available base personality templates."""
     base_root = TEMPLATE_PATH / BASE_PERSONALITY_DIR

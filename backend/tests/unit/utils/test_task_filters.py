@@ -6,7 +6,7 @@ from datetime import UTC, timedelta
 import pytest
 from freezegun import freeze_time
 
-from lykke.application.utils.filters import calculate_cutoff_time, filter_upcoming_tasks
+from lykke.application.utils.filters import calculate_cutoff_time
 from lykke.domain import value_objects
 from lykke.domain.entities import TaskEntity
 
@@ -208,66 +208,3 @@ def test_calculate_cutoff_time_crosses_midnight(test_date: datetime.date) -> Non
         # Should be 1:00 next day (25:00 -> 01:00)
         assert result.hour == 1
         assert result.minute == 0
-
-
-def test_filter_upcoming_tasks() -> None:
-    """Test filter_upcoming_tasks filters tasks correctly."""
-    eligible_task = TaskEntity(
-        scheduled_date=datetime.date(2025, 11, 27),
-        name="Eligible Task",
-        status=value_objects.TaskStatus.READY,
-        type=value_objects.TaskType.CHORE,
-        description="Test",
-        category=value_objects.TaskCategory.HYGIENE,
-        frequency=value_objects.TaskFrequency.DAILY,
-        time_window=value_objects.TimeWindow(start_time=datetime.time(11, 0)),
-    )
-    ineligible_task = TaskEntity(
-        scheduled_date=datetime.date(2025, 11, 27),
-        name="Ineligible Task",
-        status=value_objects.TaskStatus.COMPLETE,
-        type=value_objects.TaskType.CHORE,
-        description="Test",
-        category=value_objects.TaskCategory.HYGIENE,
-        frequency=value_objects.TaskFrequency.DAILY,
-        time_window=value_objects.TimeWindow(start_time=datetime.time(11, 0)),
-    )
-    no_schedule_task = TaskEntity(
-        scheduled_date=datetime.date(2025, 11, 27),
-        name="No Schedule Task",
-        status=value_objects.TaskStatus.READY,
-        type=value_objects.TaskType.CHORE,
-        description="Test",
-        category=value_objects.TaskCategory.HYGIENE,
-        frequency=value_objects.TaskFrequency.DAILY,
-    )
-
-    tasks = [eligible_task, ineligible_task, no_schedule_task]
-
-    with freeze_time("2025-11-27 10:00:00-06:00", real_asyncio=True):
-        look_ahead = timedelta(hours=2)
-        result = filter_upcoming_tasks(tasks, look_ahead, timezone=USER_TIMEZONE)
-        assert len(result) == 1
-        assert result[0].name == "Eligible Task"
-
-
-def test_filter_upcoming_tasks_cutoff_before_now() -> None:
-    """Test filter_upcoming_tasks returns all tasks when cutoff is before now."""
-    task = TaskEntity(
-        scheduled_date=datetime.date(2025, 11, 27),
-        name="Task",
-        status=value_objects.TaskStatus.READY,
-        type=value_objects.TaskType.CHORE,
-        description="Test",
-        category=value_objects.TaskCategory.HYGIENE,
-        frequency=value_objects.TaskFrequency.DAILY,
-        time_window=value_objects.TimeWindow(start_time=datetime.time(10, 0)),
-    )
-
-    with freeze_time("2025-11-27 23:00:00-06:00", real_asyncio=True):
-        # Look ahead of 2 hours would put cutoff at 1:00 next day
-        # But since cutoff < now (1:00 < 23:00 in same day logic), returns all
-        look_ahead = timedelta(hours=2)
-        result = filter_upcoming_tasks([task], look_ahead, timezone=USER_TIMEZONE)
-        # When cutoff wraps around, it returns all tasks
-        assert len(result) == 1
