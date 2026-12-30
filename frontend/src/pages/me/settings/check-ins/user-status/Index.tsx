@@ -448,13 +448,13 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                       type="number"
                       step="any"
                       value={signal().goal_value}
-                      onInput={(event) =>
-                        updateStatusSignal(
-                          index,
-                          "goal_value",
-                          event.currentTarget.value,
-                        )
-                      }
+                      onInput={(event) => {
+                        // It says "3" when it shows "3.". Writing that back would remove
+                        // the point.
+                        const { value } = event.currentTarget;
+                        if (value === signal().goal_value) return;
+                        updateStatusSignal(index, "goal_value", value);
+                      }}
                       placeholder="0-100"
                       disabled={isSaving() || config.loading}
                       class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"

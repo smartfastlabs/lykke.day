@@ -149,6 +149,7 @@ const CheckInForm: Component<CheckInFormProps> = (props) => {
                     id={`checkin-score-${signal.slug}`}
                     type="number"
                     min="0"
+                    step="any"
                     inputMode="decimal"
                     placeholder="Skip"
                     value={() => scoreValues()[signal.slug] ?? ""}

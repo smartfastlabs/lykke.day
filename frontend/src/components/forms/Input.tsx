@@ -1,4 +1,4 @@
-import { Component, createEffect, type Accessor } from "solid-js";
+import { Component, createEffect, createMemo, type Accessor } from "solid-js";
 
 // Shared input styles
 const inputClass =
@@ -23,32 +23,40 @@ interface InputProps {
   autocomplete?: string;
   min?: string;
   max?: string;
+  step?: string;
   maxLength?: number;
   pattern?: string;
 }
 
-export const Input: Component<InputProps> = (props) => (
-  <div>
-    <label for={props.id} class="sr-only">
-      {props.placeholder}
-    </label>
-    <input
-      id={props.id}
-      type={props.type ?? "text"}
-      inputmode={props.inputMode}
-      placeholder={props.placeholder}
-      value={props.value()}
-      onInput={(e) => props.onChange(e.currentTarget.value)}
-      class={inputClass}
-      required={props.required}
-      autocomplete={props.autocomplete}
-      min={props.min}
-      max={props.max}
-      maxLength={props.maxLength}
-      pattern={props.pattern}
-    />
-  </div>
-);
+export const Input: Component<InputProps> = (props) => {
+  // A number field says "3" when it shows "3.". Writing that back would remove the point
+  // and move the cursor, so only write what really changed.
+  const value = createMemo(() => props.value());
+
+  return (
+    <div>
+      <label for={props.id} class="sr-only">
+        {props.placeholder}
+      </label>
+      <input
+        id={props.id}
+        type={props.type ?? "text"}
+        inputmode={props.inputMode}
+        placeholder={props.placeholder}
+        value={value()}
+        onInput={(e) => props.onChange(e.currentTarget.value)}
+        class={inputClass}
+        required={props.required}
+        autocomplete={props.autocomplete}
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        maxLength={props.maxLength}
+        pattern={props.pattern}
+      />
+    </div>
+  );
+};
 
 interface TextAreaProps {
   id: string;

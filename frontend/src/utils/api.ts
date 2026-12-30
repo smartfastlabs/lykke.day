@@ -341,7 +341,7 @@ export const checkInAPI = {
     scores?: Record<string, number>;
     checkin_at?: string;
   }): Promise<void> =>
-    fetchData<void>("/api/me/check-ins", {
+    fetchData<void>("/api/me/check-ins/", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -654,15 +654,6 @@ export const usecaseConfigAPI = {
     fetchData<UseCaseConfig | null>(
       `/api/usecase-configs/${encodeURIComponent(usecase)}`,
     ),
-
-  createOrUpdate: (payload: {
-    usecase: string;
-    config: Record<string, unknown>;
-  }): Promise<UseCaseConfig> =>
-    fetchData<UseCaseConfig>("/api/usecase-configs", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
 
   delete: (id: string): Promise<void> =>
     fetchData<void>(`/api/usecase-configs/${id}`, { method: "DELETE" }),

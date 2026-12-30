@@ -53,6 +53,7 @@ from lykke.domain.entities import (
     RoutineDefinitionEntity,
     TaskDefinitionEntity,
     TaskEntity,
+    UserCheckInEntity,
 )
 from lykke.infrastructure.gateways import (
     CredentialsFile,
@@ -70,6 +71,7 @@ from lykke.infrastructure.repositories import (
     RoutineDefinitionRepository,
     TaskDefinitionRepository,
     TaskRepository,
+    UserCheckInRepository,
 )
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
@@ -378,6 +380,11 @@ class World:
         query = value_objects.BrainDumpQuery(date=self.date(day))
         items = await BrainDumpRepository().search(query)
         return {item.text: item.status.value for item in items}
+
+    async def check_ins(self) -> list[UserCheckInEntity]:
+        """Get every check-in, oldest first."""
+        check_ins = await UserCheckInRepository().all()
+        return sorted(check_ins, key=lambda check_in: check_in.checkin_at)
 
     async def signed_in_devices(self) -> list[str]:
         return [device.name for device in await DeviceSessionRepository().all()]
