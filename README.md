@@ -153,6 +153,12 @@ make test              # only the backend's tests
 make install           # after pulling changes
 ```
 
+### Smoke tests
+
+An agent can act out whole days in the real app, such as an alarm that is snoozed and rings
+again, on a clock that it controls. Ask your agent to "run the smoke tests". How that works
+and how to add one is in [the skill](.claude/skills/smoke-test/SKILL.md).
+
 ## Contributing
 
 Contributions are welcome, especially if you are interested in AI-assisted development practices.

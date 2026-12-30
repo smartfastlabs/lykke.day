@@ -1,0 +1,98 @@
+name: Smoke tests
+
+# An agent runs these, which costs money, so they don't run on every push.
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: One flow, or empty for all of them
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+
+jobs:
+  flows:
+    runs-on: ubuntu-latest
+    outputs:
+      flows: ${{ steps.list.outputs.flows }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          FLOW: ${{ inputs.flow }}
+        run: |
+          flows=$(ls backend/smoke/flows | jq -Rnc --arg flow "$FLOW" \
+            '[inputs | select($flow == "" or . == $flow)]')
+          echo "flows=$flows" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: flows
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        flow: ${{ fromJson(needs.flows.outputs.flows) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          version: latest
+          virtualenvs-create: true
+          virtualenvs-in-project: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "25"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          poetry -C backend install --no-interaction
+          poetry -C backend run playwright install --with-deps chromium
+          npm ci --prefix frontend
+          npm install --global @anthropic-ai/claude-code
+
+      - name: Run the flow
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FLOW: ${{ matrix.flow }}
+        # The agent can only use the app and read. Whether the flow passed is up to the
+        # next step, not to what the agent says.
+        run: |
+          claude -p "Read .claude/skills/smoke-test/SKILL.md, then run the flow $FLOW and finish it." \
+            --model claude-sonnet-5-6 \
+            --max-turns 80 \
+            --permission-mode dontAsk \
+            --allowedTools "Read" "Bash(poetry -C backend run python -m smoke *)"
+
+      - name: Check the result
+        if: always()
+        run: |
+          cat backend/smoke/.runs/*/report.md >> "$GITHUB_STEP_SUMMARY"
+          jq --exit-status .passed backend/smoke/.runs/*/result.json
+
+      - name: Upload the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.flow }}
+          path: backend/smoke/.runs
+          include-hidden-files: true
