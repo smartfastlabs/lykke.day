@@ -22,7 +22,6 @@ from lykke.domain.entities import (
 from lykke.domain.events.base import DomainEvent
 from lykke.domain.events.calendar_entry_events import (
     CalendarEntryCreatedEvent,
-    CalendarEntryDeletedEvent,
     CalendarEntryUpdatedEvent,
 )
 from lykke.domain.value_objects import Settings
@@ -149,29 +148,10 @@ async def test_skips_an_entry_that_is_being_marked_as_missed() -> None:
 
 
 @pytest.mark.asyncio
-async def test_uses_the_snapshot_of_a_deleted_entry() -> None:
-    event = CalendarEntryDeletedEvent(
-        calendar_entry_id=uuid4(),
-        entry_snapshot={
-            "id": "entry",
-            "name": "Old event",
-            "starts_at": datetime(2025, 11, 27, 9, 0, tzinfo=UTC).isoformat(),
-            "ends_at": None,
-            "calendar_id": str(uuid4()),
-            "platform_id": "platform-id",
-            "status": "cancelled",
-        },
-    )
-
-    assert await _notifications_for(event, AssertionError("It's gone")) != []
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("entry", [RuntimeError("not found"), None])
-async def test_skips_an_entry_that_cannot_be_loaded(entry: Exception | None) -> None:
+async def test_skips_an_entry_that_cannot_be_loaded() -> None:
     event = CalendarEntryCreatedEvent(calendar_entry_id=uuid4())
 
-    assert await _notifications_for(event, entry) == []
+    assert await _notifications_for(event, RuntimeError("not found")) == []
 
 
 @pytest.mark.asyncio

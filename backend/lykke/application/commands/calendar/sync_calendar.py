@@ -215,9 +215,6 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                 return entry.platform_id in representative_entry_platform_ids
             return True
 
-        # One notification per series when deleting (used in both delete loops).
-        series_delete_notification_emitted: set[UUID] = set()
-
         # Process series
         series_by_id: dict[UUID, CalendarEntrySeriesEntity] = {}
         series_changed_ids: set[UUID] = set()
@@ -427,8 +424,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                             )
                         uow.add(updated_entry)
 
-        # Delete entries - use per-entry delete() instead of bulk delete
-        # to ensure delete events are emitted
+        # Delete entries one by one instead of in bulk, so open apps hear about each
         deleted_platform_ids: set[str] = set()
         deleted_entry_ids: set[UUID] = set()
         # Only the provider can say a whole series is gone. Deleting one occurrence doesn't
@@ -447,17 +443,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                     continue
                 if entry.starts_at < current_time:
                     continue
-                entry_series_id = entry.calendar_entry_series_id
-                emit = entry_series_id is None or (
-                    entry_series_id not in series_delete_notification_emitted
-                )
-                if emit and entry_series_id is not None:
-                    series_delete_notification_emitted.add(entry_series_id)
-                if emit:
-                    entry.delete()
-                else:
-                    entry.delete_silently()
-                uow.add(entry)
+                await uow.delete(entry)
 
         # If an entire series was removed, delete future entries and end the series
         if series_ids_with_deletions:
@@ -479,18 +465,11 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                     not in upsert_platform_ids_by_series.get(series_id, set())
                 ]
 
-                # Delete any future entries for the series not already marked (one notification per series).
+                # Delete any future entries for the series not already marked.
                 for entry in future_entries:
                     if entry.id in deleted_entry_ids:
                         continue
-                    emit = series_id not in series_delete_notification_emitted
-                    if emit:
-                        series_delete_notification_emitted.add(series_id)
-                    if emit:
-                        entry.delete()
-                    else:
-                        entry.delete_silently()
-                    uow.add(entry)
+                    await uow.delete(entry)
 
                 # End the series itself to avoid FK violations
                 series_for_delete = series_by_id.get(series_id)

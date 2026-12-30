@@ -7,7 +7,6 @@ from loguru import logger
 
 from lykke.core.exceptions import DomainError
 from lykke.core.utils.dates import DayClock, resolve_timezone
-from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities.base import BaseEntityObject
 from lykke.domain.events.base import (
@@ -15,7 +14,6 @@ from lykke.domain.events.base import (
 )
 from lykke.domain.events.calendar_entry_events import (
     CalendarEntryCreatedEvent,
-    CalendarEntryDeletedEvent,
     CalendarEntryUpdatedEvent,
 )
 from lykke.domain.value_objects.update import CalendarEntryUpdateObject
@@ -150,31 +148,6 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
     def create_silently(self) -> "CalendarEntryEntity":
         """Mark this entity as created without calendar entry notifications."""
         super().create()
-        return self
-
-    def delete(self) -> "CalendarEntryEntity":
-        """Mark this entity for deletion by adding EntityDeletedEvent and CalendarEntryDeletedEvent.
-
-        Returns:
-            Self for method chaining.
-        """
-        # Call parent to emit EntityDeletedEvent (required for UoW processing)
-        super().delete()
-        # Build entry snapshot for notification payloads
-        entry_dict = dataclass_to_json_dict(self)
-        entry_snapshot = {k: v for k, v in entry_dict.items() if not k.startswith("_")}
-        # Also emit specific calendar entry event with snapshot
-        self._add_event(
-            CalendarEntryDeletedEvent(
-                calendar_entry_id=self.id,
-                entry_snapshot=entry_snapshot,
-            )
-        )
-        return self
-
-    def delete_silently(self) -> "CalendarEntryEntity":
-        """Mark this entity for deletion without calendar entry notifications."""
-        super().delete()
         return self
 
     def apply_calendar_entry_update(
