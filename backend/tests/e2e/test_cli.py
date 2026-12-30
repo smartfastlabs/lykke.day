@@ -1,6 +1,6 @@
 """The commands behind `make setup`, `make reset-password` and `make devices`."""
 
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.infrastructure.gateways import SettingsFile
 from lykke.presentation.cli import __main__ as cli
 from tests.support.sqlite import read
@@ -27,7 +27,7 @@ def test_setup_only_works_once(database, capsys):
 
 def test_setup_creates_files_only_their_owner_can_read(tmp_path, monkeypatch):
     folder = tmp_path / "new"
-    monkeypatch.setattr(settings, "DATA_DIR", folder)
+    monkeypatch.setattr(app_config, "DATA_DIR", folder)
 
     assert cli.main(["setup", "--name", "Sam"]) == 0
     assert read(folder / "lykke.db", "PRAGMA journal_mode") == [("wal",)]

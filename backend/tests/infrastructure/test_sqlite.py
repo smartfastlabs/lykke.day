@@ -92,9 +92,9 @@ async def test_references_are_checked() -> None:
 def test_lykke_runs_only_once(database) -> None:
     script = (
         "from pathlib import Path\n"
-        "from lykke.core.config import settings\n"
+        "from lykke.core.config import app_config\n"
         "from lykke.infrastructure.single_instance import only_instance\n"
-        f"settings.DATA_DIR = Path({str(database.parent)!r})\n"
+        f"app_config.DATA_DIR = Path({str(database.parent)!r})\n"
         "with only_instance(): print('started')\n"
     )
 

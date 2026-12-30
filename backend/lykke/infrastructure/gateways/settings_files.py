@@ -15,7 +15,7 @@ import yaml
 from cryptography.fernet import Fernet
 from webpush.vapid import VAPID  # type: ignore
 
-from lykke.core.config import settings as config
+from lykke.core.config import app_config
 from lykke.core.exceptions import InvalidFileError
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain.value_objects import Credentials, Settings
@@ -75,7 +75,7 @@ class SettingsFile:
 
     @property
     def _path(self) -> Path:
-        return config.data_dir / "settings.yaml"
+        return app_config.data_dir / "settings.yaml"
 
     def get(self) -> Settings:
         """Get the settings, or the defaults if nothing was ever changed."""
@@ -105,7 +105,7 @@ class CredentialsFile:
 
     @property
     def _path(self) -> Path:
-        return config.data_dir / "credentials.json"
+        return app_config.data_dir / "credentials.json"
 
     def get(self) -> Credentials | None:
         """Get the credentials, or None if Lykke isn't set up yet."""
@@ -143,16 +143,16 @@ class KeysFile:
 
     @property
     def _path(self) -> Path:
-        return config.data_dir / "keys.json"
+        return app_config.data_dir / "keys.json"
 
     def get(self) -> Keys:
         """Get the keys, and make them the first time. Those in .env come first."""
         from_env = {}
-        if config.VAPID_SECRET_KEY and config.VAPID_PUBLIC_KEY:
-            from_env["push_private_key"] = config.VAPID_SECRET_KEY
-            from_env["push_public_key"] = config.VAPID_PUBLIC_KEY
-        if config.BRAIN_DUMP_ENCRYPTION_KEY:
-            from_env["brain_dump_key"] = config.BRAIN_DUMP_ENCRYPTION_KEY
+        if app_config.VAPID_SECRET_KEY and app_config.VAPID_PUBLIC_KEY:
+            from_env["push_private_key"] = app_config.VAPID_SECRET_KEY
+            from_env["push_public_key"] = app_config.VAPID_PUBLIC_KEY
+        if app_config.BRAIN_DUMP_ENCRYPTION_KEY:
+            from_env["brain_dump_key"] = app_config.BRAIN_DUMP_ENCRYPTION_KEY
 
         names = {field.name for field in fields(Keys)}
         if from_env.keys() == names:

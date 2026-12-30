@@ -8,7 +8,7 @@ The Core layer provides shared utilities, configuration, and cross-cutting conce
 
 ```
 core/
-├── config.py         # Application settings and configuration
+├── config.py         # AppConfig: how this copy of Lykke is run
 ├── constants.py      # Application-wide constants
 ├── exceptions.py     # Base exception classes
 ├── observability.py  # Logging and monitoring utilities
@@ -45,17 +45,18 @@ core/
 
 ## Configuration
 
-Configuration is managed using Pydantic Settings in `core/config.py`.
+How Lykke is run is in `AppConfig`, in `core/config.py`. What people choose in the app isn't:
+that's in `settings.yaml`, and handlers have it.
 
-### Settings Class
+### AppConfig Class
 
 ```python
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import os
 
 
-class Settings(BaseSettings):
-    """Application settings."""
+class AppConfig(BaseSettings):
+    """How this copy of Lykke is run."""
     
     API_PREFIX: str = ""
     DEBUG: bool = False
@@ -70,7 +71,7 @@ class Settings(BaseSettings):
         case_sensitive=True,
     )
 
-settings = Settings()
+app_config = AppConfig()
 ```
 
 ### Key Rules for Configuration
@@ -79,16 +80,16 @@ settings = Settings()
 2. **Environment variables** - Settings load from environment variables via `.env` file
 3. **Type hints** - All settings should have type hints
 4. **Default values** - Provide sensible default values
-5. **Single instance** - Export a single `settings` instance
+5. **Single instance** - Export a single `app_config` instance
 6. **No business logic** - Configuration contains no business logic
 
-### Accessing Settings
+### Accessing AppConfig
 
 ```python
-from lykke.core.config import settings
+from lykke.core.config import app_config
 
-database_url = settings.DATABASE_URL
-api_prefix = settings.API_PREFIX
+data_dir = app_config.data_dir
+api_prefix = app_config.API_PREFIX
 ```
 
 ---
@@ -229,16 +230,16 @@ def dataclass_to_json_dict(obj: Any) -> dict[str, Any] | Any:
 
 ## Gotchas
 
-### 1. Settings Are Global
+### 1. AppConfig Is Global
 
-**Issue:** Settings are a global singleton. Changes affect all code using settings.
+**Issue:** `app_config` is a global singleton. Changes affect all code using it.
 
 ```python
-# Settings are loaded once at import time
-from lykke.core.config import settings
+# Loaded once, at import time
+from lykke.core.config import app_config
 
-# Don't modify settings at runtime
-# settings.DEBUG = True  # Don't do this
+# Don't modify it at runtime
+# app_config.DEBUG = True  # Don't do this
 ```
 
 **Solution:** Use environment variables to change configuration.

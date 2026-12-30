@@ -8,7 +8,7 @@ from webpush import WebPush, WebPushMessage, WebPushSubscription  # type: ignore
 from webpush.vapid import VAPID  # type: ignore
 
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.exceptions import PushNotificationError
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
@@ -21,7 +21,7 @@ def _create_client(keys: Keys) -> WebPush:
     return WebPush(
         public_key=keys.push_public_key.encode(),
         private_key=keys.push_private_key.encode(),
-        subscriber=settings.VAPID_CONTACT_EMAIL,
+        subscriber=app_config.VAPID_CONTACT_EMAIL,
     )
 
 

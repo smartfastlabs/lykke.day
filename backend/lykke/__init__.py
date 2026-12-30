@@ -1,4 +1,3 @@
-from .core.config import settings
 from .domain import entities as objects
 
-__all__ = ["objects", "settings"]
+__all__ = ["objects"]

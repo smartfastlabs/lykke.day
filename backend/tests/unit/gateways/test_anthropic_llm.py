@@ -72,7 +72,7 @@ async def test_run_usecase_fallback_succeeds_when_configured_model_not_found() -
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL=configured,
                 ANTHROPIC_FALLBACK_MODEL=fallback,
@@ -116,7 +116,7 @@ async def test_run_usecase_returns_none_when_fallback_also_fails() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL=configured,
                 ANTHROPIC_FALLBACK_MODEL=fallback,
@@ -154,7 +154,7 @@ async def test_run_usecase_no_retry_when_non_model_error() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL="claude-sonnet-4-6",
                 ANTHROPIC_FALLBACK_MODEL="claude-sonnet-4-6",
@@ -192,7 +192,7 @@ async def test_run_assessment_usecase_returns_validated_payload() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL="claude-sonnet-4-6",
                 ANTHROPIC_FALLBACK_MODEL="claude-sonnet-4-6",

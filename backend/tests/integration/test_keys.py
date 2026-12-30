@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from lykke.core.config import settings as config
+from lykke.core.config import app_config
 from lykke.core.exceptions import InvalidFileError
 from lykke.domain.entities import BrainDumpEntity
 from lykke.infrastructure.gateways import WebPushGateway
@@ -17,28 +17,28 @@ from lykke.infrastructure.repositories import BrainDumpRepository
 def _new_install(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without the test keys, like when Lykke is started for the first time."""
     for name in ("VAPID_SECRET_KEY", "VAPID_PUBLIC_KEY", "BRAIN_DUMP_ENCRYPTION_KEY"):
-        monkeypatch.setattr(config, name, "")
+        monkeypatch.setattr(app_config, name, "")
 
 
 def test_keys_are_made_once() -> None:
     keys = KeysFile().get()
 
     assert KeysFile().get() == keys
-    path = config.data_dir / "keys.json"
+    path = app_config.data_dir / "keys.json"
     assert path.stat().st_mode & 0o077 == 0
 
 
 def test_keys_in_env_come_first(monkeypatch: pytest.MonkeyPatch) -> None:
     keys = KeysFile().get()
 
-    monkeypatch.setattr(config, "BRAIN_DUMP_ENCRYPTION_KEY", "mine")
+    monkeypatch.setattr(app_config, "BRAIN_DUMP_ENCRYPTION_KEY", "mine")
 
     assert KeysFile().get().brain_dump_key == "mine"
     assert KeysFile().get().push_private_key == keys.push_private_key
 
 
 def test_a_damaged_file_is_not_replaced() -> None:
-    path = config.data_dir / "keys.json"
+    path = app_config.data_dir / "keys.json"
     path.write_text("{")
 
     with pytest.raises(InvalidFileError):

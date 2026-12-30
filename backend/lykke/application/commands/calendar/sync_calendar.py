@@ -20,7 +20,7 @@ from lykke.application.repositories import (
     CalendarRepositoryReadOnlyProtocol,
 )
 from lykke.application.unit_of_work import UnitOfWorkProtocol
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.constants import (
     CALENDAR_DEFAULT_LOOKBACK,
     CALENDAR_FULL_SYNC_INTERVAL,
@@ -54,7 +54,7 @@ MAX_EVENT_LOOKAHEAD = timedelta(days=365)
 
 
 def _interval() -> timedelta:
-    return timedelta(minutes=settings.CALENDAR_SYNC_INTERVAL_MINUTES)
+    return timedelta(minutes=app_config.CALENDAR_SYNC_INTERVAL_MINUTES)
 
 
 @asynccontextmanager

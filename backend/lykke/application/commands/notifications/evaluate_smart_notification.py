@@ -33,7 +33,7 @@ from lykke.application.repositories import (
     UseCaseConfigRepositoryReadOnlyProtocol,
     UserCheckInRepositoryReadOnlyProtocol,
 )
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.dates import DayClock
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
@@ -260,7 +260,7 @@ class SmartNotificationHandler(
             command: The command containing the trigger info
         """
         # Check if smart notifications are enabled
-        if not settings.SMART_NOTIFICATIONS_ENABLED:
+        if not app_config.SMART_NOTIFICATIONS_ENABLED:
             logger.debug("Smart notifications are disabled")
             return
 

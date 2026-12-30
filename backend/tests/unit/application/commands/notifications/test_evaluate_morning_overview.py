@@ -17,7 +17,7 @@ from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
 from lykke.application.queries.compute_task_risk import TaskRiskResult, TaskRiskScore
 from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     DayEntity,
@@ -156,7 +156,7 @@ async def test_morning_overview_skips_when_disabled(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
+    monkeypatch.setattr(app_config, "SMART_NOTIFICATIONS_ENABLED", False)
 
     await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
@@ -183,7 +183,7 @@ async def test_morning_overview_skips_without_llm_provider(
         TaskRiskResult(high_risk_tasks=[])
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setattr(app_config, "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
@@ -219,7 +219,7 @@ async def test_morning_overview_skips_without_time(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setattr(app_config, "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
@@ -272,7 +272,7 @@ async def test_morning_overview_runs_once_when_its_time_came(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setattr(app_config, "SMART_NOTIFICATIONS_ENABLED", True)
 
     with freeze_time(datetime.combine(today, now, tzinfo=UTC)):
         await handler.handle(

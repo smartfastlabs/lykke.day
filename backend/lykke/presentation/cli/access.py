@@ -11,7 +11,7 @@ from lykke.application.commands.auth import (
     SetUpHandler,
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.domain.entities import DeviceSessionEntity
 
 from .terminal import CliError, ask, confirm, time_ago
@@ -39,7 +39,7 @@ def set_up(args: argparse.Namespace) -> None:
         )
 
     password = run_async(create)
-    print(f"\nLykke is ready at {settings.WEB_DOMAIN}")
+    print(f"\nLykke is ready at {app_config.WEB_DOMAIN}")
     _print_password(password)
 
 

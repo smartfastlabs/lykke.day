@@ -5,7 +5,9 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class AppConfig(BaseSettings):
+    """How this copy of Lykke is run."""
+
     API_PREFIX: str = ""
     # The address you open Lykke at. Use https:// for anything beyond this machine.
     WEB_DOMAIN: str = "http://localhost:8888"
@@ -51,5 +53,5 @@ class Settings(BaseSettings):
     )
 
 
-settings = Settings()
-os.environ["ANTHROPIC_API_KEY"] = settings.ANTHROPIC_API_KEY
+app_config = AppConfig()
+os.environ["ANTHROPIC_API_KEY"] = app_config.ANTHROPIC_API_KEY

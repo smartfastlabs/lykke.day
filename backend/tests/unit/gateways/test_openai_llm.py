@@ -23,7 +23,7 @@ async def test_run_assessment_usecase_returns_validated_payload() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.openai_llm.settings",
+            "lykke.infrastructure.gateways.openai_llm.app_config",
             MagicMock(
                 OPENAI_MODEL="gpt-4.1-mini",
                 OPENAI_API_KEY="test-key",

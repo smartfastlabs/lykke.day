@@ -18,7 +18,7 @@ from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
 from lykke.application.llm.prompt_rendering import render_context_prompt
 from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.dates import DayClock
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
@@ -167,7 +167,7 @@ async def test_smart_handle_skips_when_disabled(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
+    monkeypatch.setattr(app_config, "SMART_NOTIFICATIONS_ENABLED", False)
 
     await handler.handle(SmartNotificationCommand())
 
@@ -196,7 +196,7 @@ async def test_smart_handle_runs_llm_when_enabled(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setattr(app_config, "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(
         SmartNotificationCommand(triggered_by="scheduled")

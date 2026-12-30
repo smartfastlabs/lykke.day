@@ -33,7 +33,7 @@ from lykke.application.repositories import (
     PushNotificationRepositoryReadOnlyProtocol,
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
@@ -72,7 +72,7 @@ class MorningOverviewHandler(
             command: The command containing when this was last checked
         """
         # Check if smart notifications are enabled
-        if not settings.SMART_NOTIFICATIONS_ENABLED:
+        if not app_config.SMART_NOTIFICATIONS_ENABLED:
             logger.debug("Smart notifications are disabled")
             return
 
