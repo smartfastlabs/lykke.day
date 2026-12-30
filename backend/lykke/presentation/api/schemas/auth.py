@@ -1,8 +1,9 @@
 """Auth schemas."""
 
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from .base import BaseEntitySchema, BaseSchema
 
@@ -30,3 +31,11 @@ class DeviceSessionSchema(BaseEntitySchema):
     last_seen_at: datetime
     # Whether it's the device that asks.
     is_current: bool
+
+
+class DeviceSessionUpdateSchema(BaseSchema):
+    """What to call a signed-in device."""
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]

@@ -8,11 +8,11 @@ import {
   onCleanup,
 } from "solid-js";
 
+import DeviceRow from "@/components/devices/DeviceRow";
 import LoginCodeCard from "@/components/devices/LoginCodeCard";
 import SettingsPage from "@/components/shared/SettingsPage";
 import type { LoginCode } from "@/types/api";
 import { authAPI } from "@/utils/api";
-import { timeAgo } from "@/utils/timeAgo";
 
 const CHECK_EVERY_MS = 3000;
 
@@ -23,6 +23,7 @@ const DevicesPage: Component = () => {
   const [knownIds, setKnownIds] = createSignal<ReadonlySet<string>>(new Set());
   const [loginCode, setLoginCode] = createSignal<LoginCode | null>(null);
   const [hasExpired, setHasExpired] = createSignal(false);
+  const [editingId, setEditingId] = createSignal<string | null>(null);
   const [message, setMessage] = createSignal("");
   const [isBusy, setIsBusy] = createSignal(false);
 
@@ -42,7 +43,9 @@ const DevicesPage: Component = () => {
       if (found && added) {
         mutate(found);
         setLoginCode(null);
-        setMessage(`${added.name} is signed in.`);
+        // Browsers only tell what kind of device it is, so ask what to call it.
+        setEditingId(added.id);
+        setMessage(`${added.name} is signed in. What do you call it?`);
       } else if (Date.now() >= new Date(current.expires_at).getTime()) {
         setHasExpired(true);
       }
@@ -74,6 +77,18 @@ const DevicesPage: Component = () => {
       setHasExpired(false);
       setLoginCode(created);
     });
+
+  const handleRename = (id: string, name: string) =>
+    run(async () => {
+      const renamed = await authAPI.renameDevice(id, name);
+      mutate((all) => all?.map((device) => (device.id === id ? renamed : device)));
+      setEditingId(null);
+    });
+
+  const handleCancel = () => {
+    setEditingId(null);
+    setMessage("");
+  };
 
   const handleRemove = (id: string, name: string) =>
     run(async () => {
@@ -124,29 +139,15 @@ const DevicesPage: Component = () => {
           <ul class="overflow-hidden rounded-2xl border border-amber-100/80 bg-white/80 shadow-sm shadow-amber-900/5 divide-y divide-amber-100/60">
             <For each={devices.latest}>
               {(device) => (
-                <li class="flex items-center justify-between gap-4 px-5 py-4">
-                  <div class="min-w-0">
-                    <span class="block truncate text-sm font-semibold text-stone-700">
-                      {device.name}
-                    </span>
-                    <span class="text-xs text-stone-500">
-                      {device.is_current
-                        ? "This device"
-                        : `Last used ${timeAgo(device.last_seen_at)}`}
-                    </span>
-                  </div>
-                  <Show when={!device.is_current}>
-                    <button
-                      type="button"
-                      aria-label={`Sign out ${device.name}`}
-                      disabled={isBusy()}
-                      onClick={() => void handleRemove(device.id, device.name)}
-                      class="shrink-0 rounded-full border border-amber-100/80 bg-white/80 px-4 py-2 text-sm font-medium text-rose-700 transition hover:border-rose-200 hover:bg-white disabled:opacity-60"
-                    >
-                      Sign out
-                    </button>
-                  </Show>
-                </li>
+                <DeviceRow
+                  device={device}
+                  isEditing={editingId() === device.id}
+                  isBusy={isBusy()}
+                  onEdit={() => setEditingId(device.id)}
+                  onCancel={handleCancel}
+                  onRename={(name) => void handleRename(device.id, name)}
+                  onRemove={() => void handleRemove(device.id, device.name)}
+                />
               )}
             </For>
           </ul>

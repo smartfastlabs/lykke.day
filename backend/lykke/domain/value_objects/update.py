@@ -152,6 +152,7 @@ class AuthTokenUpdateObject(BaseUpdateObject):
 class DeviceSessionUpdateObject(BaseUpdateObject):
     """Update object for DeviceSession entity."""
 
+    name: str | None = None
     last_seen_at: datetime | None = None
 
 

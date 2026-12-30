@@ -471,6 +471,12 @@ export const authAPI = {
   listDevices: (options: FetchOptions = {}): Promise<Device[]> =>
     fetchData<Device[]>("/api/auth/devices", options),
 
+  renameDevice: (id: string, name: string): Promise<Device> =>
+    fetchData<Device>(`/api/auth/devices/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
+
   removeDevice: (id: string): Promise<void> =>
     fetchData<void>(`/api/auth/devices/${id}`, { method: "DELETE" }),
 

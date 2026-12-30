@@ -12,5 +12,5 @@ async def seed(world: World) -> None:
 
 async def check(world: World) -> None:
     devices = await world.signed_in_devices()
-    assert devices == ["Phone"], devices
+    assert devices == ["Pocket"], devices
     assert not world.has_login_code()

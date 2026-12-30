@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from lykke.core.exceptions import DomainError
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.domain.events.device_session_events import DeviceSessionSeenEvent
 
@@ -35,6 +36,13 @@ def test_mark_seen_is_due_after_an_hour_and_stays_quiet() -> None:
     [event] = seen.collect_events()
     assert isinstance(event, DeviceSessionSeenEvent)
     assert not event.is_broadcast
+
+
+def test_rename_needs_something_to_call_it() -> None:
+    assert _session().rename("  Kitchen tablet ").name == "Kitchen tablet"
+
+    with pytest.raises(DomainError):
+        _session().rename("  ")
 
 
 def test_repr_hides_the_token_hash() -> None:

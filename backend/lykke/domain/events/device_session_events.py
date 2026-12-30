@@ -14,3 +14,10 @@ class DeviceSessionSeenEvent(EntityUpdatedEvent[DeviceSessionUpdateObject]):
     """Saves when a device was last used."""
 
     is_broadcast = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeviceSessionRenamedEvent(EntityUpdatedEvent[DeviceSessionUpdateObject]):
+    """Saves what a device is called."""
+
+    is_broadcast = False

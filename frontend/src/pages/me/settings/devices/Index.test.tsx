@@ -2,14 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DevicesPage from "./Index";
 
-const { createLoginCode, listDevices, removeDevice } = vi.hoisted(() => ({
+const { createLoginCode, listDevices, removeDevice, renameDevice } = vi.hoisted(() => ({
   createLoginCode: vi.fn(),
   listDevices: vi.fn(),
   removeDevice: vi.fn(),
+  renameDevice: vi.fn(),
 }));
 
 vi.mock("@/utils/api", () => ({
-  authAPI: { createLoginCode, listDevices, removeDevice },
+  authAPI: { createLoginCode, listDevices, removeDevice, renameDevice },
 }));
 vi.mock("@solidjs/router", () => ({ useNavigate: () => vi.fn() }));
 
@@ -53,12 +54,60 @@ describe("DevicesPage", () => {
 
     listDevices.mockResolvedValue([mac, phone]);
     await vi.advanceTimersByTimeAsync(3000);
-    expect(screen.getByText("iPhone, Safari is signed in.")).toBeTruthy();
+    expect(screen.getByText(/^iPhone, Safari is signed in\./)).toBeTruthy();
     expect(screen.queryByText("k7m2-p9xd")).toBeNull();
 
     const calls = listDevices.mock.calls.length;
     await vi.advanceTimersByTimeAsync(9000);
     expect(listDevices).toHaveBeenCalledTimes(calls);
+  });
+
+  it("asks what to call a device that was just added", async () => {
+    renameDevice.mockResolvedValue({ ...phone, name: "Work phone" });
+    render(() => <DevicesPage />);
+    click("Add device");
+    await screen.findByText("k7m2-p9xd");
+    listDevices.mockResolvedValue([mac, phone]);
+    await vi.advanceTimersByTimeAsync(3000);
+
+    const field = screen.getByLabelText("Device name");
+    expect(field).toHaveProperty("value", "iPhone, Safari");
+    expect(document.activeElement).toBe(field);
+    fireEvent.input(field, { target: { value: " Work phone " } });
+    click("Save");
+
+    expect(await screen.findByText("Work phone")).toBeTruthy();
+    expect(renameDevice).toHaveBeenCalledWith("2", "Work phone");
+    expect(screen.queryByLabelText("Device name")).toBeNull();
+  });
+
+  it("renames any device, also this one", async () => {
+    renameDevice.mockRejectedValueOnce(new Error("Can't reach Lykke"));
+    renameDevice.mockResolvedValue({ ...mac, name: "Desk" });
+    render(() => <DevicesPage />);
+    await screen.findByText("Mac, Safari");
+
+    click("Rename Mac, Safari");
+    click("Cancel");
+    expect(renameDevice).not.toHaveBeenCalled();
+
+    click("Rename Mac, Safari");
+    const field = screen.getByLabelText("Device name");
+    fireEvent.input(field, { target: { value: "  " } });
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+
+    // What was typed stays there when it can't be saved.
+    fireEvent.input(field, { target: { value: "Desk" } });
+    click("Save");
+    await waitFor(() => expect(renameDevice).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText("Device name")).toHaveProperty("value", "Desk");
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false),
+    );
+    click("Save");
+    expect(await screen.findByText("Desk")).toBeTruthy();
+    expect(screen.getByText("This device")).toBeTruthy();
   });
 
   it("offers another code once one has expired", async () => {
