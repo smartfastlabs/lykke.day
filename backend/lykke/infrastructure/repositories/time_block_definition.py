@@ -6,17 +6,17 @@ from lykke.domain import value_objects
 from lykke.domain.entities import TimeBlockDefinitionEntity
 from lykke.infrastructure.database.tables import time_block_definitions_tbl
 
-from .base import BaseQuery, UserScopedBaseRepository
+from .base import UserScopedBaseRepository
 
 
 class TimeBlockDefinitionRepository(
-    UserScopedBaseRepository[TimeBlockDefinitionEntity, BaseQuery]
+    UserScopedBaseRepository[TimeBlockDefinitionEntity, value_objects.TimeBlockDefinitionQuery]
 ):
     """Repository for TimeBlockDefinition entities."""
 
     Object = TimeBlockDefinitionEntity
     table = time_block_definitions_tbl
-    QueryClass = BaseQuery
+    QueryClass = value_objects.TimeBlockDefinitionQuery
 
     @staticmethod
     def entity_to_row(

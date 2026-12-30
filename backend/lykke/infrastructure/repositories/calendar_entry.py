@@ -105,13 +105,13 @@ class CalendarEntryRepository(
             "recurring_platform_id": calendar_entry.recurring_platform_id,
         }
 
-        # Handle JSONB fields
-        if calendar_entry.actions:
-            row["actions"] = [
-                dataclass_to_json_dict(action) for action in calendar_entry.actions
-            ]
-        if calendar_entry.category is not None:
-            row["category"] = calendar_entry.category.value
+        # Always include these, even if empty, so that clearing them works
+        row["actions"] = [
+            dataclass_to_json_dict(action) for action in calendar_entry.actions
+        ]
+        row["category"] = (
+            calendar_entry.category.value if calendar_entry.category else None
+        )
 
         return row
 

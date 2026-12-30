@@ -83,13 +83,15 @@ class TaskRepository(UserScopedBaseRepository[TaskEntity, TaskQuery]):
 ### Key Rules for Repositories
 
 1. **Extend base class** - Use `UserScopedBaseRepository[Entity, Query]`
-2. **Set class variables** - Set `Object`, `table`, `QueryClass`
+2. **Set class variables** - Set `Object`, `table`, `QueryClass`. Use the same query class as the protocol
 3. **User scoping** - User-scoped repositories accept `user: UserEntity` and are always scoped
 4. **Implement conversion methods** - Implement `entity_to_row()` and optionally `row_to_entity()`
-5. **Override `build_query()`** - Override to add custom query logic
+5. **Override `build_query()`** - Start from `super().build_query(query)` and handle every filter of the query class. An ignored filter matches too much, also when deleting
 6. **Handle JSONB fields** - Serialize/deserialize JSONB fields using `dataclass_to_json_dict()`
 7. **Handle enums** - Convert enums to/from string values
 8. **Handle UUIDs** - Convert UUIDs to/from strings for JSONB storage
+9. **Scope your own SQL** - Methods with their own statements must use `self._apply_user_scope()`, `self._apply_user_scope_to_mutate()` or `self.user_id`
+10. **Register it** - Add new repositories to `repositories/__init__.py`, `repository_factories.py`, `unit_of_work.py` and `ReadOnlyRepositories` in `application/unit_of_work.py`
 
 ### Entity to Row Conversion
 
@@ -113,18 +115,17 @@ def entity_to_row(task: TaskEntity) -> dict[str, Any]:
         "routine_id": task.routine_id,
     }
 
-    # Handle JSONB fields - serialize nested objects
-    if task.task_definition:
-        row["task_definition"] = dataclass_to_json_dict(task.task_definition)
-
-    if task.schedule:
-        row["schedule"] = dataclass_to_json_dict(task.schedule)
-
-    if task.tags:
-        row["tags"] = [tag.value for tag in task.tags]
+    # Handle JSONB fields - serialize nested objects, and always set them, even if empty
+    row["time_window"] = (
+        dataclass_to_json_dict(task.time_window) if task.time_window else None
+    )
+    row["tags"] = [tag.value for tag in task.tags]
+    row["actions"] = [dataclass_to_json_dict(action) for action in task.actions]
 
     return row
 ```
+
+**Set every column, every time.** `put()` only updates the columns in the row. If a column is left out when its value is empty, the old value stays in the database, so clearing the field is never saved.
 
 ### Row to Entity Conversion
 

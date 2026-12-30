@@ -56,8 +56,10 @@ class RoutineRepository(UserScopedBaseRepository[RoutineEntity, value_objects.Ro
             "snoozed_until": routine.snoozed_until,
         }
 
-        if routine.time_window:
-            row["time_window"] = dataclass_to_json_dict(routine.time_window)
+        # Always include time_window, even if None, so that clearing it works
+        row["time_window"] = (
+            dataclass_to_json_dict(routine.time_window) if routine.time_window else None
+        )
 
         return row
 

@@ -2,6 +2,8 @@ from datetime import datetime as dt_datetime, time as dt_time
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.sql import Select
+
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
@@ -13,13 +15,22 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import BaseQuery, UserScopedBaseRepository
+from .base import UserScopedBaseRepository
 
 
-class DayRepository(UserScopedBaseRepository[DayEntity, BaseQuery]):
+class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery]):
     Object = DayEntity
     table = days_tbl
-    QueryClass = BaseQuery
+    QueryClass = value_objects.DayQuery
+
+    def build_query(self, query: value_objects.DayQuery) -> Select[tuple]:
+        """Build a SQLAlchemy Core select statement from a query object."""
+        stmt = super().build_query(query)
+
+        if query.date is not None:
+            stmt = stmt.where(self.table.c.date == query.date)
+
+        return stmt
 
     @staticmethod
     def entity_to_row(day: DayEntity) -> dict[str, Any]:
@@ -32,27 +43,18 @@ class DayRepository(UserScopedBaseRepository[DayEntity, BaseQuery]):
             "scheduled_at": day.scheduled_at,
             "starts_at": day.starts_at,
             "ends_at": day.ends_at,
+            "active_time_block_id": day.active_time_block_id,
         }
 
-        # Handle JSONB fields
-        if day.tags:
-            row["tags"] = [tag.value for tag in day.tags]
-
-        if day.template:
-            row["template"] = dataclass_to_json_dict(day.template)
-
-        # Always include high_level_plan, even if None, so that clearing it works
+        # Always include JSONB fields, even if empty, so that clearing them works
+        row["tags"] = [tag.value for tag in day.tags]
+        row["template"] = dataclass_to_json_dict(day.template) if day.template else None
+        row["time_blocks"] = [dataclass_to_json_dict(tb) for tb in day.time_blocks]
         row["high_level_plan"] = (
             dataclass_to_json_dict(day.high_level_plan) if day.high_level_plan else None
         )
 
-        # Always include alarms, even if empty, so that removing all alarms
-        # clears the field in the database
-        row["alarms"] = (
-            [dataclass_to_json_dict(alarm) for alarm in day.alarms]
-            if day.alarms
-            else []
-        )
+        row["alarms"] = [dataclass_to_json_dict(alarm) for alarm in day.alarms]
 
         return row
 
@@ -74,6 +76,19 @@ class DayRepository(UserScopedBaseRepository[DayEntity, BaseQuery]):
                 value_objects.DayTag(tag) if isinstance(tag, str) else tag
                 for tag in data["tags"]
             ]
+
+        # Handle time_blocks - they come as dicts from JSONB
+        data["time_blocks"] = [
+            value_objects.DayTimeBlock(
+                time_block_definition_id=UUID(tb["time_block_definition_id"]),
+                start_time=dt_time.fromisoformat(tb["start_time"]),
+                end_time=dt_time.fromisoformat(tb["end_time"]),
+                name=tb["name"],
+                type=value_objects.TimeBlockType(tb["type"]),
+                category=value_objects.TimeBlockCategory(tb["category"]),
+            )
+            for tb in data.get("time_blocks") or []
+        ]
 
         # Handle high_level_plan - it comes as a dict from JSONB
         if data.get("high_level_plan") and isinstance(data["high_level_plan"], dict):

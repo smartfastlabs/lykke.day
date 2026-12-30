@@ -1,17 +1,18 @@
 from typing import Any
 
+from lykke.domain import value_objects
 from lykke.domain.entities import PushSubscriptionEntity
 from lykke.infrastructure.database.tables import push_subscriptions_tbl
 
-from .base import BaseQuery, UserScopedBaseRepository
+from .base import UserScopedBaseRepository
 
 
 class PushSubscriptionRepository(
-    UserScopedBaseRepository[PushSubscriptionEntity, BaseQuery]
+    UserScopedBaseRepository[PushSubscriptionEntity, value_objects.PushSubscriptionQuery]
 ):
     Object = PushSubscriptionEntity
     table = push_subscriptions_tbl
-    QueryClass = BaseQuery
+    QueryClass = value_objects.PushSubscriptionQuery
 
     @staticmethod
     def entity_to_row(push_subscription: PushSubscriptionEntity) -> dict[str, Any]:

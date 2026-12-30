@@ -111,6 +111,8 @@ __all__ = [
     "DayRepositoryReadWriteProtocol",
     "DayTemplateRepositoryReadOnlyProtocol",
     "DayTemplateRepositoryReadWriteProtocol",
+    "DeviceSessionRepositoryReadOnlyProtocol",
+    "DeviceSessionRepositoryReadWriteProtocol",
     "FactoidRepositoryReadOnlyProtocol",
     "FactoidRepositoryReadWriteProtocol",
     "MessageRepositoryReadOnlyProtocol",
