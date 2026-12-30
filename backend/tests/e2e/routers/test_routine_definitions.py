@@ -210,3 +210,25 @@ async def test_list_routine_definitions_pagination(authenticated_client):
     assert data["offset"] == 0
     assert "has_next" in data
     assert "has_previous" in data
+
+
+@pytest.mark.asyncio
+async def test_removing_the_last_task_is_saved(authenticated_client):
+    client = await authenticated_client()
+    created = client.post(
+        "/routine-definitions/create",
+        json={
+            "name": "Morning",
+            "category": "HOUSE",
+            "description": "With one task",
+            "routine_definition_schedule": {"frequency": "DAILY"},
+            "tasks": [{"task_definition_id": str(uuid4()), "name": "Make bed"}],
+        },
+    ).json()
+    url = f"/routine-definitions/{created['id']}"
+
+    response = client.delete(f"{url}/tasks/{created['tasks'][0]['id']}")
+
+    assert response.status_code == 200
+    assert response.json()["tasks"] == []
+    assert client.get(url).json()["tasks"] == []

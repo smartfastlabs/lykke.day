@@ -75,15 +75,12 @@ class TaskRepository(BaseRepository[TaskEntity, value_objects.TaskQuery]):
             "routine_definition_id": task.routine_definition_id,
         }
 
-        # Handle JSON fields
-        if task.time_window:
-            row["time_window"] = dataclass_to_json_dict(task.time_window)
-
-        if task.tags:
-            row["tags"] = [tag.value for tag in task.tags]
-
-        if task.actions:
-            row["actions"] = [dataclass_to_json_dict(action) for action in task.actions]
+        # Always include JSON fields, even if empty, so that clearing them works
+        row["time_window"] = (
+            dataclass_to_json_dict(task.time_window) if task.time_window else None
+        )
+        row["tags"] = [tag.value for tag in task.tags]
+        row["actions"] = [dataclass_to_json_dict(action) for action in task.actions]
 
         return row
 

@@ -21,6 +21,7 @@ make typecheck          # Run mypy type checking
 make check-mappers      # Check for missing mappers/schemas
 make check-handlers     # Check command and query handlers against the patterns
 make check-routes       # Check API routes against the patterns
+make check-repositories # Check repositories and their protocols against the patterns
 make check-backend      # Run all of the above
 make check              # Run all of the above, and the frontend's checks
 

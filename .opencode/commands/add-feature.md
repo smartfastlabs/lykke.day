@@ -124,7 +124,7 @@ Run checks from the root of the repository:
 - `make test`
 - `make typecheck`
 - `make check-mappers`
-- `make check-handlers` and `make check-routes`
+- `make check-handlers`, `make check-routes` and `make check-repositories`
 - `make check` when finishing broader changes
 
 If failures appear, identify and fix root causes (not superficial patches).

@@ -1,15 +1,18 @@
 from typing import Any
 
+from lykke.domain import value_objects
 from lykke.domain.entities import TaskDefinitionEntity
 from lykke.infrastructure.database.tables import task_definitions_tbl
 
-from .base import BaseQuery, BaseRepository
+from .base import BaseRepository
 
 
-class TaskDefinitionRepository(BaseRepository[TaskDefinitionEntity, BaseQuery]):
+class TaskDefinitionRepository(
+    BaseRepository[TaskDefinitionEntity, value_objects.TaskDefinitionQuery]
+):
     Object = TaskDefinitionEntity
     table = task_definitions_tbl
-    QueryClass = BaseQuery
+    QueryClass = value_objects.TaskDefinitionQuery
 
     @staticmethod
     def entity_to_row(task_definition: TaskDefinitionEntity) -> dict[str, Any]:

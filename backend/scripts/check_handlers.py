@@ -6,7 +6,7 @@ Check that command and query handlers follow the patterns in their AGENTS.md fil
     python -m scripts.check_handlers FILE...    # only these files
 
 It only reads the code, so it needs nothing installed. The OpenCode plugin in
-.opencode/plugins/handler-patterns runs it whenever an agent changes a handler.
+.opencode/plugins/code-patterns runs it whenever an agent changes a handler.
 
 Exits with 1 if there are problems.
 """

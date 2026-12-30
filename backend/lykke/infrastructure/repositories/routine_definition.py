@@ -36,36 +36,27 @@ class RoutineDefinitionRepository(
             "description": routine_definition.description,
         }
 
-        if routine_definition.routine_definition_schedule:
-            if not isinstance(
-                routine_definition.routine_definition_schedule,
-                value_objects.RecurrenceSchedule,
-            ):
-                raise TypeError("routine_definition_schedule must be a RecurrenceSchedule")
-            row["routine_definition_schedule"] = dataclass_to_json_dict(
-                routine_definition.routine_definition_schedule
-            )
+        if not isinstance(
+            routine_definition.routine_definition_schedule,
+            value_objects.RecurrenceSchedule,
+        ):
+            raise TypeError("routine_definition_schedule must be a RecurrenceSchedule")
+        row["routine_definition_schedule"] = dataclass_to_json_dict(
+            routine_definition.routine_definition_schedule
+        )
 
-        if routine_definition.time_window:
-            if not isinstance(
-                routine_definition.time_window, value_objects.TimeWindow
-            ):
-                raise TypeError("time_window must be a TimeWindow")
-            row["time_window"] = dataclass_to_json_dict(
-                routine_definition.time_window
-            )
+        # Always include time_window and tasks, even if empty, so that clearing them works
+        time_window = routine_definition.time_window
+        if time_window and not isinstance(time_window, value_objects.TimeWindow):
+            raise TypeError("time_window must be a TimeWindow")
+        row["time_window"] = dataclass_to_json_dict(time_window) if time_window else None
 
-        if routine_definition.tasks:
-            if not isinstance(routine_definition.tasks, list):
-                raise TypeError("tasks must be a list of RoutineDefinitionTask")
-            task_rows: list[dict[str, Any]] = []
-            for task in routine_definition.tasks:
-                if not isinstance(task, value_objects.RoutineDefinitionTask):
-                    raise TypeError(
-                        "tasks must contain RoutineDefinitionTask instances"
-                    )
-                task_rows.append(dataclass_to_json_dict(task))
-            row["tasks"] = task_rows
+        tasks = routine_definition.tasks or []
+        if not isinstance(tasks, list):
+            raise TypeError("tasks must be a list of RoutineDefinitionTask")
+        if not all(isinstance(task, value_objects.RoutineDefinitionTask) for task in tasks):
+            raise TypeError("tasks must contain RoutineDefinitionTask instances")
+        row["tasks"] = [dataclass_to_json_dict(task) for task in tasks]
 
         return row
 

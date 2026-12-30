@@ -1,4 +1,4 @@
-.PHONY: install serve serve-dev serve-frontend serve-frontend-dev migrate migrate-create setup reset-password devices device-remove google-setup google-connect google-status google-disconnect test test-target typecheck check check-backend check-frontend check-mappers check-handlers check-routes fix export-openapi generate-types
+.PHONY: install serve serve-dev serve-frontend serve-frontend-dev migrate migrate-create setup reset-password devices device-remove google-setup google-connect google-status google-disconnect test test-target typecheck check check-backend check-frontend check-mappers check-handlers check-routes check-repositories fix export-openapi generate-types
 
 # Everything here runs from this folder. Commands for the backend start with this.
 BACKEND := cd backend &&
@@ -81,7 +81,7 @@ typecheck:
 # `make -k check` carries on after a failure, and `-j2` runs both sides at once.
 check: check-backend check-frontend
 
-check-backend: typecheck check-mappers check-handlers check-routes test
+check-backend: typecheck check-mappers check-handlers check-routes check-repositories test
 
 check-frontend:
 	@cd frontend && npm run check
@@ -94,6 +94,9 @@ check-handlers:
 
 check-routes:
 	@$(BACKEND) poetry run python -m scripts.check_routes
+
+check-repositories:
+	@$(BACKEND) poetry run python -m scripts.check_repositories
 
 fix:
 	@$(BACKEND) poetry run ruff check --fix lykke

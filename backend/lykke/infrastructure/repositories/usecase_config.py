@@ -39,8 +39,8 @@ class UseCaseConfigRepository(BaseRepository[UseCaseConfigEntity, UseCaseConfigQ
             "updated_at": config.updated_at,
         }
 
-    @staticmethod
-    def row_to_entity(row: dict[str, Any]) -> UseCaseConfigEntity:
+    @classmethod
+    def row_to_entity(cls, row: dict[str, Any]) -> UseCaseConfigEntity:
         """Convert a database row dict to a UseCaseConfig entity."""
         data = dict(row)
 

@@ -25,7 +25,7 @@ class AuthTokenRepository(BaseRepository[AuthTokenEntity, AuthTokenQuery]):
     @staticmethod
     def entity_to_row(auth_token: AuthTokenEntity) -> dict[str, Any]:
         """Convert an AuthToken entity to a database row dict."""
-        row: dict[str, Any] = {
+        return {
             "id": auth_token.id,
             "platform": auth_token.platform,
             "token": auth_token.token,
@@ -33,12 +33,7 @@ class AuthTokenRepository(BaseRepository[AuthTokenEntity, AuthTokenQuery]):
             "token_uri": auth_token.token_uri,
             "client_id": auth_token.client_id,
             "client_secret": auth_token.client_secret,
+            "scopes": auth_token.scopes,
             "expires_at": auth_token.expires_at,
             "created_at": auth_token.created_at,
         }
-
-        # Handle JSON fields
-        if auth_token.scopes:
-            row["scopes"] = auth_token.scopes
-
-        return row
