@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class RoutineEntity(HasDateMixin, BaseEntityObject):
-    user_id: UUID
     date: dt_date
     routine_definition_id: UUID
     name: str
@@ -34,11 +33,9 @@ class RoutineEntity(HasDateMixin, BaseEntityObject):
         cls,
         routine_definition: RoutineDefinitionEntity,
         date: dt_date,
-        user_id: UUID,
     ) -> RoutineEntity:
-        """Build a RoutineEntity from a RoutineDefinitionEntity for a given date and user."""
+        """Build a RoutineEntity from a RoutineDefinitionEntity for a given date."""
         return cls(
-            user_id=user_id,
             date=date,
             routine_definition_id=routine_definition.id,
             name=routine_definition.name,

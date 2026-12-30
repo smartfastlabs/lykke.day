@@ -310,11 +310,6 @@ const DomainEventsPage: Component = () => {
                     <span class="font-mono text-sm text-amber-600 font-medium">
                       {formatEventType(event.event_type)}
                     </span>
-                    <Show when={event.event_data.user_id}>
-                      <span class="text-xs text-gray-400 font-mono">
-                        user:{String(event.event_data.user_id).slice(0, 8)}...
-                      </span>
-                    </Show>
                   </div>
                   <span class="text-xs text-gray-500">
                     {formatTimestamp(event.stored_at)}

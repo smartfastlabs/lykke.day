@@ -1,6 +1,6 @@
 """Push notifications table definition."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Index, String, Text, Uuid
+from sqlalchemy import JSON, Column, Index, String, Text, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -14,7 +14,6 @@ class PushNotification(HasDateMixin, Base):
     __tablename__ = "push_notifications"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     push_subscription_ids = Column(JSON, nullable=False)  # list[UUID]
     content = Column(Text, nullable=False)  # JSON string of the notification payload
     status = Column(
@@ -35,10 +34,9 @@ class PushNotification(HasDateMixin, Base):
     __table_args__ = (
         Index("idx_push_notifications_date", "date"),
         Index("idx_push_notifications_day_id", "day_id"),
-        Index("idx_push_notifications_user_id", "user_id"),
         Index("idx_push_notifications_status", "status"),
         Index("idx_push_notifications_sent_at", "sent_at"),
         Index("idx_push_notifications_message_hash", "message_hash"),
-        Index("idx_push_notifications_user_sent_at", "user_id", "sent_at"),
+        Index("idx_push_notifications_sent_at", "sent_at"),
         Index("idx_push_notifications_message_hash_sent_at", "message_hash", "sent_at"),
     )

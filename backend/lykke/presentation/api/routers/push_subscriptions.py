@@ -20,7 +20,7 @@ from lykke.application.queries.push_subscription import (
     SearchPushSubscriptionsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import PushSubscriptionEntity, UserEntity
+from lykke.domain.entities import PushSubscriptionEntity
 from lykke.presentation.api.schemas import (
     PagedResponseSchema,
     PushSubscriptionCreateSchema,
@@ -31,7 +31,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_push_subscription_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -106,7 +105,6 @@ async def delete_subscription(
 async def subscribe(
     background_tasks: BackgroundTasks,
     request: PushSubscriptionCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     create_handler: Annotated[
         CreatePushSubscriptionHandler,
         Depends(create_command_handler(CreatePushSubscriptionHandler)),
@@ -117,7 +115,6 @@ async def subscribe(
     ],
 ) -> PushSubscriptionSchema:
     subscription = PushSubscriptionEntity(
-        user_id=user.id,
         device_name=request.device_name,
         endpoint=request.endpoint,
         p256dh=request.keys.p256dh,

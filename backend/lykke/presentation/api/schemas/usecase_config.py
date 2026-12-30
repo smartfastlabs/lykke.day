@@ -8,13 +8,11 @@ from .base import BaseEntitySchema, BaseSchema
 
 if TYPE_CHECKING:
     from datetime import datetime
-    from uuid import UUID
 
 
 class UseCaseConfigSchema(BaseEntitySchema):
     """UseCase config schema."""
 
-    user_id: UUID
     usecase: str
     config: dict[str, Any]
     created_at: datetime

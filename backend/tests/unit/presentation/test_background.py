@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -11,7 +11,7 @@ from lykke.application.background import collect_commands, run_after_commit
 from lykke.application.commands.calendar import SyncAllCalendarsCommand
 from lykke.application.commands.day import (
     StartNewDayCommand,
-    TriggerAlarmsForUserCommand,
+    TriggerAlarmsCommand,
 )
 from lykke.core.exceptions import ConflictError
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
@@ -21,7 +21,7 @@ from lykke.presentation.background.scheduler import find_due_commands
 CHICAGO = ZoneInfo("America/Chicago")
 EVERY_MINUTE = {
     "SyncAllCalendarsCommand": 1,
-    "TriggerAlarmsForUserCommand": 1,
+    "TriggerAlarmsCommand": 1,
     "EvaluateTimingStatusCommand": 1,
     "CalendarEntryNotificationCommand": 1,
     "MorningOverviewCommand": 1,
@@ -118,7 +118,7 @@ async def test_commands_of_one_type_take_turns(monkeypatch) -> None:
     for command in (
         SyncAllCalendarsCommand(),
         SyncAllCalendarsCommand(),
-        TriggerAlarmsForUserCommand(),
+        TriggerAlarmsCommand(),
     ):
         runner.start(command)
     await asyncio.sleep(0)
@@ -126,7 +126,7 @@ async def test_commands_of_one_type_take_turns(monkeypatch) -> None:
     assert not runner.is_running(StartNewDayCommand)
     await _finish(runner)
 
-    assert handlers.log.index("start TriggerAlarmsForUserCommand") == 1
+    assert handlers.log.index("start TriggerAlarmsCommand") == 1
     syncs = [entry for entry in handlers.log if "Sync" in entry]
     assert syncs == ["start SyncAllCalendarsCommand", "end SyncAllCalendarsCommand"] * 2
 

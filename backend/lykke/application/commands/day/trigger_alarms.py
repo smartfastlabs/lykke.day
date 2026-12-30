@@ -1,4 +1,4 @@
-"""Command to evaluate and trigger due day alarms for the handler's user."""
+"""Command to evaluate and trigger due day alarms."""
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ _LATE_AFTER = dt_timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
-class TriggerAlarmsForUserCommand(Command):
-    """Command to evaluate and trigger due alarms for the handler's user.
+class TriggerAlarmsCommand(Command):
+    """Command to evaluate and trigger due alarms.
 
     Optional overrides for testing; when None, current date/datetime are used.
     """
@@ -28,17 +28,14 @@ class TriggerAlarmsForUserCommand(Command):
     target_date: dt_date | None = None
 
 
-class TriggerAlarmsForUserHandler(
-    BaseCommandHandler[TriggerAlarmsForUserCommand, None]
-):
-    """Evaluates day alarms for the user and marks due ones as triggered."""
+class TriggerAlarmsHandler(BaseCommandHandler[TriggerAlarmsCommand, None]):
+    """Evaluates day alarms and marks due ones as triggered."""
 
     day_ro_repo: DayRepositoryReadOnlyProtocol
 
-    async def handle(self, command: TriggerAlarmsForUserCommand) -> None:
+    async def handle(self, command: TriggerAlarmsCommand) -> None:
         """Evaluate alarms for today and yesterday (snoozed only) and persist changes."""
-        user = self.user
-        timezone = user.settings.timezone if user.settings else None
+        timezone = self.settings.timezone
 
         evaluation_time = (
             command.evaluation_datetime
@@ -58,11 +55,11 @@ class TriggerAlarmsForUserHandler(
                 (previous_date, True),
             ):
                 try:
-                    day_id = DayEntity.id_from_date_and_user(day_date, user.id)
+                    day_id = DayEntity.id_from_date(day_date)
                     day = await self.day_ro_repo.get(day_id)
                 except NotFoundError as exc:
                     logger.debug(
-                        f"No day found for user {user.id} on {day_date} ({exc})",
+                        f"No day found on {day_date} ({exc})",
                     )
                     continue
 

@@ -7,7 +7,6 @@ from lykke.core.utils.dates import get_current_datetime_in_timezone, resolve_tim
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import (
-    BotPersonalityEntity,
     BrainDumpEntity,
     CalendarEntity,
     CalendarEntryEntity,
@@ -27,13 +26,11 @@ from lykke.domain.entities import (
     TriggerEntity,
     UseCaseConfigEntity,
     UserCheckInEntity,
-    UserEntity,
 )
 from lykke.domain.services.timing_status import TimingStatusService
 from lykke.presentation.api.schemas import (
     ActionSchema,
     AlarmSchema,
-    BotPersonalitySchema,
     BrainDumpSchema,
     CalendarEntrySchema,
     CalendarEntrySeriesSchema,
@@ -48,6 +45,7 @@ from lykke.presentation.api.schemas import (
     PushSubscriptionSchema,
     RoutineDefinitionSchema,
     RoutineSchema,
+    SettingsSchema,
     TacticSchema,
     TaskDefinitionSchema,
     TaskSchema,
@@ -56,8 +54,6 @@ from lykke.presentation.api.schemas import (
     TriggerSchema,
     UseCaseConfigSchema,
     UserCheckInSchema,
-    UserSchema,
-    UserSettingsSchema,
 )
 from lykke.presentation.api.schemas.push_notification import (
     PushNotificationSchema,
@@ -92,7 +88,6 @@ def map_brain_dump_to_schema(item: BrainDumpEntity) -> BrainDumpSchema:
     """Convert BrainDump entity to schema."""
     return BrainDumpSchema(
         id=item.id,
-        user_id=item.user_id,
         date=item.date,
         text=item.text,
         status=item.status,
@@ -110,7 +105,6 @@ def map_task_definition_to_schema(
     """Convert TaskDefinition data object to TaskDefinition schema."""
     return TaskDefinitionSchema(
         id=task_definition.id,
-        user_id=task_definition.user_id,
         name=task_definition.name,
         description=task_definition.description,
         type=task_definition.type,
@@ -121,7 +115,6 @@ def map_trigger_to_schema(trigger: TriggerEntity) -> TriggerSchema:
     """Convert Trigger entity to Trigger schema."""
     return TriggerSchema(
         id=trigger.id,
-        user_id=trigger.user_id,
         name=trigger.name,
         description=trigger.description,
     )
@@ -131,7 +124,6 @@ def map_tactic_to_schema(tactic: TacticEntity) -> TacticSchema:
     """Convert Tactic entity to Tactic schema."""
     return TacticSchema(
         id=tactic.id,
-        user_id=tactic.user_id,
         name=tactic.name,
         description=tactic.description,
     )
@@ -143,7 +135,6 @@ def map_time_block_definition_to_schema(
     """Convert TimeBlockDefinition data object to TimeBlockDefinition schema."""
     return TimeBlockDefinitionSchema(
         id=time_block_definition.id,
-        user_id=time_block_definition.user_id,
         name=time_block_definition.name,
         description=time_block_definition.description,
         type=time_block_definition.type,
@@ -180,7 +171,6 @@ def map_task_to_schema(
 
     return TaskSchema(
         id=task.id,
-        user_id=task.user_id,
         scheduled_date=task.scheduled_date,
         name=task.name,
         status=task.status,
@@ -216,7 +206,6 @@ def map_day_template_to_schema(
 
     return DayTemplateSchema(
         id=template.id,
-        user_id=template.user_id,
         slug=template.slug,
         start_time=template.start_time,
         end_time=template.end_time,
@@ -246,7 +235,6 @@ def map_day_to_schema(
 
     return DaySchema(
         id=day.id,
-        user_id=day.user_id,
         date=day.date,
         status=day.status,
         scheduled_at=day.scheduled_at,
@@ -278,7 +266,6 @@ def map_calendar_entry_to_schema(
 
     return CalendarEntrySchema(
         id=entry.id,
-        user_id=entry.user_id,
         name=entry.name,
         calendar_id=entry.calendar_id,
         platform_id=entry.platform_id,
@@ -349,7 +336,6 @@ def map_calendar_entry_series_to_schema(
     """Convert CalendarEntrySeries entity to schema."""
     return CalendarEntrySeriesSchema(
         id=series.id,
-        user_id=series.user_id,
         calendar_id=series.calendar_id,
         name=series.name,
         platform_id=series.platform_id,
@@ -370,7 +356,6 @@ def map_push_subscription_to_schema(
     """Convert PushSubscription entity to PushSubscription schema."""
     return PushSubscriptionSchema(
         id=subscription.id,
-        user_id=subscription.user_id,
         endpoint=subscription.endpoint,
         p256dh=subscription.p256dh,
         auth=subscription.auth,
@@ -385,7 +370,6 @@ def map_push_notification_to_schema(
     """Convert PushNotification entity to PushNotification schema."""
     return PushNotificationSchema(
         id=notification.id,
-        user_id=notification.user_id,
         push_subscription_ids=notification.push_subscription_ids,
         content=notification.content,
         status=notification.status,
@@ -445,7 +429,6 @@ def map_routine_definition_to_schema(
 
     return RoutineDefinitionSchema(
         id=routine_definition.id,
-        user_id=routine_definition.user_id,
         name=routine_definition.name,
         category=routine_definition.category,
         routine_definition_schedule=routine_definition_schedule_schema,
@@ -477,7 +460,6 @@ def map_routine_to_schema(
         next_available_time = timing_info.next_available_time
     return RoutineSchema(
         id=routine.id,
-        user_id=routine.user_id,
         date=routine.date,
         routine_definition_id=routine.routine_definition_id,
         name=routine.name,
@@ -495,7 +477,6 @@ def map_calendar_to_schema(calendar: CalendarEntity) -> CalendarSchema:
     """Convert Calendar entity to Calendar schema."""
     return CalendarSchema(
         id=calendar.id,
-        user_id=calendar.user_id,
         name=calendar.name,
         auth_token_id=calendar.auth_token_id,
         platform_id=calendar.platform_id,
@@ -511,7 +492,6 @@ def map_user_check_in_to_schema(entity: UserCheckInEntity) -> UserCheckInSchema:
     """Convert UserCheckIn entity to UserCheckIn schema."""
     return UserCheckInSchema(
         id=entity.id,
-        user_id=entity.user_id,
         source=entity.source,
         source_name=entity.source_name,
         source_metadata=entity.source_metadata,
@@ -522,18 +502,9 @@ def map_user_check_in_to_schema(entity: UserCheckInEntity) -> UserCheckInSchema:
     )
 
 
-def map_user_to_schema(user: UserEntity) -> UserSchema:
-    """Convert User entity to User schema."""
-    settings_dict = asdict(user.settings)
-    settings_schema = UserSettingsSchema(**settings_dict)
-
-    return UserSchema(
-        id=user.id,
-        name=user.name,
-        settings=settings_schema,
-        created_at=user.created_at,
-        updated_at=user.updated_at,
-    )
+def map_settings_to_schema(settings: value_objects.Settings) -> SettingsSchema:
+    """Convert Settings value object to Settings schema."""
+    return SettingsSchema(**asdict(settings))
 
 
 def map_use_case_config_to_schema(
@@ -542,7 +513,6 @@ def map_use_case_config_to_schema(
     """Convert UseCaseConfig entity to UseCaseConfig schema."""
     return UseCaseConfigSchema(
         id=config.id,
-        user_id=config.user_id,
         usecase=config.usecase,
         config=config.config,
         created_at=config.created_at,
@@ -554,7 +524,6 @@ def map_message_to_schema(message: MessageEntity) -> MessageSchema:
     """Convert Message entity to Message schema."""
     return MessageSchema(
         id=message.id,
-        user_id=message.user_id,
         role=message.role.value,
         content=message.content,
         meta=message.meta,
@@ -563,27 +532,10 @@ def map_message_to_schema(message: MessageEntity) -> MessageSchema:
     )
 
 
-def map_bot_personality_to_schema(
-    bot_personality: BotPersonalityEntity,
-) -> BotPersonalitySchema:
-    """Convert BotPersonality entity to BotPersonality schema."""
-    return BotPersonalitySchema(
-        id=bot_personality.id,
-        user_id=bot_personality.user_id,
-        name=bot_personality.name,
-        base_bot_personality_id=bot_personality.base_bot_personality_id,
-        system_prompt=bot_personality.system_prompt,
-        user_amendments=bot_personality.user_amendments,
-        meta=bot_personality.meta,
-        created_at=bot_personality.created_at,
-    )
-
-
 def map_factoid_to_schema(factoid: FactoidEntity) -> FactoidSchema:
     """Convert Factoid entity to Factoid schema."""
     return FactoidSchema(
         id=factoid.id,
-        user_id=factoid.user_id,
         factoid_type=factoid.factoid_type.value,
         criticality=factoid.criticality.value,
         content=factoid.content,

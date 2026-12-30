@@ -41,7 +41,6 @@ class DayTemplateQuery(BaseQuery):
 class AuthTokenQuery(BaseQuery):
     """Query class for AuthToken entities."""
 
-    user_id: UUID | None = None
     platform: str | None = None
 
 
@@ -90,6 +89,8 @@ class BrainDumpQuery(DateQuery):
 @dataclass(kw_only=True)
 class DeviceSessionQuery(BaseQuery):
     """Query class for DeviceSession entities."""
+
+    token_hash: str | None = None
 
 
 @dataclass(kw_only=True)
@@ -169,14 +170,6 @@ class MessageQuery(BaseQuery):
 
     role: str | None = None
     triggered_by: str | None = None
-
-
-@dataclass(kw_only=True)
-class BotPersonalityQuery(BaseQuery):
-    """Query class for BotPersonality entities."""
-
-    name: str | None = None
-    base_bot_personality_id: UUID | None = None
 
 
 @dataclass(kw_only=True)

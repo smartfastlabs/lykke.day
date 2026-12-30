@@ -12,11 +12,12 @@ from lykke.application.commands.task import (
 )
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
-from lykke.domain.entities import DayEntity, DayTemplateEntity, TaskEntity, UserEntity
+from lykke.domain.entities import DayEntity, DayTemplateEntity, TaskEntity
 from lykke.domain.events.task_events import (
     TaskActionRecordedEvent,
     TaskStateUpdatedEvent,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_day_repo_double,
     create_day_template_repo_double,
@@ -31,30 +32,26 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_record_task_action_adds_task_and_day_to_uow():
     """Verify task and day are added to UoW after recording action."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     # Create test data
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,
         scheduled_date=task_date,
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -68,18 +65,13 @@ async def test_record_task_action_adds_task_and_day_to_uow():
     allow(task_repo).get.with_args(task.id).and_return(task)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     day_template_repo = create_day_template_repo_double()
     allow(day_template_repo).get.and_return(template)
     allow(day_template_repo).search_one.and_return(template)
 
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(template_defaults=["default"] * 7),
-    )
     ro_repos = create_read_only_repos_double(
         task_repo=task_repo,
         day_repo=day_repo,
@@ -92,7 +84,7 @@ async def test_record_task_action_adds_task_and_day_to_uow():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -126,21 +118,18 @@ async def test_record_task_action_adds_task_and_day_to_uow():
 @pytest.mark.asyncio
 async def test_record_task_action_raises_domain_events():
     """Verify domain events are raised when recording action."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,
         scheduled_date=task_date,
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -153,18 +142,13 @@ async def test_record_task_action_raises_domain_events():
     allow(task_repo).get.with_args(task.id).and_return(task)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     day_template_repo = create_day_template_repo_double()
     allow(day_template_repo).get.and_return(template)
     allow(day_template_repo).search_one.and_return(template)
 
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(template_defaults=["default"] * 7),
-    )
     ro_repos = create_read_only_repos_double(
         task_repo=task_repo,
         day_repo=day_repo,
@@ -177,7 +161,7 @@ async def test_record_task_action_raises_domain_events():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -208,11 +192,9 @@ async def test_record_task_action_raises_domain_events():
 @pytest.mark.asyncio
 async def test_record_task_action_raises_if_day_missing():
     """Verify error is raised if day doesn't exist when recording action."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
@@ -220,7 +202,6 @@ async def test_record_task_action_raises_if_day_missing():
 
     task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,
         scheduled_date=task_date,
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -233,18 +214,13 @@ async def test_record_task_action_raises_if_day_missing():
     allow(task_repo).get.with_args(task.id).and_return(task)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_raise(NotFoundError("Day not found"))
 
     day_template_repo = create_day_template_repo_double()
     allow(day_template_repo).get.and_return(template)
     allow(day_template_repo).search_one.and_return(template)
 
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(template_defaults=["default"] * 7),
-    )
     ro_repos = create_read_only_repos_double(
         task_repo=task_repo,
         day_repo=day_repo,
@@ -257,7 +233,7 @@ async def test_record_task_action_raises_if_day_missing():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -274,21 +250,18 @@ async def test_record_task_action_raises_if_day_missing():
 @pytest.mark.asyncio
 async def test_record_task_action_punt_updates_status():
     """Verify punting a task updates its status correctly."""
-    user_id = uuid4()
     task_date = dt_date(2025, 11, 27)
 
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
 
-    day = DayEntity.create_for_date(task_date, user_id, template)
+    day = DayEntity.create_for_date(task_date, template)
 
     task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,
         scheduled_date=task_date,
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -301,18 +274,13 @@ async def test_record_task_action_punt_updates_status():
     allow(task_repo).get.with_args(task.id).and_return(task)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(task_date, user_id)
+    day_id = DayEntity.id_from_date(task_date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     day_template_repo = create_day_template_repo_double()
     allow(day_template_repo).get.and_return(template)
     allow(day_template_repo).search_one.and_return(template)
 
-    user = UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(template_defaults=["default"] * 7),
-    )
     ro_repos = create_read_only_repos_double(
         task_repo=task_repo,
         day_repo=day_repo,
@@ -325,7 +293,7 @@ async def test_record_task_action_punt_updates_status():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

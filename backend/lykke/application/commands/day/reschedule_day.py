@@ -54,7 +54,7 @@ class RescheduleDayHandler(
 
         async with self.new_uow() as uow:
             # Step 1: Get the existing Day entity
-            day_id = DayEntity.id_from_date_and_user(command.date, self.user.id)
+            day_id = DayEntity.id_from_date(command.date)
             day = await self.day_ro_repo.get(day_id)
             logger.info(f"Found existing day for {command.date}")
 

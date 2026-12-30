@@ -8,8 +8,8 @@ from uuid import uuid4
 import pytest
 
 from lykke.application.events.handlers.task_status_logger import TaskStatusLoggerHandler
-from lykke.domain.entities import UserEntity
 from lykke.domain.events.task_events import TaskCompletedEvent, TaskStatusChangedEvent
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import create_read_only_repos_double
 
 
@@ -17,23 +17,20 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_task_status_logger_handles_events() -> None:
-    user_id = uuid4()
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = TaskStatusLoggerHandler(
-        user=user,
+        settings=settings,
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
 
     await handler.handle(
         TaskStatusChangedEvent(
-            user_id=user_id,
             task_id=uuid4(),
             old_status="ready",
             new_status="complete",
@@ -41,7 +38,6 @@ async def test_task_status_logger_handles_events() -> None:
     )
     await handler.handle(
         TaskCompletedEvent(
-            user_id=user_id,
             task_id=uuid4(),
             completed_at=datetime.now(UTC),
             task_scheduled_date=datetime(2025, 11, 27, tzinfo=UTC).date(),

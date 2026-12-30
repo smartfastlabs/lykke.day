@@ -18,17 +18,19 @@ from lykke.application.queries.usecase_config import (
     GetUseCaseConfigHandler,
     GetUseCaseConfigQuery,
 )
-from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
-from lykke.domain.entities import UserEntity
+from lykke.core.utils.serialization import dataclass_to_json_dict
+from lykke.domain import value_objects
 from lykke.presentation.api.schemas import (
     NotificationUseCaseConfigSchema,
     UserStatusCheckInPreviewSchema,
 )
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.services import get_read_only_repository_factory
-from .dependencies.user import get_current_user
+from .dependencies.services import (
+    get_current_settings,
+    get_read_only_repository_factory,
+)
 
 router = APIRouter()
 
@@ -57,7 +59,7 @@ def _map_config_to_schema(
 )
 async def get_usecase_config(
     usecase: str,
-    _user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     query_handler: Annotated[GetUseCaseConfigHandler, Depends(create_query_handler(GetUseCaseConfigHandler))],
     ro_repo_factory: Annotated[
         ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
@@ -66,10 +68,10 @@ async def get_usecase_config(
     """Get usecase config by usecase key."""
     config = await query_handler.handle(GetUseCaseConfigQuery(usecase=usecase))
     if config:
-        ro_repos = ro_repo_factory.create(_user)
+        ro_repos = ro_repo_factory.create()
         rendered_prompt = await render_system_prompt(
             usecase=usecase,
-            user=_user,
+            settings=settings,
             usecase_config_ro_repo=ro_repos.usecase_config_ro_repo,
         )
 
@@ -90,7 +92,7 @@ async def get_usecase_config(
 async def update_usecase_config(
     usecase: str,
     config_data: NotificationUseCaseConfigSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     command_handler: Annotated[CreateUseCaseConfigHandler, Depends(create_command_handler(CreateUseCaseConfigHandler))],
     query_handler: Annotated[GetUseCaseConfigHandler, Depends(create_query_handler(GetUseCaseConfigHandler))],
     ro_repo_factory: Annotated[
@@ -106,7 +108,6 @@ async def update_usecase_config(
 
     await command_handler.handle(
         CreateUseCaseConfigCommand(
-            user=user,
             usecase=usecase,
             config=config_dict,
         )
@@ -115,10 +116,10 @@ async def update_usecase_config(
     # Fetch and return the saved config using query handler
     saved_config = await query_handler.handle(GetUseCaseConfigQuery(usecase=usecase))
     if saved_config:
-        ro_repos = ro_repo_factory.create(user)
+        ro_repos = ro_repo_factory.create()
         rendered_prompt = await render_system_prompt(
             usecase=usecase,
-            user=user,
+            settings=settings,
             usecase_config_ro_repo=ro_repos.usecase_config_ro_repo,
         )
 
@@ -136,7 +137,6 @@ async def update_usecase_config(
 )
 async def get_llm_snapshot_preview(
     usecase: str,
-    _user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[PreviewLLMSnapshotHandler, Depends(create_query_handler(PreviewLLMSnapshotHandler))],
 ) -> dict[str, Any] | None:
     """Build a synthetic LLM snapshot preview for a usecase."""

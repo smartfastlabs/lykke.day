@@ -2,11 +2,11 @@
 
 from .auth_tokens import AuthToken
 from .base import Base, metadata
-from .bot_personalities import BotPersonality
 from .brain_dumps import BrainDump
 from .calendar_entries import CalendarEntry
 from .calendar_entry_series import CalendarEntrySeries
 from .calendars import Calendar
+from .credentials import CredentialsRow
 from .day_templates import DayTemplate
 from .days import Day
 from .device_sessions import DeviceSession
@@ -16,25 +16,26 @@ from .push_notifications import PushNotification
 from .push_subscriptions import PushSubscription
 from .routine_definitions import RoutineDefinition
 from .routines import Routine
+from .settings import SettingsRow
 from .tactics import Tactic
 from .task_definitions import TaskDefinition
 from .tasks import Task
 from .time_block_definitions import TimeBlockDefinition
 from .trigger_tactics import TriggerTactic
 from .triggers import Trigger
-from .user_check_ins import UserCheckIn
 from .usecase_config import UseCaseConfig
-from .users import User
+from .user_check_ins import UserCheckIn
 
 # Export table objects for Core-style queries
 auth_tokens_tbl = AuthToken.__table__
-bot_personalities_tbl = BotPersonality.__table__
 brain_dumps_tbl = BrainDump.__table__
 calendar_entries_tbl = CalendarEntry.__table__
 calendar_entry_series_tbl = CalendarEntrySeries.__table__
 calendars_tbl = Calendar.__table__
 day_templates_tbl = DayTemplate.__table__
 days_tbl = Day.__table__
+credentials_tbl = CredentialsRow.__table__
+settings_tbl = SettingsRow.__table__
 device_sessions_tbl = DeviceSession.__table__
 factoids_tbl = Factoid.__table__
 messages_tbl = Message.__table__
@@ -50,18 +51,17 @@ tasks_tbl = Task.__table__
 time_block_definitions_tbl = TimeBlockDefinition.__table__
 usecase_configs_tbl = UseCaseConfig.__table__
 user_check_ins_tbl = UserCheckIn.__table__
-users_tbl = User.__table__
 
 __all__ = [
     # ORM Models
     "AuthToken",
     # Base and metadata
     "Base",
-    "BotPersonality",
     "BrainDump",
     "Calendar",
     "CalendarEntry",
     "CalendarEntrySeries",
+    "CredentialsRow",
     "Day",
     "DayTemplate",
     "DeviceSession",
@@ -71,6 +71,7 @@ __all__ = [
     "PushSubscription",
     "Routine",
     "RoutineDefinition",
+    "SettingsRow",
     "Task",
     "Tactic",
     "TaskDefinition",
@@ -78,15 +79,14 @@ __all__ = [
     "TriggerTactic",
     "TimeBlockDefinition",
     "UseCaseConfig",
-    "User",
     "UserCheckIn",
     # Table objects (for Core-style queries)
     "auth_tokens_tbl",
-    "bot_personalities_tbl",
     "brain_dumps_tbl",
     "calendar_entries_tbl",
     "calendar_entry_series_tbl",
     "calendars_tbl",
+    "credentials_tbl",
     "day_templates_tbl",
     "days_tbl",
     "device_sessions_tbl",
@@ -98,6 +98,7 @@ __all__ = [
     "routines_tbl",
     "routine_definitions_tbl",
     "task_definitions_tbl",
+    "settings_tbl",
     "tactics_tbl",
     "trigger_tactics_tbl",
     "triggers_tbl",
@@ -105,5 +106,4 @@ __all__ = [
     "time_block_definitions_tbl",
     "usecase_configs_tbl",
     "user_check_ins_tbl",
-    "users_tbl",
 ]

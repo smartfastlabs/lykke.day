@@ -14,10 +14,9 @@ USER_TIMEZONE = "America/Chicago"
 
 
 @pytest.fixture
-def test_task_pending(test_user_id: str) -> TaskEntity:
+def test_task_pending() -> TaskEntity:
     """Create a pending task for testing."""
     return TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.PENDING,
@@ -29,14 +28,13 @@ def test_task_pending(test_user_id: str) -> TaskEntity:
 
 
 @pytest.fixture
-def test_task_with_time_window(test_user_id: str) -> TaskEntity:
+def test_task_with_time_window() -> TaskEntity:
     """Create a task with time window for testing."""
     time_window = value_objects.TimeWindow(
         start_time=datetime.time(10, 0),
         end_time=datetime.time(12, 0),
     )
     return TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Scheduled Task",
         status=value_objects.TaskStatus.READY,
@@ -60,11 +58,10 @@ def test_task_with_time_window(test_user_id: str) -> TaskEntity:
     ],
 )
 def test_is_task_eligible_for_upcoming_status(
-    test_user_id: str, status: value_objects.TaskStatus, expected: bool
+    status: value_objects.TaskStatus, expected: bool
 ) -> None:
     """Test task eligibility based on status."""
     task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=status,
@@ -104,16 +101,13 @@ def test_is_task_eligible_for_upcoming_no_time_window(
         assert result is False
 
 
-def test_is_task_eligible_for_upcoming_available_time_before_now(
-    test_user_id: str,
-) -> None:
+def test_is_task_eligible_for_upcoming_available_time_before_now() -> None:
     """Test task with available_time before now is eligible."""
     time_window = value_objects.TimeWindow(
         available_time=datetime.time(8, 0),
         start_time=datetime.time(10, 0),
     )
     task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -130,16 +124,13 @@ def test_is_task_eligible_for_upcoming_available_time_before_now(
         assert result is True
 
 
-def test_is_task_eligible_for_upcoming_available_time_after_now(
-    test_user_id: str,
-) -> None:
+def test_is_task_eligible_for_upcoming_available_time_after_now() -> None:
     """Test task with available_time after now is not eligible."""
     time_window = value_objects.TimeWindow(
         available_time=datetime.time(10, 0),
         start_time=datetime.time(11, 0),
     )
     task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -156,13 +147,10 @@ def test_is_task_eligible_for_upcoming_available_time_after_now(
         assert result is False
 
 
-def test_is_task_eligible_for_upcoming_start_time_after_cutoff(
-    test_user_id: str,
-) -> None:
+def test_is_task_eligible_for_upcoming_start_time_after_cutoff() -> None:
     """Test task with start_time after cutoff is not eligible."""
     time_window = value_objects.TimeWindow(start_time=datetime.time(13, 0))
     task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -179,16 +167,13 @@ def test_is_task_eligible_for_upcoming_start_time_after_cutoff(
         assert result is False
 
 
-def test_is_task_eligible_for_upcoming_end_time_passed(
-    test_user_id: str,
-) -> None:
+def test_is_task_eligible_for_upcoming_end_time_passed() -> None:
     """Test task with end_time that has passed is not eligible."""
     time_window = value_objects.TimeWindow(
         start_time=datetime.time(8, 0),
         end_time=datetime.time(9, 0),
     )
     task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -225,10 +210,9 @@ def test_calculate_cutoff_time_crosses_midnight(test_date: datetime.date) -> Non
         assert result.minute == 0
 
 
-def test_filter_upcoming_tasks(test_user_id: str) -> None:
+def test_filter_upcoming_tasks() -> None:
     """Test filter_upcoming_tasks filters tasks correctly."""
     eligible_task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Eligible Task",
         status=value_objects.TaskStatus.READY,
@@ -239,7 +223,6 @@ def test_filter_upcoming_tasks(test_user_id: str) -> None:
         time_window=value_objects.TimeWindow(start_time=datetime.time(11, 0)),
     )
     ineligible_task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Ineligible Task",
         status=value_objects.TaskStatus.COMPLETE,
@@ -250,7 +233,6 @@ def test_filter_upcoming_tasks(test_user_id: str) -> None:
         time_window=value_objects.TimeWindow(start_time=datetime.time(11, 0)),
     )
     no_schedule_task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="No Schedule Task",
         status=value_objects.TaskStatus.READY,
@@ -269,10 +251,9 @@ def test_filter_upcoming_tasks(test_user_id: str) -> None:
         assert result[0].name == "Eligible Task"
 
 
-def test_filter_upcoming_tasks_cutoff_before_now(test_user_id: str) -> None:
+def test_filter_upcoming_tasks_cutoff_before_now() -> None:
     """Test filter_upcoming_tasks returns all tasks when cutoff is before now."""
     task = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Task",
         status=value_objects.TaskStatus.READY,

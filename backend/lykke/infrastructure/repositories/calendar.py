@@ -11,15 +11,12 @@ from lykke.infrastructure.repositories.base.utils import (
     filter_init_false_fields,
 )
 
-from .base import UserScopedBaseRepository
-
+from .base import BaseRepository
 
 CalendarQuery = value_objects.CalendarQuery
 
 
-class CalendarRepository(UserScopedBaseRepository[CalendarEntity, CalendarQuery]):
-    """User-scoped calendar repository."""
-
+class CalendarRepository(BaseRepository[CalendarEntity, CalendarQuery]):
     Object = CalendarEntity
     table = calendars_tbl
     QueryClass = CalendarQuery
@@ -38,7 +35,6 @@ class CalendarRepository(UserScopedBaseRepository[CalendarEntity, CalendarQuery]
         """Convert a Calendar entity to a database row dict."""
         row: dict[str, Any] = {
             "id": calendar.id,
-            "user_id": calendar.user_id,
             "name": calendar.name,
             "auth_token_id": calendar.auth_token_id,
             "platform_id": calendar.platform_id,

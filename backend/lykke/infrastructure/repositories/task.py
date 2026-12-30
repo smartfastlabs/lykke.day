@@ -13,10 +13,10 @@ from lykke.infrastructure.repositories.base.utils import (
 )
 from sqlalchemy.sql import Select
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuery]):
+class TaskRepository(BaseRepository[TaskEntity, value_objects.TaskQuery]):
     Object = TaskEntity
     table = tasks_tbl
     QueryClass = value_objects.TaskQuery
@@ -60,10 +60,9 @@ class TaskRepository(UserScopedBaseRepository[TaskEntity, value_objects.TaskQuer
 
         row: dict[str, Any] = {
             "id": task.id,
-            "user_id": task.user_id,
             "date": task.date,
             "day_id": task.day_id
-            or DayEntity.id_from_date_and_user(task.date, task.user_id),
+            or DayEntity.id_from_date(task.date),
             "scheduled_date": task.scheduled_date,
             "name": task.name,
             "status": get_enum_value(task.status),

@@ -22,13 +22,13 @@ from lykke.infrastructure.repositories import (
     RoutineDefinitionRepository,
     TimeBlockDefinitionRepository,
 )
-from tests.e2e.conftest import schedule_day_for_user
+from tests.e2e.conftest import schedule_day
 
 
 @pytest.mark.asyncio
 async def test_list_day_templates(authenticated_client):
     """Test listing day templates."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     response = client.post("/day-templates/", json={"limit": 50, "offset": 0})
 
@@ -47,7 +47,7 @@ async def test_list_day_templates(authenticated_client):
 @pytest.mark.asyncio
 async def test_get_day_template(authenticated_client):
     """Test getting a single day template by UUID."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     # First, list templates to get a UUID
     list_response = client.post("/day-templates/", json={"limit": 50, "offset": 0})
@@ -62,13 +62,12 @@ async def test_get_day_template(authenticated_client):
     data = response.json()
     assert data["id"] == template_id
     assert "slug" in data
-    assert "user_id" in data
 
 
 @pytest.mark.asyncio
 async def test_get_day_template_not_found(authenticated_client):
     """Test getting a non-existent day template returns 404."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     fake_id = uuid4()
     response = client.get(f"/day-templates/{fake_id}")
@@ -79,10 +78,9 @@ async def test_get_day_template_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_create_day_template(authenticated_client):
     """Test creating a new day template."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     template_data = {
-        "user_id": str(user.id),
         "slug": "test-template",
     }
 
@@ -91,17 +89,15 @@ async def test_create_day_template(authenticated_client):
     assert response.status_code == 200
     data = response.json()
     assert data["slug"] == "test-template"
-    assert data["user_id"] == str(user.id)
 
 
 @pytest.mark.asyncio
 async def test_update_day_template(authenticated_client):
     """Test updating an existing day template."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # First, create a template
     template_data = {
-        "user_id": str(user.id),
         "slug": "update-test",
     }
     create_response = client.post("/day-templates/create", json=template_data)
@@ -110,7 +106,6 @@ async def test_update_day_template(authenticated_client):
 
     # Update the template
     update_data = {
-        "user_id": str(user.id),
         "slug": "update-test",
         "icon": "test-icon",
     }
@@ -125,7 +120,7 @@ async def test_update_day_template(authenticated_client):
 @pytest.mark.asyncio
 async def test_schedule_day_copies_template_alarms(authenticated_client):
     """Test alarms from templates are copied when scheduling a day."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     list_response = client.post("/day-templates/", json={"limit": 50, "offset": 0})
     assert list_response.status_code == 200
@@ -150,11 +145,11 @@ async def test_schedule_day_copies_template_alarms(authenticated_client):
     )
     assert update_response.status_code == 200
 
-    target_date = get_current_date(user.settings.timezone)
-    await schedule_day_for_user(user.id, target_date)
+    target_date = get_current_date()
+    await schedule_day(target_date)
 
-    day_repo = DayRepository(user=user)
-    day_id = DayEntity.id_from_date_and_user(target_date, user.id)
+    day_repo = DayRepository()
+    day_id = DayEntity.id_from_date(target_date)
     scheduled_day = await day_repo.get(day_id)
 
     assert len(scheduled_day.alarms) == 1
@@ -171,11 +166,10 @@ async def test_schedule_day_copies_template_alarms(authenticated_client):
 @pytest.mark.asyncio
 async def test_update_day_template_not_found(authenticated_client):
     """Test updating a non-existent day template returns 404."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     fake_id = uuid4()
     update_data = {
-        "user_id": str(user.id),
         "slug": "does-not-exist",
     }
     response = client.put(f"/day-templates/{fake_id}", json=update_data)
@@ -186,11 +180,10 @@ async def test_update_day_template_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_delete_day_template(authenticated_client):
     """Test deleting a day template."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # First, create a template
     template_data = {
-        "user_id": str(user.id),
         "slug": "delete-test",
     }
     create_response = client.post("/day-templates/create", json=template_data)
@@ -210,7 +203,7 @@ async def test_delete_day_template(authenticated_client):
 @pytest.mark.asyncio
 async def test_delete_day_template_not_found(authenticated_client):
     """Test deleting a non-existent day template returns 404."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     fake_id = uuid4()
     response = client.delete(f"/day-templates/{fake_id}")
@@ -221,12 +214,11 @@ async def test_delete_day_template_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_list_day_templates_pagination(authenticated_client):
     """Test pagination parameters for listing day templates."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create multiple templates
     for i in range(3):
         template_data = {
-            "user_id": str(user.id),
             "slug": f"pagination-test-{i}",
         }
         client.post("/day-templates/create", json=template_data)
@@ -246,22 +238,20 @@ async def test_list_day_templates_pagination(authenticated_client):
 @pytest.mark.asyncio
 async def test_add_routine_definition_to_day_template(authenticated_client):
     """Test adding a routine definition to a day template."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a day template
-    day_template_repo = DayTemplateRepository(user=user)
+    day_template_repo = DayTemplateRepository()
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug="routine-test",
         routine_definition_ids=[],
     )
     day_template = await day_template_repo.put(day_template)
 
     # Create a routine definition
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -284,13 +274,12 @@ async def test_add_routine_definition_to_day_template(authenticated_client):
 @pytest.mark.asyncio
 async def test_add_duplicate_routine_definition_to_day_template(authenticated_client):
     """Test adding a duplicate routine definition to a day template returns error."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a day template with a routine definition already attached
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -299,9 +288,8 @@ async def test_add_duplicate_routine_definition_to_day_template(authenticated_cl
     )
     routine_definition = await routine_definition_repo.put(routine_definition)
 
-    day_template_repo = DayTemplateRepository(user=user)
+    day_template_repo = DayTemplateRepository()
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug="duplicate-test",
         routine_definition_ids=[routine_definition.id],
     )
@@ -319,13 +307,12 @@ async def test_add_duplicate_routine_definition_to_day_template(authenticated_cl
 @pytest.mark.asyncio
 async def test_remove_routine_definition_from_day_template(authenticated_client):
     """Test removing a routine definition from a day template."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a routine definition
-    routine_definition_repo = RoutineDefinitionRepository(user=user)
+    routine_definition_repo = RoutineDefinitionRepository()
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -335,9 +322,8 @@ async def test_remove_routine_definition_from_day_template(authenticated_client)
     routine_definition = await routine_definition_repo.put(routine_definition)
 
     # Create a day template with the routine definition attached
-    day_template_repo = DayTemplateRepository(user=user)
+    day_template_repo = DayTemplateRepository()
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug="remove-test",
         routine_definition_ids=[routine_definition.id],
     )
@@ -358,12 +344,11 @@ async def test_remove_nonexistent_routine_definition_from_day_template(
     authenticated_client,
 ):
     """Test removing a routine definition that doesn't exist from a day template returns error."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a day template without any routine definitions
-    day_template_repo = DayTemplateRepository(user=user)
+    day_template_repo = DayTemplateRepository()
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug="remove-nonexistent-test",
         routine_definition_ids=[],
     )
@@ -383,22 +368,20 @@ async def test_add_time_block_to_day_template_persists_to_database(
     authenticated_client,
 ):
     """Test that adding a time block to a day template persists to the database."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a day template
-    day_template_repo = DayTemplateRepository(user=user)
+    day_template_repo = DayTemplateRepository()
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug="time-block-test",
         time_blocks=[],
     )
     day_template = await day_template_repo.put(day_template)
 
     # Create a time block definition
-    time_block_def_repo = TimeBlockDefinitionRepository(user=user)
+    time_block_def_repo = TimeBlockDefinitionRepository()
     time_block_def = TimeBlockDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Morning Work",
         description="Focused work time",
         type=TimeBlockType.WORK,
@@ -436,13 +419,12 @@ async def test_remove_time_block_from_day_template_persists_to_database(
     authenticated_client,
 ):
     """Test that removing a time block from a day template persists to the database."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create a time block definition
-    time_block_def_repo = TimeBlockDefinitionRepository(user=user)
+    time_block_def_repo = TimeBlockDefinitionRepository()
     time_block_def = TimeBlockDefinitionEntity(
         id=uuid4(),
-        user_id=user.id,
         name="Afternoon Work",
         description="Afternoon focused work",
         type=TimeBlockType.WORK,
@@ -451,9 +433,8 @@ async def test_remove_time_block_from_day_template_persists_to_database(
     time_block_def = await time_block_def_repo.put(time_block_def)
 
     # Create a day template with a time block
-    day_template_repo = DayTemplateRepository(user=user)
+    day_template_repo = DayTemplateRepository()
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug="remove-time-block-test",
         time_blocks=[
             value_objects.DayTemplateTimeBlock(

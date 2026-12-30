@@ -16,13 +16,13 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class MessageRepository(
-    UserScopedBaseRepository[MessageEntity, value_objects.MessageQuery]
+    BaseRepository[MessageEntity, value_objects.MessageQuery]
 ):
-    """Repository for managing user-scoped Message entities."""
+    """Repository for managing Message entities."""
 
     Object = MessageEntity
     table = messages_tbl
@@ -43,12 +43,11 @@ class MessageRepository(
     @staticmethod
     def entity_to_row(message: MessageEntity) -> dict[str, Any]:
         """Convert a Message entity to a database row dict."""
-        day_id = message.day_id or DayEntity.id_from_date_and_user(
-            message.date, message.user_id
+        day_id = message.day_id or DayEntity.id_from_date(
+            message.date
         )
         return {
             "id": message.id,
-            "user_id": message.user_id,
             "date": message.date,
             "day_id": day_id,
             "role": message.role.value,

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from lykke.application.base_handler import BaseHandler
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 
 if TYPE_CHECKING:
     from lykke.application.handler_factory_protocols import (
@@ -15,8 +15,6 @@ if TYPE_CHECKING:
         GatewayFactoryProtocol,
         ReadOnlyRepositoryFactoryProtocol,
     )
-    from lykke.application.unit_of_work import ReadOnlyRepositories
-    from lykke.domain.entities.day_template import DayTemplateEntity
 
 # Query type and result type
 QueryT = TypeVar("QueryT", bound="Query")
@@ -46,7 +44,7 @@ class QueryHandler(ABC, Generic[QueryT, ResultT]):
             def __init__(self, ro_repos: ReadOnlyRepositories) -> None:
                 self._ro_repos = ro_repos
 
-            async def run(self, user: UserEntity, template_id: UUID) -> "DayTemplateEntity":
+            async def run(self, settings: Settings, template_id: UUID) -> "DayTemplateEntity":
                 return await self._ro_repos.day_template_ro_repo.get(template_id)
     """
 
@@ -75,14 +73,14 @@ class BaseQueryHandler(
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         command_factory: CommandHandlerFactoryProtocol | None = None,
         gateway_factory: GatewayFactoryProtocol | None = None,
         repository_factory: ReadOnlyRepositoryFactoryProtocol | None = None,
     ) -> None:
         """Initialize the query handler with its dependencies."""
         super().__init__(
-            user,
+            settings,
             command_factory=command_factory,
             gateway_factory=gateway_factory,
             repository_factory=repository_factory,

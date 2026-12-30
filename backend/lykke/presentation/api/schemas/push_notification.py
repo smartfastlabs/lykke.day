@@ -19,7 +19,6 @@ class ReferencedEntitySchema(BaseSchema):
 class PushNotificationSchema(BaseEntitySchema):
     """API schema for PushNotification entity."""
 
-    user_id: UUID
     push_subscription_ids: list[UUID] = Field(default_factory=list)
     content: str
     status: str

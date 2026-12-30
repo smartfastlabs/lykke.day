@@ -17,7 +17,6 @@ from lykke.application.gateways import (
 )
 from lykke.application.repositories import (
     AuthTokenRepositoryReadOnlyProtocol,
-    BotPersonalityRepositoryReadOnlyProtocol,
     BrainDumpRepositoryReadOnlyProtocol,
     CalendarEntryRepositoryReadOnlyProtocol,
     CalendarEntrySeriesRepositoryReadOnlyProtocol,
@@ -36,8 +35,8 @@ from lykke.application.repositories import (
     TaskRepositoryReadOnlyProtocol,
     TimeBlockDefinitionRepositoryReadOnlyProtocol,
     TriggerRepositoryReadOnlyProtocol,
-    UserCheckInRepositoryReadOnlyProtocol,
     UseCaseConfigRepositoryReadOnlyProtocol,
+    UserCheckInRepositoryReadOnlyProtocol,
 )
 from lykke.application.unit_of_work import (
     ReadOnlyRepositories,
@@ -55,6 +54,13 @@ class PreviewDayHandlerProtocol(Protocol):
     ) -> value_objects.DayContext:
         """Preview what a day would look like if scheduled."""
         ...
+
+
+class FakeSettingsRepository:
+    """Settings that were never changed."""
+
+    async def get(self) -> value_objects.Settings:
+        return value_objects.Settings()
 
 
 def create_repo_double(protocol_class: type | str) -> InstanceDouble:
@@ -191,7 +197,6 @@ def _protocol_to_string(protocol_class: type) -> str:
 def create_read_only_repos_double(
     *,
     auth_token_repo: InstanceDouble | None = None,
-    bot_personality_repo: InstanceDouble | None = None,
     brain_dump_repo: InstanceDouble | None = None,
     calendar_entry_repo: InstanceDouble | None = None,
     calendar_entry_series_repo: InstanceDouble | None = None,
@@ -227,9 +232,6 @@ def create_read_only_repos_double(
     # Set all repository properties
     repos_double.auth_token_ro_repo = auth_token_repo or create_repo_double(
         AuthTokenRepositoryReadOnlyProtocol
-    )
-    repos_double.bot_personality_ro_repo = bot_personality_repo or create_repo_double(
-        BotPersonalityRepositoryReadOnlyProtocol
     )
     repos_double.brain_dump_ro_repo = brain_dump_repo or create_repo_double(
         BrainDumpRepositoryReadOnlyProtocol
@@ -296,13 +298,13 @@ def create_read_only_repos_double(
     repos_double.user_check_in_ro_repo = user_check_in_repo or create_repo_double(
         UserCheckInRepositoryReadOnlyProtocol
     )
+    repos_double.settings_ro_repo = FakeSettingsRepository()
     return repos_double
 
 
 def create_uow_double(
     *,
     auth_token_repo: InstanceDouble | None = None,
-    bot_personality_repo: InstanceDouble | None = None,
     brain_dump_repo: InstanceDouble | None = None,
     calendar_entry_repo: InstanceDouble | None = None,
     calendar_entry_series_repo: InstanceDouble | None = None,
@@ -338,9 +340,6 @@ def create_uow_double(
     # Set all repository properties
     uow_double.auth_token_ro_repo = auth_token_repo or create_repo_double(
         AuthTokenRepositoryReadOnlyProtocol
-    )
-    uow_double.bot_personality_ro_repo = bot_personality_repo or create_repo_double(
-        BotPersonalityRepositoryReadOnlyProtocol
     )
     uow_double.brain_dump_ro_repo = brain_dump_repo or create_repo_double(
         BrainDumpRepositoryReadOnlyProtocol

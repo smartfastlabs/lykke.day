@@ -11,13 +11,13 @@ def test_commands_need_setup_first(database, capsys):
         assert "Run `make setup` first" in capsys.readouterr().err
 
 
-def test_setup_creates_one_owner_once(database, capsys):
+def test_setup_only_works_once(database, capsys):
     assert cli.main(["setup", "--name", "Sam"]) == 0
     assert "Password: " in capsys.readouterr().out
 
     assert cli.main(["setup", "--name", "Eve"]) == 1
     assert "already set up" in capsys.readouterr().err
-    assert read(database, "SELECT name FROM users") == [("Sam",)]
+    assert read(database, "SELECT data ->> 'name' FROM settings") == [("Sam",)]
 
     assert cli.main(["reset-password", "--yes"]) == 0
     assert cli.main(["devices"]) == 0

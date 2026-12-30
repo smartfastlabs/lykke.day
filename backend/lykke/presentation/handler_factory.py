@@ -11,7 +11,7 @@ from lykke.application.commands.calendar import (
     SyncAllCalendarsHandler,
     SyncCalendarHandler,
 )
-from lykke.application.commands.day import AddAlarmToDayHandler, UpdateDayHandler
+from lykke.application.commands.day import UpdateDayHandler
 from lykke.application.commands.day.reschedule_day import RescheduleDayHandler
 from lykke.application.commands.day.schedule_day import ScheduleDayHandler
 from lykke.application.commands.google import (
@@ -24,14 +24,9 @@ from lykke.application.commands.notifications import (
     MorningOverviewHandler,
     SmartNotificationHandler,
 )
+from lykke.application.commands.push_subscription import SendPushNotificationHandler
 from lykke.application.commands.user_check_in import (
     UserStatusUseCaseHandler,
-)
-from lykke.application.commands.push_subscription import SendPushNotificationHandler
-from lykke.application.commands.task import (
-    CreateAdhocTaskHandler,
-    DeleteTaskHandler,
-    RecordTaskActionHandler,
 )
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
 from lykke.application.gateways.google_sign_in_protocol import (
@@ -42,12 +37,8 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
 )
 from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
-from lykke.application.identity import CurrentUserAccessProtocol
 from lykke.application.queries import (
-    ComputeTaskRiskHandler,
-    GetDayContextHandler,
     GetLLMPromptContextHandler,
-    PreviewDayHandler,
     PreviewLLMSnapshotHandler,
 )
 from lykke.application.queries.base import BaseQueryHandler
@@ -57,7 +48,6 @@ from lykke.infrastructure.gateways import (
     InMemoryLockGateway,
     WebPushGateway,
 )
-from lykke.infrastructure.user_scoped import CurrentUserAccess
 
 if TYPE_CHECKING:
     from lykke.application.events.handlers import DomainEventHandler
@@ -67,7 +57,7 @@ if TYPE_CHECKING:
         ReadOnlyRepositoryFactory,
         UnitOfWorkFactory,
     )
-    from lykke.domain.entities import UserEntity
+    from lykke.domain.value_objects import Settings
 
 QueryHandlerT = TypeVar("QueryHandlerT", bound=BaseQueryHandler)
 CommandHandlerT = TypeVar("CommandHandlerT", bound=BaseCommandHandler)
@@ -89,7 +79,7 @@ def _default_llm_gateway_factory() -> LLMGatewayFactoryProtocol:
 
 def build_domain_event_handler(
     handler_class: type[DomainEventHandler],
-    user: UserEntity,
+    settings: Settings,
     repository_factory: ReadOnlyRepositoryFactory,
     uow_factory: UnitOfWorkFactory | None,
 ) -> DomainEventHandler:
@@ -97,13 +87,13 @@ def build_domain_event_handler(
     command_factory = None
     if uow_factory is not None:
         command_factory = CommandHandlerFactory(
-            user=user,
+            settings=settings,
             ro_repo_factory=repository_factory,
             uow_factory=uow_factory,
         )
 
     return handler_class(
-        user=user,
+        settings=settings,
         repository_factory=repository_factory,
         uow_factory=uow_factory,
         command_factory=command_factory,
@@ -119,7 +109,7 @@ def _build_get_llm_prompt_context_handler(
     factory: QueryHandlerFactory,
 ) -> GetLLMPromptContextHandler:
     return GetLLMPromptContextHandler(
-        user=factory.user,
+        settings=factory.settings,
         command_factory=factory,
         gateway_factory=factory.gateway_factory,
         repository_factory=factory.ro_repo_factory,
@@ -130,7 +120,7 @@ def _build_preview_llm_snapshot_handler(
     factory: QueryHandlerFactory,
 ) -> PreviewLLMSnapshotHandler:
     return PreviewLLMSnapshotHandler(
-        user=factory.user,
+        settings=factory.settings,
         command_factory=factory,
         gateway_factory=factory.gateway_factory,
         repository_factory=factory.ro_repo_factory,
@@ -149,15 +139,15 @@ class QueryHandlerFactory:
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         ro_repo_factory: ReadOnlyRepositoryFactory,
         ro_repos: ReadOnlyRepositories | None = None,
         gateway_factory: GatewayFactoryProtocol | None = None,
         registry: dict[type[BaseQueryHandler], QueryHandlerProvider] | None = None,
     ) -> None:
-        self.user = user
+        self.settings = settings
         self._ro_repo_factory = ro_repo_factory
-        self._ro_repos = ro_repos or ro_repo_factory.create(user)
+        self._ro_repos = ro_repos or ro_repo_factory.create()
         self._gateway_factory = gateway_factory
         self._registry = registry or DEFAULT_QUERY_HANDLER_REGISTRY
 
@@ -189,7 +179,7 @@ class QueryHandlerFactory:
         provider = self._registry.get(handler_type)
         if provider is None:
             return handler_type(
-                user=self.user,
+                settings=self.settings,
                 command_factory=self,
                 gateway_factory=self._gateway_factory,
                 repository_factory=self._ro_repo_factory,
@@ -204,7 +194,7 @@ def _build_schedule_day_handler(
     factory: CommandHandlerFactory,
 ) -> ScheduleDayHandler:
     return ScheduleDayHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -216,7 +206,7 @@ def _build_reschedule_day_handler(
     factory: CommandHandlerFactory,
 ) -> RescheduleDayHandler:
     return RescheduleDayHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -228,7 +218,7 @@ def _build_update_day_handler(
     factory: CommandHandlerFactory,
 ) -> UpdateDayHandler:
     return UpdateDayHandler(
-        user=factory.user,
+        settings=factory.settings,
         command_factory=factory,
         uow_factory=factory.uow_factory,
         gateway_factory=factory,
@@ -240,7 +230,7 @@ def _build_sync_calendar_handler(
     factory: CommandHandlerFactory,
 ) -> SyncCalendarHandler:
     return SyncCalendarHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -252,7 +242,7 @@ def _build_sync_all_calendars_handler(
     factory: CommandHandlerFactory,
 ) -> SyncAllCalendarsHandler:
     return SyncAllCalendarsHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -264,7 +254,7 @@ def _build_send_push_notification_handler(
     factory: CommandHandlerFactory,
 ) -> SendPushNotificationHandler:
     return SendPushNotificationHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -276,7 +266,7 @@ def _build_connect_google_handler(
     factory: CommandHandlerFactory,
 ) -> ConnectGoogleHandler:
     return ConnectGoogleHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -288,7 +278,7 @@ def _build_disconnect_google_handler(
     factory: CommandHandlerFactory,
 ) -> DisconnectGoogleHandler:
     return DisconnectGoogleHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -300,7 +290,7 @@ def _build_smart_notification_handler(
     factory: CommandHandlerFactory,
 ) -> SmartNotificationHandler:
     return SmartNotificationHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -312,7 +302,7 @@ def _build_calendar_entry_notification_handler(
     factory: CommandHandlerFactory,
 ) -> CalendarEntryNotificationHandler:
     return CalendarEntryNotificationHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -324,7 +314,7 @@ def _build_morning_overview_handler(
     factory: CommandHandlerFactory,
 ) -> MorningOverviewHandler:
     return MorningOverviewHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -336,7 +326,7 @@ def _build_user_status_use_case_handler(
     factory: CommandHandlerFactory,
 ) -> UserStatusUseCaseHandler:
     return UserStatusUseCaseHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -348,7 +338,7 @@ def _build_process_brain_dump_handler(
     factory: CommandHandlerFactory,
 ) -> ProcessBrainDumpHandler:
     return ProcessBrainDumpHandler(
-        user=factory.user,
+        settings=factory.settings,
         command_factory=factory,
         uow_factory=factory.uow_factory,
         gateway_factory=factory,
@@ -360,7 +350,7 @@ def _build_process_chat_message_handler(
     factory: CommandHandlerFactory,
 ) -> ProcessChatMessageHandler:
     return ProcessChatMessageHandler(
-        user=factory.user,
+        settings=factory.settings,
         uow_factory=factory.uow_factory,
         command_factory=factory,
         gateway_factory=factory,
@@ -394,7 +384,7 @@ class CommandHandlerFactory:
     def __init__(
         self,
         *,
-        user: UserEntity,
+        settings: Settings,
         ro_repo_factory: ReadOnlyRepositoryFactory,
         uow_factory: UnitOfWorkFactory,
         ro_repos: ReadOnlyRepositories | None = None,
@@ -408,12 +398,12 @@ class CommandHandlerFactory:
         ) = None,
         registry: dict[type[BaseCommandHandler], CommandHandlerProvider] | None = None,
     ) -> None:
-        self.user = user
+        self.settings = settings
         self._ro_repo_factory = ro_repo_factory
         self.uow_factory = uow_factory
-        self._ro_repos = ro_repos or ro_repo_factory.create(user)
+        self._ro_repos = ro_repos or ro_repo_factory.create()
         self.query_factory = query_factory or QueryHandlerFactory(
-            user=user,
+            settings=settings,
             ro_repo_factory=ro_repo_factory,
             ro_repos=self._ro_repos,
             gateway_factory=self,
@@ -439,6 +429,22 @@ class CommandHandlerFactory:
     @property
     def ro_repo_factory(self) -> ReadOnlyRepositoryFactory:
         return self._ro_repo_factory
+
+    @classmethod
+    async def load(
+        cls,
+        *,
+        ro_repo_factory: ReadOnlyRepositoryFactory,
+        uow_factory: UnitOfWorkFactory,
+    ) -> CommandHandlerFactory:
+        """Create a factory whose handlers have the current settings."""
+        ro_repos = ro_repo_factory.create()
+        return cls(
+            settings=await ro_repos.settings_ro_repo.get(),
+            ro_repo_factory=ro_repo_factory,
+            uow_factory=uow_factory,
+            ro_repos=ro_repos,
+        )
 
     @property
     def google_gateway(self) -> GoogleCalendarGatewayProtocol:
@@ -525,7 +531,7 @@ class CommandHandlerFactory:
         provider = self._registry.get(handler_type)
         if provider is None:
             return handler_type(
-                user=self.user,
+                settings=self.settings,
                 uow_factory=self.uow_factory,
                 command_factory=self,
                 gateway_factory=self,
@@ -547,5 +553,4 @@ class CommandHandlerFactory:
             LockGatewayProtocol: InMemoryLockGateway,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,
-            CurrentUserAccessProtocol: lambda: CurrentUserAccess(user=self.user),
         }.get(gateway_type)

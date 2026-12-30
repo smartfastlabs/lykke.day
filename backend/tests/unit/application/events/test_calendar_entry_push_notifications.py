@@ -18,7 +18,6 @@ from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntryEntity,
     PushSubscriptionEntity,
-    UserEntity,
 )
 from lykke.domain.events.base import DomainEvent
 from lykke.domain.events.calendar_entry_events import (
@@ -26,6 +25,7 @@ from lykke.domain.events.calendar_entry_events import (
     CalendarEntryDeletedEvent,
     CalendarEntryUpdatedEvent,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_push_subscription_repo_double,
@@ -34,9 +34,8 @@ from tests.support.dobles import (
     create_uow_factory_double,
 )
 
-USER = UserEntity(name="Test")
+USER = Settings(name="Test")
 SUBSCRIPTION = PushSubscriptionEntity(
-    user_id=USER.id,
     endpoint="https://example.com/push/entry",
     p256dh="p256dh",
     auth="auth",
@@ -47,8 +46,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -56,7 +54,6 @@ def _build_entry(
     attendance_status: value_objects.CalendarEntryAttendanceStatus | None = None,
 ) -> CalendarEntryEntity:
     return CalendarEntryEntity(
-        user_id=USER.id,
         name="Daily standup",
         calendar_id=uuid4(),
         platform_id="event-1",
@@ -71,7 +68,6 @@ def _build_entry(
 
 def _updated(entry_id: UUID, **changes: Any) -> CalendarEntryUpdatedEvent:
     return CalendarEntryUpdatedEvent(
-        user_id=USER.id,
         calendar_entry_id=entry_id,
         update_object=value_objects.CalendarEntryUpdateObject(**changes),
     )
@@ -97,7 +93,7 @@ async def _notifications_for(
     calendar_entry_repo = create_calendar_entry_repo_double()
     calendar_entry_repo.get = get_entry
     handler = CalendarEntryPushNotificationHandler(
-        user=USER,
+        settings=USER,
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
                 push_subscription_repo=push_subscription_repo,
@@ -114,7 +110,7 @@ async def _notifications_for(
 @pytest.mark.asyncio
 async def test_notifies_about_new_and_changed_entries() -> None:
     entry = _build_entry()
-    created = CalendarEntryCreatedEvent(user_id=USER.id, calendar_entry_id=entry.id)
+    created = CalendarEntryCreatedEvent(calendar_entry_id=entry.id)
 
     for event in (created, _updated(entry.id, name="Updated")):
         [command] = await _notifications_for(event, entry)
@@ -129,7 +125,7 @@ async def test_notifies_about_new_and_changed_entries() -> None:
 @pytest.mark.asyncio
 async def test_skips_without_subscriptions() -> None:
     entry = _build_entry()
-    event = CalendarEntryCreatedEvent(user_id=USER.id, calendar_entry_id=entry.id)
+    event = CalendarEntryCreatedEvent(calendar_entry_id=entry.id)
 
     assert await _notifications_for(event, entry, subscriptions=()) == []
 
@@ -155,7 +151,6 @@ async def test_skips_an_entry_that_is_being_marked_as_missed() -> None:
 @pytest.mark.asyncio
 async def test_uses_the_snapshot_of_a_deleted_entry() -> None:
     event = CalendarEntryDeletedEvent(
-        user_id=USER.id,
         calendar_entry_id=uuid4(),
         entry_snapshot={
             "id": "entry",
@@ -174,7 +169,7 @@ async def test_uses_the_snapshot_of_a_deleted_entry() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("entry", [RuntimeError("not found"), None])
 async def test_skips_an_entry_that_cannot_be_loaded(entry: Exception | None) -> None:
-    event = CalendarEntryCreatedEvent(user_id=USER.id, calendar_entry_id=uuid4())
+    event = CalendarEntryCreatedEvent(calendar_entry_id=uuid4())
 
     assert await _notifications_for(event, entry) == []
 
@@ -185,7 +180,7 @@ async def test_ignores_other_events() -> None:
     class _OtherEvent(DomainEvent):
         pass
 
-    assert await _notifications_for(_OtherEvent(user_id=USER.id), _build_entry()) == []
+    assert await _notifications_for(_OtherEvent(), _build_entry()) == []
 
 
 @pytest.mark.asyncio

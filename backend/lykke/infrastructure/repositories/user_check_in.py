@@ -12,11 +12,11 @@ from lykke.infrastructure.repositories.base.utils import (
     filter_init_false_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class UserCheckInRepository(
-    UserScopedBaseRepository[UserCheckInEntity, value_objects.UserCheckInQuery]
+    BaseRepository[UserCheckInEntity, value_objects.UserCheckInQuery]
 ):
     Object = UserCheckInEntity
     table = user_check_ins_tbl
@@ -27,7 +27,6 @@ class UserCheckInRepository(
         """Convert a UserCheckIn entity to a database row dict."""
         row: dict[str, Any] = {
             "id": entity.id,
-            "user_id": entity.user_id,
             "source": entity.source.value,
             "source_name": entity.source_name,
             "source_metadata": entity.source_metadata if entity.source_metadata else None,

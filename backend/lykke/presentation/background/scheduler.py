@@ -10,10 +10,7 @@ from loguru import logger
 
 from lykke.application.commands.base import Command
 from lykke.application.commands.calendar import SyncAllCalendarsCommand
-from lykke.application.commands.day import (
-    StartNewDayCommand,
-    TriggerAlarmsForUserCommand,
-)
+from lykke.application.commands.day import StartNewDayCommand, TriggerAlarmsCommand
 from lykke.application.commands.notifications import (
     CalendarEntryNotificationCommand,
     MorningOverviewCommand,
@@ -36,7 +33,7 @@ _NEW_DAY_AT = time(3, 5)
 
 @dataclass(frozen=True)
 class _Job:
-    """A command, and when to run it in the owner's own time."""
+    """A command, and when to run it in local time."""
 
     # Gets when the scheduler last looked.
     build: Callable[[datetime], Command]
@@ -50,7 +47,7 @@ def _every_minute(_now: time) -> bool:
 _JOBS = (
     # Each calendar knows when its turn is.
     _Job(lambda _: SyncAllCalendarsCommand(), _every_minute),
-    _Job(lambda _: TriggerAlarmsForUserCommand(), _every_minute),
+    _Job(lambda _: TriggerAlarmsCommand(), _every_minute),
     _Job(lambda since: EvaluateTimingStatusCommand(since=since), _every_minute),
     _Job(lambda _: CalendarEntryNotificationCommand(), _every_minute),
     _Job(lambda since: MorningOverviewCommand(since=since), _every_minute),
@@ -110,7 +107,7 @@ class Scheduler:
         handlers = await self._runner.get_handlers()
         if handlers is None:
             return False
-        timezone = ZoneInfo(handlers.user.settings.timezone or "UTC")
+        timezone = ZoneInfo(handlers.settings.timezone or "UTC")
 
         if since is not None:
             for command in find_due_commands(since, now, timezone):

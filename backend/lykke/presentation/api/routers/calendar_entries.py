@@ -14,7 +14,6 @@ from lykke.application.commands.calendar_entry import (
     UpdateCalendarEntryHandler,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.presentation.api.schemas import (
     CalendarEntryCreateSchema,
     CalendarEntrySchema,
@@ -23,7 +22,7 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_calendar_entry_to_schema
 
 from .dependencies.factories import create_command_handler
-from .dependencies.user import get_current_user
+from .dependencies.services import get_current_settings
 
 router = APIRouter()
 
@@ -31,7 +30,7 @@ router = APIRouter()
 @router.post("/", response_model=CalendarEntrySchema, status_code=201)
 async def create_calendar_entry(
     data: CalendarEntryCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     handler: Annotated[
         CreateCalendarEntryHandler,
         Depends(create_command_handler(CreateCalendarEntryHandler)),
@@ -47,7 +46,7 @@ async def create_calendar_entry(
         )
     )
     return map_calendar_entry_to_schema(
-        entry, user_timezone=user.settings.timezone
+        entry, user_timezone=settings.timezone
     )
 
 
@@ -59,7 +58,7 @@ async def delete_calendar_entry(
         Depends(create_command_handler(DeleteCalendarEntryHandler)),
     ],
 ) -> None:
-    """Delete a calendar entry (user-scoped)."""
+    """Delete a calendar entry."""
     await handler.handle(DeleteCalendarEntryCommand(calendar_entry_id=uuid))
 
 

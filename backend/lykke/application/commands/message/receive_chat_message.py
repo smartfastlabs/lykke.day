@@ -28,17 +28,15 @@ class ReceiveChatMessageHandler(
         """Store the message and emit domain events."""
         async with self.new_uow() as uow:
             message = MessageEntity(
-                user_id=self.user.id,
                 role=value_objects.MessageRole.USER,
                 type=value_objects.MessageType.CHAT_INBOUND,
                 content=command.content,
                 triggered_by="chat",
-                date=get_current_date(self.user.settings.timezone),
+                date=get_current_date(self.settings.timezone),
             )
             message.create()
             message.add_event(
                 MessageReceivedEvent(
-                    user_id=self.user.id,
                     message_id=message.id,
                     role=message.role.value,
                     content_preview=message.get_content_preview(),

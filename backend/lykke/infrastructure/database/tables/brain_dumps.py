@@ -1,6 +1,6 @@
 """Brain dumps table definition."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Index, String, Text, Uuid
+from sqlalchemy import JSON, Column, Index, String, Text, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -14,7 +14,6 @@ class BrainDump(HasDateMixin, Base):
     __tablename__ = "brain_dumps"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     text = Column(Text, nullable=False)
     status = Column(String, nullable=False)  # BrainDumpStatus enum as string
     type = Column(String, nullable=False)  # BrainDumpType enum as string
@@ -24,5 +23,4 @@ class BrainDump(HasDateMixin, Base):
     __table_args__ = (
         Index("idx_brain_dumps_date", "date"),
         Index("idx_brain_dumps_day_id", "day_id"),
-        Index("idx_brain_dumps_user_id", "user_id"),
     )

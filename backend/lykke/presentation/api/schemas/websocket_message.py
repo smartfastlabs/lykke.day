@@ -63,7 +63,6 @@ class WebSocketConnectionAckSchema(BaseSchema):
     """Server → Client: Connection established successfully."""
 
     type: Literal["connection_ack"] = "connection_ack"
-    user_id: UUID
 
 
 class WebSocketSyncRequestSchema(BaseSchema):

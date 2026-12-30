@@ -59,11 +59,11 @@ def _interval() -> timedelta:
 
 @asynccontextmanager
 async def _only_sync(
-    lock_gateway: LockGatewayProtocol, user_id: UUID, wait_seconds: float
+    lock_gateway: LockGatewayProtocol, wait_seconds: float
 ) -> AsyncIterator[None]:
     """Keep two syncs from reading and writing the same calendars at once."""
     async with lock_gateway.hold(
-        f"calendar-sync:{user_id}", wait_seconds=wait_seconds
+        "calendar-sync", wait_seconds=wait_seconds
     ) as acquired:
         if not acquired:
             raise ConflictError("Your calendars are still syncing. Try again soon.")
@@ -106,7 +106,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
         Raises:
             ConflictError: If another sync is running
         """
-        async with _only_sync(self.lock_gateway, self.user.id, command.wait_seconds):
+        async with _only_sync(self.lock_gateway, command.wait_seconds):
             return await self.sync(command.calendar_id, full=command.full)
 
     async def sync(self, calendar_id: UUID, *, full: bool) -> CalendarEntity:
@@ -581,7 +581,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                 calendar,
                 changes,
                 recurring_events,
-                user_timezone=self.user.settings.timezone,
+                user_timezone=self.settings.timezone,
             ),
             next_sync_token=changes.next_sync_token,
             full=full,
@@ -621,7 +621,7 @@ class SyncAllCalendarsHandler(
         Raises:
             ConflictError: If another sync is running
         """
-        async with _only_sync(self.lock_gateway, self.user.id, command.wait_seconds):
+        async with _only_sync(self.lock_gateway, command.wait_seconds):
             return await self._sync_due(command)
 
     async def _sync_due(self, command: SyncAllCalendarsCommand) -> list[CalendarEntity]:

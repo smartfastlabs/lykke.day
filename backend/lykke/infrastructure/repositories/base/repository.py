@@ -1,10 +1,5 @@
-"""Base repository implementation with user scoping.
+"""Base repository implementation."""
 
-All repositories are user-scoped: they require a UserEntity and filter all
-operations by that user's id.
-"""
-
-from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Any, ClassVar, Generic, TypeVar
 from uuid import UUID
@@ -15,10 +10,8 @@ from sqlalchemy.sql import Select
 
 from lykke.core.exceptions import BadRequestError, NotFoundError
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.domain.entities.base import BaseEntityObject
-from lykke.infrastructure.database import get_engine, get_write_engine
-from lykke.infrastructure.database.transaction import get_transaction_connection
+from lykke.infrastructure.database.transaction import open_connection
 from lykke.infrastructure.repositories.base.utils import (
     ensure_datetimes_utc,
     filter_init_false_fields,
@@ -29,11 +22,8 @@ ObjectType = TypeVar("ObjectType", bound=BaseEntityObject)
 QueryType = TypeVar("QueryType", bound=value_objects.BaseQuery)
 
 
-class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
+class BaseRepository(Generic[ObjectType, QueryType]):
     """Base repository with all CRUD operations using async SQLAlchemy Core.
-
-    All repositories are user-scoped: they require a UserEntity and filter all
-    operations by that user's id.
 
     Type parameters:
         ObjectType: The entity type this repository manages
@@ -45,30 +35,15 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         QueryClass: The query class for filtering.
         excluded_row_fields: Set of field names to exclude when converting row to entity.
             Useful for database-only fields like computed date columns.
-
-    Instance Attributes:
-        user: The user entity this repository is scoped to.
-        user_id: The user's id (used for filtering).
     """
 
     Object: type[ObjectType]
     table: "Table"  # type: ignore[name-defined]  # noqa: F821
     QueryClass: type[QueryType]
-    user: UserEntity
-    user_id: UUID
 
     # Fields to exclude when converting database row to entity
     # Override in subclasses for entity-specific exclusions (e.g., {"date"} for computed fields)
     excluded_row_fields: ClassVar[set[str]] = set()
-
-    def __init__(self, user: UserEntity) -> None:
-        """Initialize repository with required user scoping.
-
-        Args:
-            user: Required user entity. All queries will be filtered by this user.
-        """
-        self.user = user
-        self.user_id = user.id
 
     @classmethod
     def row_to_entity(cls, row: dict[str, Any]) -> ObjectType:
@@ -105,108 +80,17 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
 
         return cls.Object(**data)
 
-    @property
-    def _is_user_scoped(self) -> bool:
-        """Always True; all repositories are user-scoped."""
-        return True
-
-    @property
-    def _table_has_user_id(self) -> bool:
-        """Check if the table has a user_id column."""
-        return hasattr(self.table.c, "user_id")
-
-    def _apply_user_scope(self, stmt: Select[tuple]) -> Select[tuple]:
-        """Apply user scope filtering to a select statement.
-
-        Args:
-            stmt: The SQLAlchemy select statement to filter.
-
-        Returns:
-            The statement with user_id filtering applied (if applicable).
-        """
-        if self._is_user_scoped and self._table_has_user_id:
-            stmt = stmt.where(self.table.c.user_id == self.user_id)
-        return stmt
-
-    def _apply_user_scope_to_mutate(self, stmt: Any) -> Any:
-        """Apply user scope filtering to update/delete statements.
-
-        Args:
-            stmt: The SQLAlchemy update or delete statement to filter.
-
-        Returns:
-            The statement with user_id filtering applied (if applicable).
-        """
-        if self._is_user_scoped and self._table_has_user_id:
-            stmt = stmt.where(self.table.c.user_id == self.user_id)
-        return stmt
-
-    def _prepare_entity_for_save(self, obj: ObjectType) -> ObjectType:
-        """Prepare an entity for saving by setting user_id if scoped.
-
-        Args:
-            obj: The entity to prepare.
-
-        Returns:
-            The entity with user_id set (if applicable).
-        """
-        if self._is_user_scoped and hasattr(obj, "user_id"):
-            obj.user_id = self.user_id
-        return obj
-
-    def _prepare_row_for_save(self, row: dict[str, Any]) -> dict[str, Any]:
-        """Prepare a row dict for saving by ensuring user_id is set.
-
-        Args:
-            row: The row dictionary to prepare.
-
-        Returns:
-            The row with user_id set (if applicable).
-        """
-        if self._is_user_scoped and self._table_has_user_id and "user_id" not in row:
-            row["user_id"] = self.user_id
-        return row
-
     def _strip_pagination(self, query: QueryType) -> QueryType:
         """Return a copy of the query with pagination removed."""
         return replace(query, limit=None, offset=None)
 
-    @asynccontextmanager
-    async def _get_connection(self, for_write: bool = False):  # type: ignore[no-untyped-def]
-        """Get a database connection, reusing active transaction if available.
-
-        Args:
-            for_write: If True, begin a transaction if no active transaction exists.
-                       If False, use a read-only connection.
-
-        Yields:
-            A database connection.
-        """
-        # Check if there's an active transaction
-        active_conn = get_transaction_connection()
-        if active_conn is not None:
-            # Reuse the active transaction connection
-            yield active_conn
-            return
-
-        # No active transaction - create a new connection
-        if for_write:
-            # For write operations, begin a transaction
-            async with get_write_engine().begin() as conn:
-                yield conn
-        else:
-            # For read operations, use a regular connection
-            async with get_engine().connect() as conn:
-                yield conn
+    # Joins the unit of work that is running, if there is one.
+    _get_connection = staticmethod(open_connection)
 
     async def get(self, key: UUID) -> ObjectType:
-        """Get an object by id.
-
-        If this repository is user-scoped, the query will also filter by user_id.
-        """
+        """Get an object by id."""
         async with self._get_connection(for_write=False) as conn:
             stmt = select(self.table).where(self.table.c.id == key)
-            stmt = self._apply_user_scope(stmt)
 
             result = await conn.execute(stmt)
             row = result.mappings().first()
@@ -219,13 +103,9 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
     def build_query(self, query: QueryType) -> Select[tuple]:
         """Build a SQLAlchemy Core select statement from a query object.
 
-        Automatically applies user scoping if this repository is user-scoped.
         Subclasses can override this to add custom filtering logic.
         """
         stmt: Select[tuple] = select(self.table)
-
-        # Apply user scope first to ensure proper isolation
-        stmt = self._apply_user_scope(stmt)
 
         if query.limit is not None:
             stmt = stmt.limit(query.limit)
@@ -324,13 +204,9 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         )
 
     async def all(self) -> list[ObjectType]:
-        """Get all objects.
-
-        If this repository is user-scoped, only returns objects for the user.
-        """
+        """Get all objects."""
         async with self._get_connection(for_write=False) as conn:
             stmt = select(self.table)
-            stmt = self._apply_user_scope(stmt)
 
             result = await conn.execute(stmt)
             rows = result.mappings().all()
@@ -338,14 +214,9 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
             return [type(self).row_to_entity(dict(row)) for row in rows]
 
     async def put(self, obj: ObjectType) -> ObjectType:
-        """Save or update an object.
-
-        If this repository is user-scoped, ensures user_id is set on the entity.
-        """
+        """Save or update an object."""
         # Prepare entity and row for save
-        obj = self._prepare_entity_for_save(obj)
         row = type(self).entity_to_row(obj)  # type: ignore[attr-defined]
-        row = self._prepare_row_for_save(row)
 
         async with self._get_connection(for_write=True) as conn:
             insert_stmt = insert(self.table).values(**row)
@@ -364,12 +235,8 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         """Insert an object, raising if it already exists.
 
         This is the strict counterpart to `put()`, which is implemented as an upsert.
-
-        If this repository is user-scoped, ensures user_id is set on the entity.
         """
-        obj = self._prepare_entity_for_save(obj)
         row = type(self).entity_to_row(obj)  # type: ignore[attr-defined]
-        row = self._prepare_row_for_save(row)
 
         async with self._get_connection(for_write=True) as conn:
             insert_stmt = (
@@ -390,16 +257,12 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
     async def insert_many(self, *objs: ObjectType) -> list[ObjectType]:
         """Insert multiple objects in a single transaction.
 
-        If this repository is user-scoped, ensures user_id is set on all entities.
         Note: For better performance, consider batching large numbers of objects.
         """
         if not objs:
             return []
 
-        # Prepare all entities and rows
-        prepared_objs = [self._prepare_entity_for_save(obj) for obj in objs]
-        rows = [type(self).entity_to_row(obj) for obj in prepared_objs]  # type: ignore[attr-defined]
-        rows = [self._prepare_row_for_save(row) for row in rows]
+        rows = [type(self).entity_to_row(obj) for obj in objs]  # type: ignore[attr-defined]
 
         async with self._get_connection(for_write=True) as conn:
             # Insert all rows
@@ -408,7 +271,7 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
                 await conn.execute(insert_stmt)
 
         # Return the objects (they should now have persisted data)
-        return list(prepared_objs)
+        return list(objs)
 
     async def apply_updates(
         self,
@@ -417,7 +280,6 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
     ) -> ObjectType:
         """Apply partial updates to an object identified by id.
 
-        If this repository is user-scoped, the update is filtered by user_id.
 
         Args:
             key: The id of the object to update
@@ -433,7 +295,6 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         async with self._get_connection(for_write=True) as conn:
             # Build update statement with user scope
             stmt = self.table.update().values(**updates).where(self.table.c.id == key)
-            stmt = self._apply_user_scope_to_mutate(stmt)
 
             # Execute update
             await conn.execute(stmt)
@@ -460,9 +321,6 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
             if where_clause is not None:
                 stmt = stmt.where(where_clause)
 
-            # Explicitly apply user scope to ensure proper filtering
-            stmt = self._apply_user_scope_to_mutate(stmt)
-
             await conn.execute(stmt)
 
     async def delete_one(self, query: QueryType) -> None:
@@ -474,10 +332,7 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
         await self.delete(obj)
 
     async def delete(self, key: UUID | ObjectType) -> None:
-        """Delete an object by id or by object.
-
-        If this repository is user-scoped, the delete is filtered by user_id.
-        """
+        """Delete an object by id or by object."""
         # Handle both key (UUID) and object deletion
         obj_id = key if isinstance(key, UUID) else key.id
 
@@ -487,7 +342,6 @@ class UserScopedBaseRepository(Generic[ObjectType, QueryType]):
                 .where(self.table.c.id == obj_id)
                 .returning(self.table.c.id)
             )
-            stmt = self._apply_user_scope_to_mutate(stmt)
             result = await conn.execute(stmt)
             deleted_id = result.scalar_one_or_none()
             if deleted_id is None:

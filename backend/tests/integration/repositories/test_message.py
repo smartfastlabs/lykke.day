@@ -11,11 +11,10 @@ from lykke.domain.entities import MessageEntity
 
 
 @pytest.mark.asyncio
-async def test_get(message_repo, test_user):
+async def test_get(message_repo):
     """Test getting a message by ID."""
     message = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.USER,
         content="Hello!",
     )
@@ -24,7 +23,6 @@ async def test_get(message_repo, test_user):
     result = await message_repo.get(message.id)
 
     assert result.id == message.id
-    assert result.user_id == test_user.id
     assert result.role == value_objects.MessageRole.USER
     assert result.content == "Hello!"
 
@@ -37,11 +35,10 @@ async def test_get_not_found(message_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(message_repo, test_user):
+async def test_put(message_repo):
     """Test creating a new message."""
     message = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.ASSISTANT,
         type=value_objects.MessageType.UNKNOWN,
         content="Hello! How can I help you today?",
@@ -51,7 +48,6 @@ async def test_put(message_repo, test_user):
     result = await message_repo.put(message)
 
     assert result.id == message.id
-    assert result.user_id == test_user.id
     assert result.role == value_objects.MessageRole.ASSISTANT
     assert result.type == value_objects.MessageType.UNKNOWN
     assert result.content == message.content
@@ -59,23 +55,20 @@ async def test_put(message_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_search_by_role(message_repo, test_user):
+async def test_search_by_role(message_repo):
     """Test searching messages by role."""
     message1 = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.USER,
         content="User message",
     )
     message2 = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.ASSISTANT,
         content="Assistant message",
     )
     message3 = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.SYSTEM,
         content="System message",
     )
@@ -92,11 +85,10 @@ async def test_search_by_role(message_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_entity_to_row_and_back(message_repo, test_user):
+async def test_entity_to_row_and_back(message_repo):
     """Test round-trip conversion: entity -> row -> entity."""
     original = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.ASSISTANT,
         type=value_objects.MessageType.CHAT_OUTBOUND,
         content="This is a test message with some content.",
@@ -122,7 +114,6 @@ async def test_entity_to_row_and_back(message_repo, test_user):
     row = message_repo.entity_to_row(original)
 
     assert row["id"] == original.id
-    assert row["user_id"] == test_user.id
     assert row["role"] == "assistant"
     assert row["type"] == "CHAT_OUTBOUND"
     assert row["content"] == original.content
@@ -132,7 +123,6 @@ async def test_entity_to_row_and_back(message_repo, test_user):
     restored = message_repo.row_to_entity(row)
 
     assert restored.id == original.id
-    assert restored.user_id == original.user_id
     assert restored.role == original.role
     assert restored.type == original.type
     assert restored.content == original.content
@@ -145,11 +135,10 @@ async def test_entity_to_row_and_back(message_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_empty_meta_handling(message_repo, test_user):
+async def test_empty_meta_handling(message_repo):
     """Test that empty meta is properly handled."""
     message = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.USER,
         content="Test message",
         meta={},
@@ -161,25 +150,22 @@ async def test_empty_meta_handling(message_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_order_by_created_at(message_repo, test_user):
+async def test_order_by_created_at(message_repo):
     """Test that messages are ordered by created_at."""
     message1 = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.USER,
         content="First message",
         created_at=datetime(2025, 1, 1, 10, 0, 0, tzinfo=UTC),
     )
     message2 = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.ASSISTANT,
         content="Second message",
         created_at=datetime(2025, 1, 1, 10, 1, 0, tzinfo=UTC),
     )
     message3 = MessageEntity(
         id=uuid4(),
-        user_id=test_user.id,
         role=value_objects.MessageRole.USER,
         content="Third message",
         created_at=datetime(2025, 1, 1, 10, 2, 0, tzinfo=UTC),

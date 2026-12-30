@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
 from lykke.domain.value_objects.day import AlarmStatus, AlarmType
 from lykke.domain.value_objects.update import DayUpdateObject
 
@@ -153,7 +154,6 @@ class BrainDumpTypeChangedEvent(DomainEvent):
 class BrainDumpLLMRunRecordedEvent(DomainEvent):
     """Event raised when an LLM run result is stored for a brain dump."""
 
-    user_id: UUID
     day_id: UUID
     date: dt_date
     item_id: UUID

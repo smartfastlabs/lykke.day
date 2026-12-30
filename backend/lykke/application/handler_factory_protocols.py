@@ -12,7 +12,7 @@ from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 
 if TYPE_CHECKING:
     from lykke.application.unit_of_work import ReadOnlyRepositories
-    from lykke.domain.entities import UserEntity
+
 
 class BaseFactory(Protocol):
     """Base protocol for dependency factories."""
@@ -25,10 +25,10 @@ class BaseFactory(Protocol):
 
 
 class ReadOnlyRepositoryFactoryProtocol(Protocol):
-    """Protocol for constructing user-scoped read-only repositories."""
+    """Protocol for constructing read-only repositories."""
 
-    def create(self, user: UserEntity) -> ReadOnlyRepositories:
-        """Return read-only repositories for the given user."""
+    def create(self) -> ReadOnlyRepositories:
+        """Return read-only repositories."""
 
 
 class CommandHandlerFactoryProtocol(BaseFactory, Protocol):

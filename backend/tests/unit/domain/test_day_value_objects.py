@@ -59,10 +59,9 @@ def test_day_mode_values(mode: DayMode, expected_value: str) -> None:
     assert mode.value == expected_value
 
 
-def test_day_context_creation(test_user_id: str) -> None:
+def test_day_context_creation() -> None:
     """Test DayContext can be created with a day."""
     day = DayEntity(
-        user_id=test_user_id,
         date=datetime.date(2025, 11, 27),
         status=DayStatus.UNSCHEDULED,
     )
@@ -78,9 +77,7 @@ def test_day_context_creation(test_user_id: str) -> None:
 
 def test_day_context_defaults() -> None:
     """Test DayContext has default empty lists."""
-    test_user_id = uuid4()
     day = DayEntity(
-        user_id=test_user_id,
         date=datetime.date(2025, 11, 27),
         status=DayStatus.UNSCHEDULED,
     )

@@ -1,4 +1,4 @@
-"""Endpoints for retrieving the current authenticated user."""
+"""Endpoints for today, tomorrow and chatting with the assistant."""
 
 import asyncio
 from datetime import UTC, datetime as dt_datetime, time as dt_time
@@ -16,7 +16,6 @@ from lykke.application.commands.brain_dump import (
     UpdateBrainDumpStatusCommand,
     UpdateBrainDumpStatusHandler,
 )
-from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.commands.day import (
     AddAlarmToDayCommand,
     AddAlarmToDayHandler,
@@ -35,7 +34,6 @@ from lykke.application.commands.message import (
     ReceiveChatMessageCommand,
     ReceiveChatMessageHandler,
 )
-from lykke.application.commands.user import UpdateUserCommand, UpdateUserHandler
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.application.llm import render_general_system_prompt
 from lykke.application.queries import GetDayContextHandler, GetDayContextQuery
@@ -51,8 +49,7 @@ from lykke.core.utils.dates import (
     get_tomorrows_date,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
-from lykke.domain.value_objects import UserUpdateObject
+from lykke.domain.entities import DeviceSessionEntity
 from lykke.presentation.api.schemas import (
     AlarmSchema,
     BasePersonalitySchema,
@@ -61,14 +58,8 @@ from lykke.presentation.api.schemas import (
     DaySchema,
     RoutineSchema,
     TaskSchema,
-    UserSchema,
-    UserUpdateSchema,
 )
 from lykke.presentation.api.schemas.admin import DomainEventSchema
-from lykke.presentation.api.schemas.message import (
-    MessageSchema,
-    SendMessageRequestSchema,
-)
 from lykke.presentation.api.schemas.mappers import (
     map_alarm_to_schema,
     map_brain_dump_to_schema,
@@ -77,19 +68,21 @@ from lykke.presentation.api.schemas.mappers import (
     map_message_to_schema,
     map_routine_to_schema,
     map_task_to_schema,
-    map_user_to_schema,
+)
+from lykke.presentation.api.schemas.message import (
+    MessageSchema,
+    SendMessageRequestSchema,
+)
+
+from .dependencies.device import (
+    authenticate_device,
+    close_when_signed_out,
 )
 from .dependencies.factories import (
     create_command_handler,
     create_query_handler,
-    create_query_handler,
 )
-from .dependencies.services import get_pubsub_gateway
-from .dependencies.user import (
-    authenticate_device,
-    close_when_signed_out,
-    get_current_user,
-)
+from .dependencies.services import get_current_settings, get_pubsub_gateway
 
 router = APIRouter()
 
@@ -121,18 +114,10 @@ def _build_domain_event_payload(message: dict[str, Any]) -> DomainEventSchema | 
     )
 
 
-@router.get("", response_model=UserSchema)
-async def get_current_user_profile(
-    user: Annotated[UserEntity, Depends(get_current_user)],
-) -> UserSchema:
-    """Return the currently authenticated user."""
-    return map_user_to_schema(user)
-
-
 @router.websocket("/admin/domain-events")
 async def domain_events_stream(
     websocket: WebSocket,
-    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
+    device: Annotated[DeviceSessionEntity, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     device_handler: Annotated[
         GetDeviceHandler, Depends(create_query_handler(GetDeviceHandler))
@@ -141,7 +126,7 @@ async def domain_events_stream(
     """WebSocket endpoint for real-time domain events for the current user."""
     await websocket.accept()
     signed_out = asyncio.create_task(
-        close_when_signed_out(websocket, device.session_id, device_handler)
+        close_when_signed_out(websocket, device.id, device_handler)
     )
     try:
         async with pubsub_gateway.subscribe("domain-events") as subscription:
@@ -158,7 +143,7 @@ async def domain_events_stream(
                         }
                     )
     except WebSocketDisconnect:
-        logger.info(f"Domain events WebSocket disconnected for user {device.user.id}")
+        logger.info("Domain events WebSocket disconnected")
     except Exception as exc:
         logger.error(f"Domain events WebSocket error: {exc}")
         try:
@@ -170,28 +155,6 @@ async def domain_events_stream(
             pass
     finally:
         signed_out.cancel()
-
-
-@router.put("", response_model=UserSchema)
-async def update_current_user_profile(
-    update_data: UserUpdateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
-    handler: Annotated[UpdateUserHandler, Depends(create_command_handler(UpdateUserHandler))],
-) -> UserSchema:
-    """Update the current authenticated user."""
-    settings_update = None
-    if update_data.settings is not None:
-        provided_settings = update_data.settings.model_dump(exclude_unset=True)
-        settings_update = value_objects.UserSettingUpdate.from_dict(provided_settings)
-
-    update_object = UserUpdateObject(
-        name=update_data.name,
-        settings_update=settings_update,
-    )
-    updated_user = await handler.handle(
-        UpdateUserCommand(update_data=update_object)
-    )
-    return map_user_to_schema(updated_user)
 
 
 @router.get("/base-personalities", response_model=list[BasePersonalitySchema])
@@ -208,10 +171,10 @@ async def list_base_personalities(
 
 @router.get("/llm/system-prompt-preview", response_model=dict[str, str])
 async def get_general_llm_system_prompt_preview(
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> dict[str, str]:
     """Return the general LLM system prompt preview."""
-    return {"rendered_prompt": render_general_system_prompt(user=user)}
+    return {"rendered_prompt": render_general_system_prompt(settings=settings)}
 
 
 # ============================================================================
@@ -246,13 +209,13 @@ async def _get_tomorrow_context(
 async def ensure_tomorrow_scheduled(
     get_context_handler: Annotated[GetDayContextHandler, Depends(create_query_handler(GetDayContextHandler))],
     schedule_handler: Annotated[ScheduleDayHandler, Depends(create_command_handler(ScheduleDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> DaySchema:
     """Ensure tomorrow exists and is scheduled. Returns the Day."""
     context = await _get_or_schedule_tomorrow_context(
         get_context_handler=get_context_handler,
         schedule_handler=schedule_handler,
-        user_timezone=user.settings.timezone,
+        user_timezone=settings.timezone,
     )
     return map_day_to_schema(context.day)
 
@@ -260,10 +223,10 @@ async def ensure_tomorrow_scheduled(
 @router.put("/tomorrow/reschedule", response_model=DaySchema)
 async def reschedule_tomorrow(
     handler: Annotated[RescheduleDayHandler, Depends(create_command_handler(RescheduleDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> DaySchema:
     """Reschedule tomorrow by cleaning up and recreating all non-adhoc tasks."""
-    tomorrow = get_tomorrows_date(user.settings.timezone)
+    tomorrow = get_tomorrows_date(settings.timezone)
     context = await handler.handle(RescheduleDayCommand(date=tomorrow))
     return map_day_to_schema(context.day)
 
@@ -271,12 +234,12 @@ async def reschedule_tomorrow(
 @router.get("/tomorrow/day", response_model=DaySchema)
 async def get_tomorrow_day(
     get_context_handler: Annotated[GetDayContextHandler, Depends(create_query_handler(GetDayContextHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> DaySchema:
     """Get tomorrow's Day (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=user.settings.timezone,
+        user_timezone=settings.timezone,
     )
     return map_day_to_schema(context.day)
 
@@ -284,15 +247,15 @@ async def get_tomorrow_day(
 @router.get("/tomorrow/calendar-entries", response_model=list[CalendarEntrySchema])
 async def get_tomorrow_calendar_entries(
     get_context_handler: Annotated[GetDayContextHandler, Depends(create_query_handler(GetDayContextHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[CalendarEntrySchema]:
     """Get tomorrow's calendar entries (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=user.settings.timezone,
+        user_timezone=settings.timezone,
     )
     return [
-        map_calendar_entry_to_schema(entry, user_timezone=user.settings.timezone)
+        map_calendar_entry_to_schema(entry, user_timezone=settings.timezone)
         for entry in context.calendar_entries
     ]
 
@@ -300,17 +263,17 @@ async def get_tomorrow_calendar_entries(
 @router.get("/tomorrow/tasks", response_model=list[TaskSchema])
 async def get_tomorrow_tasks(
     get_context_handler: Annotated[GetDayContextHandler, Depends(create_query_handler(GetDayContextHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[TaskSchema]:
     """Get tomorrow's tasks (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=user.settings.timezone,
+        user_timezone=settings.timezone,
     )
-    current_time = get_current_datetime_in_timezone(user.settings.timezone)
+    current_time = get_current_datetime_in_timezone(settings.timezone)
     return [
         map_task_to_schema(
-            task, current_time=current_time, user_timezone=user.settings.timezone
+            task, current_time=current_time, user_timezone=settings.timezone
         )
         for task in context.tasks
     ]
@@ -319,20 +282,20 @@ async def get_tomorrow_tasks(
 @router.get("/tomorrow/routines", response_model=list[RoutineSchema])
 async def get_tomorrow_routines(
     get_context_handler: Annotated[GetDayContextHandler, Depends(create_query_handler(GetDayContextHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[RoutineSchema]:
     """Get tomorrow's routines (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=user.settings.timezone,
+        user_timezone=settings.timezone,
     )
-    current_time = get_current_datetime_in_timezone(user.settings.timezone)
+    current_time = get_current_datetime_in_timezone(settings.timezone)
     return [
         map_routine_to_schema(
             routine,
             tasks=context.tasks,
             current_time=current_time,
-            user_timezone=user.settings.timezone,
+            user_timezone=settings.timezone,
         )
         for routine in context.routines
     ]
@@ -347,13 +310,13 @@ async def get_tomorrow_routines(
 async def add_alarm_to_today(
     time: dt_time,
     handler: Annotated[AddAlarmToDayHandler, Depends(create_command_handler(AddAlarmToDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     name: str | None = None,
     alarm_type: value_objects.AlarmType = value_objects.AlarmType.URL,
     url: str = "",
 ) -> AlarmSchema:
     """Add an alarm to today."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     alarm = await handler.handle(
         AddAlarmToDayCommand(
             date=date,
@@ -375,13 +338,13 @@ async def add_alarm_to_today(
 async def add_alarm_to_tomorrow(
     time: dt_time,
     handler: Annotated[AddAlarmToDayHandler, Depends(create_command_handler(AddAlarmToDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     name: str | None = None,
     alarm_type: value_objects.AlarmType = value_objects.AlarmType.URL,
     url: str = "",
 ) -> AlarmSchema:
     """Add an alarm to tomorrow."""
-    date = get_tomorrows_date(user.settings.timezone)
+    date = get_tomorrows_date(settings.timezone)
     alarm = await handler.handle(
         AddAlarmToDayCommand(
             date=date,
@@ -399,12 +362,12 @@ async def remove_alarm_from_tomorrow(
     name: str,
     time: dt_time,
     handler: Annotated[RemoveAlarmFromDayHandler, Depends(create_command_handler(RemoveAlarmFromDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     alarm_type: value_objects.AlarmType | None = None,
     url: str | None = None,
 ) -> AlarmSchema:
     """Remove an alarm from tomorrow."""
-    date = get_tomorrows_date(user.settings.timezone)
+    date = get_tomorrows_date(settings.timezone)
     alarm = await handler.handle(
         RemoveAlarmFromDayCommand(
             date=date,
@@ -422,11 +385,11 @@ async def update_alarm_status_for_tomorrow(
     alarm_id: UUID,
     status: value_objects.AlarmStatus,
     handler: Annotated[UpdateAlarmStatusHandler, Depends(create_command_handler(UpdateAlarmStatusHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     snoozed_until: dt_datetime | None = None,
 ) -> AlarmSchema:
     """Update an alarm's status for tomorrow."""
-    date = get_tomorrows_date(user.settings.timezone)
+    date = get_tomorrows_date(settings.timezone)
     alarm = await handler.handle(
         UpdateAlarmStatusCommand(
             date=date,
@@ -443,12 +406,12 @@ async def remove_alarm_from_today(
     name: str,
     time: dt_time,
     handler: Annotated[RemoveAlarmFromDayHandler, Depends(create_command_handler(RemoveAlarmFromDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     alarm_type: value_objects.AlarmType | None = None,
     url: str | None = None,
 ) -> AlarmSchema:
     """Remove an alarm from today."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     alarm = await handler.handle(
         RemoveAlarmFromDayCommand(
             date=date,
@@ -466,11 +429,11 @@ async def update_alarm_status_for_today(
     alarm_id: UUID,
     status: value_objects.AlarmStatus,
     handler: Annotated[UpdateAlarmStatusHandler, Depends(create_command_handler(UpdateAlarmStatusHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     snoozed_until: dt_datetime | None = None,
 ) -> AlarmSchema:
     """Update an alarm's status for today."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     alarm = await handler.handle(
         UpdateAlarmStatusCommand(
             date=date,
@@ -491,10 +454,10 @@ async def update_alarm_status_for_today(
 async def add_brain_dump_to_today(
     text: str,
     handler: Annotated[CreateBrainDumpHandler, Depends(create_command_handler(CreateBrainDumpHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> BrainDumpSchema:
     """Add a brain dump to today."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     item = await handler.handle(CreateBrainDumpCommand(date=date, text=text))
     return map_brain_dump_to_schema(item)
 
@@ -504,10 +467,10 @@ async def update_brain_dump_status(
     item_id: UUID,
     status: value_objects.BrainDumpStatus,
     handler: Annotated[UpdateBrainDumpStatusHandler, Depends(create_command_handler(UpdateBrainDumpStatusHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> BrainDumpSchema:
     """Update a brain dump's status for today."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     item = await handler.handle(
         UpdateBrainDumpStatusCommand(date=date, item_id=item_id, status=status)
     )
@@ -518,10 +481,10 @@ async def update_brain_dump_status(
 async def remove_brain_dump_from_today(
     item_id: UUID,
     handler: Annotated[DeleteBrainDumpHandler, Depends(create_command_handler(DeleteBrainDumpHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> BrainDumpSchema:
     """Remove a brain dump from today."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     item = await handler.handle(DeleteBrainDumpCommand(date=date, item_id=item_id))
     return map_brain_dump_to_schema(item)
 
@@ -553,10 +516,10 @@ async def send_message(
 async def add_routine_to_today(
     routine_definition_id: UUID,
     handler: Annotated[AddRoutineDefinitionToDayHandler, Depends(create_command_handler(AddRoutineDefinitionToDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[TaskSchema]:
     """Add a routine's tasks to today (creates today's routine if needed)."""
-    date = get_current_date(user.settings.timezone)
+    date = get_current_date(settings.timezone)
     tasks = await handler.handle(
         AddRoutineDefinitionToDayCommand(
             date=date,
@@ -570,10 +533,10 @@ async def add_routine_to_today(
 async def add_routine_to_tomorrow(
     routine_definition_id: UUID,
     handler: Annotated[AddRoutineDefinitionToDayHandler, Depends(create_command_handler(AddRoutineDefinitionToDayHandler))],
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[TaskSchema]:
     """Add a routine's tasks to tomorrow (creates tomorrow's routine if needed)."""
-    date = get_tomorrows_date(user.settings.timezone)
+    date = get_tomorrows_date(settings.timezone)
     tasks = await handler.handle(
         AddRoutineDefinitionToDayCommand(
             date=date,

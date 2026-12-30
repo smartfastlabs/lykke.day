@@ -1,6 +1,6 @@
 """Factoids table definition."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Column, Index, Integer, String, Text, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -13,7 +13,6 @@ class Factoid(Base):
     __tablename__ = "factoids"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     factoid_type = Column(String, nullable=False)  # FactoidType enum as string
     criticality = Column(String, nullable=False)  # FactoidCriticality enum as string
     content = Column(Text, nullable=False)  # Factoid content
@@ -32,8 +31,6 @@ class Factoid(Base):
     created_at = Column(UtcDateTime, nullable=False)
 
     __table_args__ = (
-        Index("idx_factoids_user_id", "user_id"),
         Index("idx_factoids_criticality", "criticality"),
         Index("idx_factoids_factoid_type", "factoid_type"),
-        Index("idx_factoids_user_criticality", "user_id", "criticality"),
     )

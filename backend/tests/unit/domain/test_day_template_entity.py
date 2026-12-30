@@ -14,7 +14,6 @@ from lykke.domain.entities import DayTemplateEntity
 
 def _build_template() -> DayTemplateEntity:
     return DayTemplateEntity(
-        user_id=uuid4(),
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],

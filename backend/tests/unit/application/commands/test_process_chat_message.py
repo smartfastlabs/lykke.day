@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date as dt_date, datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from dobles import allow
@@ -22,8 +22,8 @@ from lykke.domain.entities import (
     DayEntity,
     DayTemplateEntity,
     MessageEntity,
-    UserEntity,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_uow_double,
@@ -35,8 +35,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -46,24 +45,20 @@ class _LLMGatewayFactory:
         return object()
 
 
-def _user(
-    user_id: UUID,
+def _settings(
     provider: value_objects.LLMProvider | None = value_objects.LLMProvider.OPENAI,
-) -> UserEntity:
-    return UserEntity(
-        id=user_id, name="Test", settings=value_objects.UserSetting(llm_provider=provider)
-    )
+) -> Settings:
+    return Settings(name="Test", llm_provider=provider)
 
 
 @pytest.mark.asyncio
 async def test_process_chat_message_records_llm_run_result_on_message() -> None:
-    user_id = uuid4()
     message_id = uuid4()
 
     # Minimal prompt context required for snapshot serialization.
     today = dt_date(2025, 11, 27)
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(today, user_id=user_id, template=template)
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(today, template=template)
     prompt_context = value_objects.LLMPromptContext(
         day=day,
         tasks=[],
@@ -77,7 +72,6 @@ async def test_process_chat_message_records_llm_run_result_on_message() -> None:
 
     inbound = MessageEntity(
         id=message_id,
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         type=value_objects.MessageType.CHAT_INBOUND,
         content="Please remind me to call mom",
@@ -95,7 +89,7 @@ async def test_process_chat_message_records_llm_run_result_on_message() -> None:
     uow_factory = create_uow_factory_double(uow)
 
     handler = ProcessChatMessageHandler(
-        user=_user(user_id),
+        settings=_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -131,12 +125,12 @@ async def test_process_chat_message_records_llm_run_result_on_message() -> None:
     assert updated.llm_run_result.system_prompt == "system"
 
 
-def _handler_for(message: MessageEntity, user: UserEntity):
+def _handler_for(message: MessageEntity, settings: Settings):
     message_repo = create_read_only_repos_double().message_ro_repo
     allow(message_repo).get.with_args(message.id).and_return(message)
     uow = create_uow_double(message_repo=message_repo)
     handler = ProcessChatMessageHandler(
-        user=user,
+        settings=settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(message_repo=message_repo)
@@ -145,9 +139,8 @@ def _handler_for(message: MessageEntity, user: UserEntity):
     return handler, uow
 
 
-def _message(user_id: UUID) -> MessageEntity:
+def _message() -> MessageEntity:
     return MessageEntity(
-        user_id=user_id,
         role=value_objects.MessageRole.USER,
         type=value_objects.MessageType.CHAT_INBOUND,
         content="Remind me to call mom",
@@ -156,9 +149,8 @@ def _message(user_id: UUID) -> MessageEntity:
 
 @pytest.mark.asyncio
 async def test_says_so_when_no_model_is_set_up() -> None:
-    user_id = uuid4()
-    message = _message(user_id)
-    handler, uow = _handler_for(message, _user(user_id, provider=None))
+    message = _message()
+    handler, uow = _handler_for(message, _settings(provider=None))
 
     await handler.handle(ProcessChatMessageCommand(message_id=message.id))
 
@@ -171,9 +163,8 @@ async def test_says_so_when_no_model_is_set_up() -> None:
 
 @pytest.mark.asyncio
 async def test_says_so_when_the_model_fails() -> None:
-    user_id = uuid4()
-    message = _message(user_id)
-    handler, uow = _handler_for(message, _user(user_id))
+    message = _message()
+    handler, uow = _handler_for(message, _settings())
 
     async def run_llm() -> LLMRunResult:
         raise ConnectionError("model is down")

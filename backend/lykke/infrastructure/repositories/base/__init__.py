@@ -1,6 +1,6 @@
 from lykke.domain import value_objects
 
-from .repository import UserScopedBaseRepository
+from .repository import BaseRepository
 
 # Re-export query types for convenience
 AuthTokenQuery = value_objects.AuthTokenQuery
@@ -21,5 +21,5 @@ __all__ = [
     "DayTemplateQuery",
     "TaskQuery",
     "UseCaseConfigQuery",
-    "UserScopedBaseRepository",
+    "BaseRepository",
 ]

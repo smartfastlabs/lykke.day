@@ -27,9 +27,11 @@ from lykke.application.queries.day_template import (
     SearchDayTemplatesHandler,
     SearchDayTemplatesQuery,
 )
-from lykke.application.repositories import TimeBlockDefinitionRepositoryReadOnlyProtocol
+from lykke.application.queries.time_block_definition import (
+    GetTimeBlockDefinitionHandler,
+    GetTimeBlockDefinitionQuery,
+)
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.presentation.api.schemas import (
     DayTemplateCreateSchema,
@@ -46,8 +48,6 @@ from .dependencies.factories import (
     create_command_handler,
     create_query_handler,
 )
-from .dependencies.repositories import get_time_block_definition_ro_repo
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -83,7 +83,6 @@ async def search_day_templates(
 @router.post("/create", response_model=DayTemplateSchema)
 async def create_day_template(
     day_template_data: DayTemplateCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[
         CreateDayTemplateHandler, Depends(create_command_handler(CreateDayTemplateHandler))
     ],
@@ -105,7 +104,6 @@ async def create_day_template(
     ]
 
     day_template = DayTemplateEntity(
-        user_id=user.id,
         slug=day_template_data.slug,
         start_time=day_template_data.start_time,
         end_time=day_template_data.end_time,
@@ -252,15 +250,17 @@ async def add_day_template_time_block(
         AddDayTemplateTimeBlockHandler,
         Depends(create_command_handler(AddDayTemplateTimeBlockHandler)),
     ],
-    time_block_def_repo: Annotated[
-        TimeBlockDefinitionRepositoryReadOnlyProtocol,
-        Depends(get_time_block_definition_ro_repo),
+    definition_handler: Annotated[
+        GetTimeBlockDefinitionHandler,
+        Depends(create_query_handler(GetTimeBlockDefinitionHandler)),
     ],
 ) -> DayTemplateSchema:
     """Add a time block to a day template."""
     # Fetch the TimeBlockDefinition to get the name
-    time_block_def = await time_block_def_repo.get(
-        time_block_data.time_block_definition_id
+    time_block_def = await definition_handler.handle(
+        GetTimeBlockDefinitionQuery(
+            time_block_definition_id=time_block_data.time_block_definition_id
+        )
     )
 
     time_block = value_objects.DayTemplateTimeBlock(

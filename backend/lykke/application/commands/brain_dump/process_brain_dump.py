@@ -32,7 +32,7 @@ from lykke.domain import value_objects
 if TYPE_CHECKING:
     from datetime import date as dt_date, datetime
 
-    from lykke.domain.entities import BrainDumpEntity, UserEntity
+    from lykke.domain.entities import BrainDumpEntity
 
 
 @dataclass(frozen=True)

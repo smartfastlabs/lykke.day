@@ -25,43 +25,32 @@ export interface StatusSignal {
   goal: StatusSignalGoal;
 }
 
-export interface UserSettings {
+export interface Settings {
+  name?: string | null;
   template_defaults: string[];
   llm_provider?: LLMProvider | null;
   timezone?: string | null;
   base_personality_slug?: string;
   llm_personality_amendments: string[];
-  morning_overview_time?: string | null; // HH:MM[:SS] format in user's local timezone
+  morning_overview_time?: string | null; // HH:MM[:SS] format in local time
   alarm_presets?: AlarmPreset[];
   calendar_entry_notification_settings?: CalendarEntryNotificationSettings;
   status_signals?: StatusSignal[];
 }
 
-export interface UserSettingsUpdate {
+export interface SettingsUpdate {
+  name?: string | null;
   template_defaults?: string[];
   llm_provider?: LLMProvider | null;
   timezone?: string | null;
   base_personality_slug?: string | null;
   llm_personality_amendments?: string[] | null;
-  morning_overview_time?: string | null; // HH:MM[:SS] format in user's local timezone
+  morning_overview_time?: string | null; // HH:MM[:SS] format in local time
   alarm_presets?: AlarmPreset[] | null;
   calendar_entry_notification_settings?:
     | CalendarEntryNotificationSettings
     | null;
   status_signals?: StatusSignal[] | null;
-}
-
-export interface CurrentUser {
-  id: string;
-  name?: string | null;
-  settings: UserSettings;
-  created_at: string;
-  updated_at: string | null;
-}
-
-export interface UserProfileUpdate {
-  name?: string | null;
-  settings?: UserSettingsUpdate;
 }
 
 export interface BasePersonalityOption {

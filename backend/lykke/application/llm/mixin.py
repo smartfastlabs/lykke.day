@@ -20,23 +20,21 @@ from lykke.application.llm.prompt_rendering import (
     render_system_prompt,
 )
 from lykke.application.llm.tools_prompt import render_tools_prompt
-from lykke.core.exceptions import DomainError, NotFoundError
-from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 
 # NOTE: This import is intentionally runtime (not TYPE_CHECKING-only).
 # BaseHandler wires annotated dependencies by resolving annotation strings
 # against the defining module at runtime; keeping this symbol available prevents
 # missing repo attributes on LLMHandlerMixin implementers.
 from lykke.application.repositories import UseCaseConfigRepositoryReadOnlyProtocol
+from lykke.core.exceptions import DomainError, NotFoundError
+from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 
 if TYPE_CHECKING:
     from datetime import date as datetime_date
-    from uuid import UUID
 
     from pydantic import BaseModel
 
     from lykke.domain import value_objects
-    from lykke.domain.entities import UserEntity
 
 
 @dataclass(frozen=True)
@@ -95,7 +93,7 @@ class LLMHandlerMixin(ABC):
 
     name: str
     template_usecase: str
-    user: UserEntity
+    settings: value_objects.Settings
     usecase_config_ro_repo: UseCaseConfigRepositoryReadOnlyProtocol
     llm_gateway_factory: LLMGatewayFactoryProtocol
     _llm_snapshot_context: LLMRunSnapshotContext | None = None
@@ -122,29 +120,21 @@ class LLMHandlerMixin(ABC):
 
     async def run_llm(self) -> LLMRunResult | None:
         """Run the LLM flow for this handler."""
-        user = self.user
-
-        if not user.settings or not user.settings.llm_provider:
-            logger.debug(
-                f"User {self.user.id} has no LLM provider configured, skipping"
-            )
+        if not self.settings.llm_provider:
+            logger.debug(f"No LLM provider configured, skipping")
             return None
 
-        llm_provider = user.settings.llm_provider
-        current_time = get_current_datetime_in_timezone(user.settings.timezone)
-        current_date = get_current_date(user.settings.timezone)
+        llm_provider = self.settings.llm_provider
+        current_time = get_current_datetime_in_timezone(self.settings.timezone)
+        current_date = get_current_date(self.settings.timezone)
 
         try:
             prompt_input = await self.build_prompt_input(current_date)
         except Exception as exc:  # pylint: disable=broad-except
             if isinstance(exc, NotFoundError):
-                logger.debug(
-                    f"Skipping LLM prompt context for user {self.user.id}: {exc}"
-                )
+                logger.debug(f"Skipping LLM prompt context: {exc}")
                 return None
-            logger.error(
-                f"Failed to load LLM prompt context for user {self.user.id}: {exc}"
-            )
+            logger.error(f"Failed to load LLM prompt context: {exc}")
             return None
 
         tools = self.build_tools(
@@ -162,7 +152,7 @@ class LLMHandlerMixin(ABC):
 
         system_prompt = await render_system_prompt(
             usecase=self.template_usecase,
-            user=user,
+            settings=self.settings,
             usecase_config_ro_repo=self.usecase_config_ro_repo,
         )
         context_prompt = render_context_prompt(
@@ -192,7 +182,6 @@ class LLMHandlerMixin(ABC):
             f"Running LLM handler {self.template_usecase} with tools {tool_names}"
         )
         metadata = {
-            "user_id": str(self.user.id),
             "handler": self.name,
             "usecase": self.template_usecase,
             "llm_provider": llm_provider.value,
@@ -248,35 +237,27 @@ class LLMHandlerMixin(ABC):
         self, assessment_model: type[BaseModel]
     ) -> LLMAssessmentResult | None:
         """Run the LLM flow for an assessment payload."""
-        user = self.user
-
-        if not user.settings or not user.settings.llm_provider:
-            logger.debug(
-                f"User {self.user.id} has no LLM provider configured, skipping"
-            )
+        if not self.settings.llm_provider:
+            logger.debug(f"No LLM provider configured, skipping")
             return None
 
-        llm_provider = user.settings.llm_provider
-        current_time = get_current_datetime_in_timezone(user.settings.timezone)
-        current_date = get_current_date(user.settings.timezone)
+        llm_provider = self.settings.llm_provider
+        current_time = get_current_datetime_in_timezone(self.settings.timezone)
+        current_date = get_current_date(self.settings.timezone)
 
         try:
             prompt_input = await self.build_prompt_input(current_date)
         except Exception as exc:  # pylint: disable=broad-except
             if isinstance(exc, NotFoundError):
-                logger.debug(
-                    f"Skipping LLM prompt context for user {self.user.id}: {exc}"
-                )
+                logger.debug(f"Skipping LLM prompt context: {exc}")
                 return None
-            logger.error(
-                f"Failed to load LLM prompt context for user {self.user.id}: {exc}"
-            )
+            logger.error(f"Failed to load LLM prompt context: {exc}")
             return None
 
         extra_template_vars = dict(prompt_input.extra_template_vars or {})
         system_prompt = await render_system_prompt(
             usecase=self.template_usecase,
-            user=user,
+            settings=self.settings,
             usecase_config_ro_repo=self.usecase_config_ro_repo,
         )
         context_prompt = render_context_prompt(
@@ -302,7 +283,6 @@ class LLMHandlerMixin(ABC):
             return None
 
         metadata = {
-            "user_id": str(self.user.id),
             "handler": self.name,
             "usecase": self.template_usecase,
             "llm_provider": llm_provider.value,

@@ -13,11 +13,11 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import DayTemplateQuery, UserScopedBaseRepository
+from .base import BaseRepository, DayTemplateQuery
 
 
 class DayTemplateRepository(
-    UserScopedBaseRepository[DayTemplateEntity, DayTemplateQuery]
+    BaseRepository[DayTemplateEntity, DayTemplateQuery]
 ):
     Object = DayTemplateEntity
     table = day_templates_tbl
@@ -37,7 +37,6 @@ class DayTemplateRepository(
         """Convert a DayTemplate entity to a database row dict."""
         row: dict[str, Any] = {
             "id": template.id,
-            "user_id": template.user_id,
             "slug": template.slug,
             "start_time": template.start_time,
             "end_time": template.end_time,

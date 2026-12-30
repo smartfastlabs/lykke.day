@@ -1,5 +1,6 @@
 """Database engine management."""
 
+import sqlite3
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,18 @@ from lykke.core.config import settings
 # How long to wait for somebody else who is saving, such as the command line.
 _BUSY_TIMEOUT_SECONDS = 30
 
+# These freeze for good when one connection opens while another closes.
+# https://sqlite.org/releaselog/3_51_2.html
+_BROKEN_SQLITE_VERSIONS = ("3.51.0", "3.51.1")
+
 
 def prepare_database_file() -> Path:
     """Make sure the database's file exists, and that only its owner can read it."""
+    if sqlite3.sqlite_version in _BROKEN_SQLITE_VERSIONS:
+        raise SystemExit(
+            f"Lykke can't use SQLite {sqlite3.sqlite_version}, which has a bug that makes "
+            "it freeze. Install a newer one. With Homebrew: brew upgrade sqlite"
+        )
     path = settings.DATABASE_PATH.expanduser()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.touch(mode=0o600)

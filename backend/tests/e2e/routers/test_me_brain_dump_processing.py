@@ -6,16 +6,16 @@ import pytest
 
 from lykke.application.commands.brain_dump import ProcessBrainDumpCommand
 from lykke.core.utils.dates import get_current_date
-from tests.e2e.conftest import schedule_day_for_user
+from tests.e2e.conftest import schedule_day
 
 
 @pytest.mark.asyncio
 async def test_add_brain_dump_starts_processing(
     authenticated_client, background
 ) -> None:
-    client, user = await authenticated_client()
-    today = get_current_date(user.settings.timezone)
-    await schedule_day_for_user(user.id, today)
+    client = await authenticated_client()
+    today = get_current_date()
+    await schedule_day(today)
 
     response = client.post(
         "/me/today/brain-dump",

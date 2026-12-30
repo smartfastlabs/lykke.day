@@ -3,7 +3,6 @@ import os
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from uuid import UUID
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,16 +13,14 @@ from lykke.application.events import register_all_handlers
 from lykke.core.config import settings
 from lykke.core.exceptions import BaseError
 from lykke.core.observability import init_sentry_fastapi
-from lykke.domain.entities import UserEntity
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
 from lykke.infrastructure.single_instance import only_instance
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.api.routers import public_router, router
-from lykke.presentation.api.routers.dependencies.user import authenticate_device
+from lykke.presentation.api.routers.dependencies.device import authenticate_device
 from lykke.presentation.background import BackgroundRunner, Scheduler
 from lykke.presentation.handler_factory import build_domain_event_handler
 
@@ -50,16 +47,11 @@ async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         fastapi_app.state.pubsub_gateway = pubsub_gateway
         fastapi_app.state.background = background
 
-        async def _load_user(user_id: UUID) -> UserEntity | None:
-            identity_access = UnauthenticatedIdentityAccess()
-            return await identity_access.get_user_by_id(user_id)
-
         register_all_handlers(
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(
                 pubsub_gateway=pubsub_gateway, background=background
             ),
-            user_loader=_load_user,
             handler_factory=build_domain_event_handler,
         )
 

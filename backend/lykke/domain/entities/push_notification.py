@@ -22,7 +22,6 @@ class PushNotificationEntity(HasDateMixin, BaseEntityObject):
     so push_subscription_ids is an array to avoid duplicating notification rows.
     """
 
-    user_id: UUID
     push_subscription_ids: list[UUID] = field(default_factory=list)
     content: str  # JSON string of the notification payload
     status: str  # "success", "failed", "partial_failure", "skipped"

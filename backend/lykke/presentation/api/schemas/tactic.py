@@ -1,7 +1,5 @@
 """API schemas for Tactic entities."""
 
-from uuid import UUID
-
 from lykke.presentation.api.schemas.base import BaseEntitySchema, BaseSchema
 
 
@@ -14,8 +12,6 @@ class TacticCreateSchema(BaseSchema):
 
 class TacticSchema(TacticCreateSchema, BaseEntitySchema):
     """API schema for Tactic entity."""
-
-    user_id: UUID
 
 
 class TacticUpdateSchema(BaseSchema):

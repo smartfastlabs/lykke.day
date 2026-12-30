@@ -1,7 +1,6 @@
 """Unit tests for Google Calendar sync logic."""
 
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -51,8 +50,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -78,11 +76,10 @@ def test_auth_token_id():
 
 
 @pytest.fixture
-def test_calendar(test_user_id, test_calendar_id, test_auth_token_id):
+def test_calendar(test_calendar_id, test_auth_token_id):
     """Test calendar entity."""
     return CalendarEntity(
         id=test_calendar_id,
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="test@calendar.google.com",
@@ -95,10 +92,9 @@ def test_calendar(test_user_id, test_calendar_id, test_auth_token_id):
 
 
 @pytest.fixture
-def test_auth_token(test_user_id):
+def test_auth_token():
     """Test auth token."""
     return AuthTokenEntity(
-        user_id=test_user_id,
         platform="google",
         token="test-token",
         refresh_token="test-refresh",
@@ -232,8 +228,8 @@ def _answer(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_series_updates_cascade_entries_once(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -246,7 +242,6 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-1")
     existing_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Old Series",
         platform_id="series-1",
@@ -259,7 +254,6 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
     )
     updated_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="New Series",
         platform_id="series-1",
@@ -271,7 +265,6 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
         ends_at=datetime(2025, 1, 1, 10, 0, tzinfo=UTC),
     )
     entry_one = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Old Series",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -284,7 +277,6 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
         category=value_objects.EventCategory.WORK,
     )
     entry_two = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Old Series",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -315,7 +307,7 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -345,8 +337,8 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_series_deletion_cascades_entries_once(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -359,7 +351,6 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-2")
     existing_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Series To Delete",
         platform_id="series-2",
@@ -368,7 +359,6 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
     )
     now = datetime.now(UTC)
     entry_one = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Series To Delete",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -380,7 +370,6 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
         frequency=TaskFrequency.DAILY,
     )
     entry_two = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Series To Delete",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -392,7 +381,6 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
         frequency=TaskFrequency.DAILY,
     )
     deleted_stub_one = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Deleted",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -404,7 +392,6 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
         frequency=TaskFrequency.DAILY,
     )
     deleted_stub_two = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Deleted",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -435,7 +422,7 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -470,8 +457,8 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_series_cancelled_master_ends_series(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -484,7 +471,6 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-3")
     existing_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Series To Cancel",
         platform_id="series-3",
@@ -493,7 +479,6 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
     )
     now = datetime.now(UTC)
     past_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Series To Cancel",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -505,7 +490,6 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
         frequency=TaskFrequency.DAILY,
     )
     future_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Series To Cancel",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -529,7 +513,7 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -554,8 +538,8 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_series_creation_emits_single_notification(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -568,7 +552,6 @@ async def test_sync_calendar_series_creation_emits_single_notification(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-3")
     new_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="New Series",
         platform_id="series-3",
@@ -576,7 +559,6 @@ async def test_sync_calendar_series_creation_emits_single_notification(
         frequency=TaskFrequency.DAILY,
     )
     entry_one = CalendarEntryEntity(
-        user_id=test_user_id,
         name="New Series",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -588,7 +570,6 @@ async def test_sync_calendar_series_creation_emits_single_notification(
         frequency=TaskFrequency.DAILY,
     )
     entry_two = CalendarEntryEntity(
-        user_id=test_user_id,
         name="New Series",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -610,7 +591,7 @@ async def test_sync_calendar_series_creation_emits_single_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -632,8 +613,8 @@ async def test_sync_calendar_series_creation_emits_single_notification(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_recurring_instances_with_original_start_time_emit_single_series_notification(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -646,7 +627,6 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-os")
     new_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Series With OriginalStartTime",
         platform_id="series-os",
@@ -656,7 +636,6 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
     # These represent regular occurrences. For Google instances, originalStartTime is
     # present even when the occurrence wasn't modified; in that case it matches starts_at.
     instance_one = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Series With OriginalStartTime",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -670,7 +649,6 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
         recurring_platform_id="series-os",
     )
     instance_two = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Series With OriginalStartTime",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -694,7 +672,7 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -717,8 +695,8 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
 
 @pytest.mark.asyncio
 async def test_sync_calendar_single_to_series_attaches_existing_entry(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -731,7 +709,6 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-converted")
     new_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Converted Series",
         platform_id="series-converted",
@@ -739,7 +716,6 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
         frequency=TaskFrequency.WEEKLY,
     )
     instance_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Converted Series",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -753,7 +729,6 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
         recurring_platform_id="series-converted",
     )
     standalone_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Was Single Event",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=None,
@@ -784,7 +759,7 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -813,8 +788,8 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -827,7 +802,6 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-ex")
     new_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Series With Exceptions",
         platform_id="series-ex",
@@ -835,7 +809,6 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
         frequency=TaskFrequency.WEEKLY,
     )
     exception_one = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Moved 1",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -848,7 +821,6 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
         original_starts_at=datetime(2025, 4, 1, 9, 0, tzinfo=UTC),
     )
     exception_two = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Moved 2",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -871,7 +843,7 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -893,8 +865,8 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
 
 @pytest.mark.asyncio
 async def test_sync_calendar_instance_level_single_entry_emits_notification(
-    test_user_id,
-    test_user,
+    
+    user_settings,
     test_calendar,
     mock_ro_repos,
     mock_uow_factory,
@@ -907,7 +879,6 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
     series_id = CalendarEntrySeriesEntity.id_from_platform("google", "series-single")
     new_series = CalendarEntrySeriesEntity(
         id=series_id,
-        user_id=test_user_id,
         calendar_id=test_calendar.id,
         name="Single Instance Series",
         platform_id="series-single",
@@ -915,7 +886,6 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
         frequency=TaskFrequency.WEEKLY,
     )
     single_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         name="Single Instance Series",
         calendar_id=test_calendar.id,
         calendar_entry_series_id=series_id,
@@ -937,7 +907,7 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        user=test_user,
+        settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),

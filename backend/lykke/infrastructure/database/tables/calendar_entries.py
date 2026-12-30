@@ -14,7 +14,6 @@ class CalendarEntry(HasDateMixin, Base):
     __tablename__ = "calendar_entries"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     calendar_id = Column(Uuid, ForeignKey("calendars.id"), nullable=False)
     calendar_entry_series_id = Column(
@@ -39,7 +38,6 @@ class CalendarEntry(HasDateMixin, Base):
         Index("idx_calendar_entries_date", "date"),
         Index("idx_calendar_entries_day_id", "day_id"),
         Index("idx_calendar_entries_calendar_id", "calendar_id"),
-        Index("idx_calendar_entries_user_id", "user_id"),
         Index("idx_calendar_entries_series_id", "calendar_entry_series_id"),
         Index("idx_calendar_entries_ical_uid", "ical_uid"),
         Index("idx_calendar_entries_recurring_platform_id", "recurring_platform_id"),

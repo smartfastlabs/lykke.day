@@ -1,7 +1,6 @@
-"""User response schemas."""
+"""Settings schemas."""
 
-from datetime import datetime, time
-from uuid import UUID
+from datetime import time
 
 from pydantic import Field
 
@@ -44,9 +43,10 @@ class StatusSignalSchema(BaseSchema):
     goal: StatusSignalGoalSchema = Field(default_factory=StatusSignalGoalSchema)
 
 
-class UserSettingsSchema(BaseSchema):
-    """Schema for user settings."""
+class SettingsSchema(BaseSchema):
+    """Schema for the settings."""
 
+    name: str | None = None
     template_defaults: list[str]
     llm_provider: LLMProvider | None = None
     timezone: str | None = None
@@ -58,19 +58,10 @@ class UserSettingsSchema(BaseSchema):
     status_signals: list[StatusSignalSchema] = Field(default_factory=list)
 
 
-class UserSchema(BaseSchema):
-    """Schema for the current authenticated user."""
+class SettingsUpdateSchema(BaseSchema):
+    """Schema for changing some of the settings."""
 
-    id: UUID
     name: str | None = None
-    settings: UserSettingsSchema
-    created_at: datetime
-    updated_at: datetime | None = None
-
-
-class UserSettingsUpdateSchema(BaseSchema):
-    """Schema for updating user settings."""
-
     template_defaults: list[str] | None = Field(
         default=None, min_length=7, max_length=7
     )
@@ -84,10 +75,3 @@ class UserSettingsUpdateSchema(BaseSchema):
         CalendarEntryNotificationSettingsSchema | None
     ) = None
     status_signals: list[StatusSignalSchema] | None = None
-
-
-class UserUpdateSchema(BaseSchema):
-    """Schema for updating a user profile."""
-
-    name: str | None = None
-    settings: UserSettingsUpdateSchema | None = None

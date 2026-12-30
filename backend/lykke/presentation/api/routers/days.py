@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime as dt_datetime
 from typing import Annotated, Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from loguru import logger
 
 from lykke.application.commands import (
@@ -19,28 +19,19 @@ from lykke.application.commands import (
     UpdateDayHandler,
 )
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
-from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.queries import (
     EntityLoadResult,
-    GetDayBrainDumpsHandler,
     GetDayBrainDumpsQuery,
-    GetDayCalendarEntriesHandler,
     GetDayCalendarEntriesQuery,
     GetDayContextHandler,
-    GetDayEntityHandler,
     GetDayEntityQuery,
-    GetDayMessagesHandler,
     GetDayMessagesQuery,
-    GetDayPushNotificationsHandler,
     GetDayPushNotificationsQuery,
-    GetDayRoutinesHandler,
-    GetDayRoutinesQuery,
-    GetDayTasksHandler,
     GetDayTasksQuery,
     GetIncrementalChangesHandler,
 )
-from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
 from lykke.application.queries.auth import GetDeviceHandler
+from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
 from lykke.core.exceptions import NotFoundError
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.core.utils.domain_event_serialization import (
@@ -52,11 +43,11 @@ from lykke.domain.entities import (
     BrainDumpEntity,
     CalendarEntryEntity,
     DayEntity,
+    DeviceSessionEntity,
     MessageEntity,
     PushNotificationEntity,
     RoutineEntity,
     TaskEntity,
-    UserEntity,
 )
 from lykke.domain.events.day_events import NewDayEvent
 from lykke.domain.value_objects import DayUpdateObject
@@ -82,17 +73,18 @@ from lykke.presentation.api.schemas.websocket_message import (
     WebSocketSyncResponseSchema,
     WebSocketTopicEventSchema,
 )
+
+from .dependencies.device import (
+    authenticate_device,
+    close_when_signed_out,
+)
 from .dependencies.factories import create_command_handler, create_query_handler
 from .dependencies.services import (
     DayContextPartHandlers,
+    get_current_settings,
     get_day_context_part_handlers,
     get_pubsub_gateway,
     get_read_only_repository_factory,
-)
-from .dependencies.user import (
-    authenticate_device,
-    close_when_signed_out,
-    get_current_user,
 )
 
 router = APIRouter()
@@ -121,22 +113,21 @@ class _ReplayLimitExceededError(RuntimeError):
 
 @router.put("/today/reschedule", response_model=DayContextSchema)
 async def reschedule_today(
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     handler: Annotated[
         RescheduleDayHandler, Depends(create_command_handler(RescheduleDayHandler))
     ],
 ) -> DayContextSchema:
     """Reschedule today by cleaning up and recreating all tasks."""
-    today = get_current_date(user.settings.timezone)
+    today = get_current_date(settings.timezone)
     context = await handler.handle(RescheduleDayCommand(date=today))
-    return map_day_context_to_schema(context, user_timezone=user.settings.timezone)
+    return map_day_context_to_schema(context, user_timezone=settings.timezone)
 
 
 @router.patch("/{day_id}", response_model=DaySchema)
 async def update_day(
     day_id: UUID,
     update_data: DayUpdateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     ro_repo_factory: Annotated[
         ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
     ],
@@ -559,7 +550,7 @@ async def _send_day_context_parts(
 @router.websocket("/today/context")
 async def days_context_websocket(
     websocket: WebSocket,
-    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
+    device: Annotated[DeviceSessionEntity, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     day_context_handler: Annotated[
         GetDayContextHandler,
@@ -595,18 +586,12 @@ async def days_context_websocket(
     await websocket.accept()
 
     try:
-        user_id = day_context_handler.user.id
-        logger.info(f"Days context WebSocket connection established for user {user_id}")
+        logger.info("Days context WebSocket connection established")
 
-        ack = WebSocketConnectionAckSchema(user_id=user_id)
+        ack = WebSocketConnectionAckSchema()
         await send_ws_message(websocket, ack.model_dump(mode="json"))
 
-        user_timezone = None
-        user_timezone = (
-            day_context_handler.user.settings.timezone
-            if day_context_handler.user.settings
-            else None
-        )
+        user_timezone = day_context_handler.settings.timezone
         today_date = get_current_date(user_timezone)
         date_state = {"value": today_date}
         subscription_state: dict[str, set[str]] = {"topics": set()}
@@ -658,7 +643,7 @@ async def days_context_websocket(
             )
 
             signed_out_task = asyncio.create_task(
-                close_when_signed_out(websocket, device.session_id, device_handler)
+                close_when_signed_out(websocket, device.id, device_handler)
             )
 
             done, pending = await asyncio.wait(
@@ -687,9 +672,7 @@ async def days_context_websocket(
                     await task
 
     except WebSocketDisconnect:
-        logger.info(
-            f"Days context WebSocket disconnected for user {user_id if 'user_id' in locals() else 'unknown'}"
-        )
+        logger.info("Days context WebSocket disconnected")
 
     except Exception as e:
         logger.error(f"Days context WebSocket error: {e}")
@@ -765,8 +748,7 @@ async def _handle_client_messages(
                 latest_domain_event_id=latest_domain_event_id,
             ):
                 logger.info(
-                    "Client domain event id is out of date; forcing full resync "
-                    f"for user {get_day_context_handler.user.id}"
+                    "Client domain event id is out of date; forcing full resync"
                 )
                 parts = []
                 if sync_request.partial_keys:
@@ -803,10 +785,7 @@ async def _handle_client_messages(
 
                     since_stream_id = since_stream_id or "0-0"
                     if not await _can_replay(pubsub_gateway, since_stream_id):
-                        logger.info(
-                            "Replay window expired; forcing full resync "
-                            f"for user {get_day_context_handler.user.id}"
-                        )
+                        logger.info("Replay window expired; forcing full resync")
                         parts = []
                         if sync_request.partial_keys:
                             parts = list(sync_request.partial_keys)

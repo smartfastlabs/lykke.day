@@ -13,12 +13,10 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class FactoidRepository(
-    UserScopedBaseRepository[FactoidEntity, value_objects.FactoidQuery]
-):
+class FactoidRepository(BaseRepository[FactoidEntity, value_objects.FactoidQuery]):
     """Repository for managing Factoid entities."""
 
     Object = FactoidEntity
@@ -43,7 +41,6 @@ class FactoidRepository(
         """Convert a Factoid entity to a database row dict."""
         return {
             "id": factoid.id,
-            "user_id": factoid.user_id,
             "factoid_type": factoid.factoid_type.value,
             "criticality": factoid.criticality.value,
             "content": factoid.content,

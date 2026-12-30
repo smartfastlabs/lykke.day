@@ -1,6 +1,6 @@
 """Days table definition."""
 
-from sqlalchemy import JSON, Column, Date, ForeignKey, Index, String, Uuid
+from sqlalchemy import JSON, Column, Date, Index, String, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -13,7 +13,6 @@ class Day(Base):
     __tablename__ = "days"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     date = Column(Date, nullable=False)
     template = Column(JSON(none_as_null=True))  # DayTemplate | None
     tags = Column(JSON(none_as_null=True))  # list[DayTag]
@@ -26,7 +25,4 @@ class Day(Base):
     alarms = Column(JSON(none_as_null=True))  # list[Alarm]
     high_level_plan = Column(JSON(none_as_null=True))  # HighLevelPlan | None
 
-    __table_args__ = (
-        Index("idx_days_date", "date"),
-        Index("idx_days_user_id", "user_id"),
-    )
+    __table_args__ = (Index("idx_days_date", "date"),)

@@ -20,7 +20,7 @@ from lykke.application.queries.tactic import (
     SearchTacticsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import TacticEntity, UserEntity
+from lykke.domain.entities import TacticEntity
 from lykke.infrastructure.data.default_tactics import DEFAULT_TACTICS
 from lykke.presentation.api.schemas import (
     PagedResponseSchema,
@@ -32,7 +32,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_tactic_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -50,7 +49,6 @@ async def list_default_tactics() -> list[TacticCreateSchema]:
     status_code=status.HTTP_201_CREATED,
 )
 async def import_default_tactics(
-    user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[SearchTacticsHandler, Depends(create_query_handler(SearchTacticsHandler))],
     command_handler: Annotated[CreateTacticHandler, Depends(create_command_handler(CreateTacticHandler))],
 ) -> list[TacticSchema]:
@@ -63,7 +61,6 @@ async def import_default_tactics(
         if entry["name"] in existing_names:
             continue
         tactic = TacticEntity(
-            user_id=user.id,
             name=entry["name"],
             description=entry["description"],
         )
@@ -101,12 +98,10 @@ async def search_tactics(
 )
 async def create_tactic(
     tactic_data: TacticCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[CreateTacticHandler, Depends(create_command_handler(CreateTacticHandler))],
 ) -> TacticSchema:
     """Create a new tactic."""
     tactic = TacticEntity(
-        user_id=user.id,
         name=tactic_data.name,
         description=tactic_data.description,
     )

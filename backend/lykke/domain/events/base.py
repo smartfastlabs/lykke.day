@@ -33,7 +33,6 @@ class DomainEvent:
     # isn't a field of the event.
     is_broadcast = True
 
-    user_id: UUID
     occurred_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     entity_id: UUID | None = None
     entity_type: str | None = None

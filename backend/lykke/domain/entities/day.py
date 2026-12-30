@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date as dt_date, datetime, time as dt_time
 from typing import TYPE_CHECKING
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from lykke.core.exceptions import DomainError
 from lykke.domain import value_objects
@@ -14,10 +14,10 @@ from lykke.domain.events.day_events import (
     AlarmRemovedEvent,
     AlarmStatusChangedEvent,
     AlarmTriggeredEvent,
-    NewDayEvent,
     DayCompletedEvent,
     DayScheduledEvent,
     DayUnscheduledEvent,
+    NewDayEvent,
 )
 from lykke.domain.events.task_events import (
     TaskActionRecordedEvent,
@@ -37,7 +37,6 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
-    user_id: UUID
     date: dt_date
     status: value_objects.DayStatus = value_objects.DayStatus.UNSCHEDULED
     scheduled_at: datetime | None = None
@@ -52,52 +51,49 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
     id: UUID = field(default=None, init=True)  # type: ignore[assignment]
 
     def __post_init__(self) -> None:
-        """Generate deterministic UUID5 based on date and user_id.
+        """Generate deterministic UUID5 based on the date.
 
-        This ensures that Days with the same date and user_id always have
+        This ensures that Days with the same date always have
         the same ID, making lookups stable and deterministic.
         Only generates if id was not explicitly provided.
         """
         # Check if id needs to be generated (mypy doesn't understand field override)
         current_id = object.__getattribute__(self, "id")
         if current_id is None:
-            generated_id = self.id_from_date_and_user(self.date, self.user_id)
+            generated_id = self.id_from_date(self.date)
             object.__setattr__(self, "id", generated_id)
         # After this point, self.id is guaranteed to be a UUID
 
     @classmethod
-    def id_from_date_and_user(cls, date: dt_date, user_id: UUID) -> UUID:
-        """Generate deterministic UUID5 from date and user_id.
+    def id_from_date(cls, date: dt_date) -> UUID:
+        """Generate deterministic UUID5 from the date.
 
         This can be used to generate the ID for looking up a Day by date
         without creating a Day instance.
         """
         namespace = uuid.uuid5(uuid.NAMESPACE_DNS, "lykke.day")
-        name = f"{user_id}:{date.isoformat()}"
+        name = date.isoformat()
         return uuid.uuid5(namespace, name)
 
     @classmethod
     def create_for_date(
         cls,
         date: dt_date,
-        user_id: UUID,
         template: DayTemplateEntity,
     ) -> DayEntity:
-        """Create a new day for the given date and user.
+        """Create a new day for the given date.
 
         Factory method for creating days. This is the preferred way to create
         Day instances as it ensures proper initialization.
 
         Args:
             date: The date for the day
-            user_id: The user ID for the day
             template: The template to use for the day
 
         Returns:
             A new Day instance with UNSCHEDULED status
         """
         return cls(
-            user_id=user_id,
             date=date,
             status=value_objects.DayStatus.UNSCHEDULED,
             template=template,
@@ -126,7 +122,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         self.scheduled_at = datetime.now(UTC)
         self._add_event(
             DayScheduledEvent(
-                user_id=self.user_id,
                 day_id=self.id,
                 date=self.date,
                 template_id=template.id if template else None,
@@ -150,9 +145,7 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
 
         self.status = value_objects.DayStatus.UNSCHEDULED
         self.scheduled_at = None
-        self._add_event(
-            DayUnscheduledEvent(user_id=self.user_id, day_id=self.id, date=self.date)
-        )
+        self._add_event(DayUnscheduledEvent(day_id=self.id, date=self.date))
 
     def complete(self) -> None:
         """Mark the day as complete.
@@ -170,9 +163,7 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
             )
 
         self.status = value_objects.DayStatus.COMPLETE
-        self._add_event(
-            DayCompletedEvent(user_id=self.user_id, day_id=self.id, date=self.date)
-        )
+        self._add_event(DayCompletedEvent(day_id=self.id, date=self.date))
 
     def update_template(self, template: DayTemplateEntity) -> None:
         """Update the day's template.
@@ -206,10 +197,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
             raise DomainError(
                 f"Task scheduled_date {task.scheduled_date} does not match day date {self.date}"
             )
-        if task.user_id != self.user_id:
-            raise DomainError(
-                f"Task user_id {task.user_id} does not match day user_id {self.user_id}"
-            )
 
         # Call task's domain method (business logic stays in Task)
         # This mutates the task in place (modifies self.actions, self.status, etc.)
@@ -223,7 +210,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         ):
             self._add_event(
                 TaskCompletedEvent(
-                    user_id=self.user_id,
                     task_id=task.id,
                     completed_at=task.completed_at,
                     task_scheduled_date=task.scheduled_date,
@@ -240,7 +226,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         if old_status != task.status:
             self._add_event(
                 TaskStatusChangedEvent(
-                    user_id=self.user_id,
                     task_id=task.id,
                     old_status=old_status.value,
                     new_status=task.status.value,
@@ -251,7 +236,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
             if task.status == value_objects.TaskStatus.PUNT:
                 self._add_event(
                     TaskPuntedEvent(
-                        user_id=self.user_id,
                         task_id=task.id,
                         old_status=old_status.value,
                         new_status=task.status.value,
@@ -268,7 +252,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         # Record action event
         self._add_event(
             TaskActionRecordedEvent(
-                user_id=self.user_id,
                 task_id=task.id,
                 action_type=action.type.value,
             )
@@ -281,7 +264,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         """Tell open apps that this is today."""
         self._add_event(
             NewDayEvent(
-                user_id=self.user_id,
                 day_id=self.id,
                 date=self.date,
                 entity_id=self.id,
@@ -304,7 +286,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
 
         self._add_event(
             AlarmAddedEvent(
-                user_id=self.user_id,
                 day_id=self.id,
                 date=self.date,
                 alarm_name=alarm.name,
@@ -360,7 +341,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
 
         self._add_event(
             AlarmRemovedEvent(
-                user_id=self.user_id,
                 day_id=self.id,
                 date=self.date,
                 alarm_name=removed_alarm.name,
@@ -431,7 +411,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         if status == value_objects.AlarmStatus.TRIGGERED:
             self._add_event(
                 AlarmTriggeredEvent(
-                    user_id=self.user_id,
                     day_id=self.id,
                     date=self.date,
                     alarm_id=updated_alarm.id,
@@ -447,7 +426,6 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         else:
             self._add_event(
                 AlarmStatusChangedEvent(
-                    user_id=self.user_id,
                     day_id=self.id,
                     date=self.date,
                     alarm_id=updated_alarm.id,

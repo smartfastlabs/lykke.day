@@ -1,6 +1,6 @@
 """Messages table definition."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Index, String, Text, Uuid
+from sqlalchemy import JSON, Column, Index, String, Text, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -14,7 +14,6 @@ class Message(HasDateMixin, Base):
     __tablename__ = "messages"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     role = Column(String, nullable=False)  # MessageRole enum as string
     type = Column(
         String, nullable=False, server_default="UNKNOWN"
@@ -28,7 +27,6 @@ class Message(HasDateMixin, Base):
     __table_args__ = (
         Index("idx_messages_date", "date"),
         Index("idx_messages_day_id", "day_id"),
-        Index("idx_messages_user_id", "user_id"),
         Index("idx_messages_created_at", "created_at"),
-        Index("idx_messages_user_created", "user_id", "created_at"),
+        Index("idx_messages_created_at", "created_at"),
     )

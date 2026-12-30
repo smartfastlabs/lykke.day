@@ -13,15 +13,13 @@ from lykke.domain.value_objects.routine_definition import (
     TimeWindow,
 )
 from lykke.domain.value_objects.task import TaskCategory, TaskFrequency
-from lykke.infrastructure.repositories import RoutineDefinitionRepository
 
 
 @pytest.mark.asyncio
-async def test_get(routine_definition_repo, test_user):
+async def test_get(routine_definition_repo):
     """Test getting a routine by ID."""
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Test Routine Definition",
         category=TaskCategory.HOUSE,
         description="Test description",
@@ -44,11 +42,10 @@ async def test_get_not_found(routine_definition_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(routine_definition_repo, test_user):
+async def test_put(routine_definition_repo):
     """Test creating a new routine."""
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="New Routine Definition",
         category=TaskCategory.HOUSE,
         description="New description",
@@ -63,11 +60,10 @@ async def test_put(routine_definition_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_all(routine_definition_repo, test_user):
+async def test_all(routine_definition_repo):
     """Test getting all routines."""
     routine1 = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Routine Definition 1",
         category=TaskCategory.HOUSE,
         description="Description 1",
@@ -76,7 +72,6 @@ async def test_all(routine_definition_repo, test_user):
     )
     routine2 = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Routine Definition 2",
         category=TaskCategory.HOUSE,
         description="Description 2",
@@ -94,34 +89,10 @@ async def test_all(routine_definition_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_user_isolation(routine_definition_repo, test_user, create_test_user):
-    """Test that different users' routines are properly isolated."""
-    routine_definition = RoutineDefinitionEntity(
-        id=uuid4(),
-        user_id=test_user.id,
-        name="User1 Routine Definition",
-        category=TaskCategory.HOUSE,
-        description="Description",
-        routine_definition_schedule=RecurrenceSchedule(frequency=TaskFrequency.DAILY),
-        tasks=[],
-    )
-    await routine_definition_repo.put(routine_definition)
-
-    # Create another user
-    user2 = await create_test_user()
-    routine_repo2 = RoutineDefinitionRepository(user=user2)
-
-    # User2 should not see user1's routine
-    with pytest.raises(NotFoundError):
-        await routine_repo2.get(routine_definition.id)
-
-
-@pytest.mark.asyncio
-async def test_put_with_task_time_window(routine_definition_repo, test_user):
+async def test_put_with_task_time_window(routine_definition_repo):
     """Ensure tasks with time windows are serialized/deserialized."""
     routine_definition = RoutineDefinitionEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="With Task Schedule",
         category=TaskCategory.HOUSE,
         description="Has scheduled task",

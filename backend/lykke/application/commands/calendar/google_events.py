@@ -125,7 +125,6 @@ def _read_entry(
     )
     recurrence = event.get("recurrence") or (recurring_event or {}).get("recurrence")
     return CalendarEntryEntity(
-        user_id=calendar.user_id,
         calendar_id=calendar.id,
         calendar_entry_series_id=(
             _series_id(series_platform_id) if series_platform_id else None
@@ -164,7 +163,6 @@ def _read_series(
     recurrence = event.get("recurrence") or []
     return CalendarEntrySeriesEntity(
         id=_series_id(platform_id),
-        user_id=calendar.user_id,
         calendar_id=calendar.id,
         name=_name(event),
         platform_id=platform_id,

@@ -9,12 +9,10 @@ from lykke.domain.entities.usecase_config import UseCaseConfigEntity
 from lykke.infrastructure.database.tables import usecase_configs_tbl
 from lykke.infrastructure.repositories.base.utils import ensure_datetimes_utc
 
-from .base import UseCaseConfigQuery, UserScopedBaseRepository
+from .base import BaseRepository, UseCaseConfigQuery
 
 
-class UseCaseConfigRepository(
-    UserScopedBaseRepository[UseCaseConfigEntity, UseCaseConfigQuery]
-):
+class UseCaseConfigRepository(BaseRepository[UseCaseConfigEntity, UseCaseConfigQuery]):
     Object = UseCaseConfigEntity
     table = usecase_configs_tbl
     QueryClass = UseCaseConfigQuery
@@ -35,7 +33,6 @@ class UseCaseConfigRepository(
         config_dict = config.config if isinstance(config.config, dict) else {}
         return {
             "id": config.id,
-            "user_id": config.user_id,
             "usecase": config.usecase,
             "config": config_dict,
             "created_at": config.created_at,

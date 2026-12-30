@@ -17,19 +17,17 @@ from lykke.infrastructure.repositories import (
 async def test_search_push_notifications_filters_by_sent_at(
     authenticated_client,
 ):
-    client, user = await authenticated_client()
-    repo = PushNotificationRepository(user=user)
+    client = await authenticated_client()
+    repo = PushNotificationRepository()
 
     now = datetime.now(UTC)
     in_range = PushNotificationEntity(
-        user_id=user.id,
         push_subscription_ids=[],
         content='{"title":"Hello","body":"World"}',
         status="success",
         sent_at=now - timedelta(minutes=30),
     )
     out_of_range = PushNotificationEntity(
-        user_id=user.id,
         push_subscription_ids=[],
         content='{"title":"Old","body":"Notification"}',
         status="success",
@@ -61,13 +59,12 @@ async def test_search_push_notifications_filters_by_sent_at(
 
 @pytest.mark.asyncio
 async def test_send_test_push_to_single_subscription(authenticated_client, monkeypatch):
-    client, user = await authenticated_client()
-    repo = PushSubscriptionRepository(user=user)
+    client = await authenticated_client()
+    repo = PushSubscriptionRepository()
     sent_subscription_ids: list[str] = []
 
     subscription = PushSubscriptionEntity(
         id=uuid4(),
-        user_id=user.id,
         device_name="Test Device 1",
         endpoint="https://example.com/push/1",
         p256dh="p256dh_key_1",
@@ -75,7 +72,6 @@ async def test_send_test_push_to_single_subscription(authenticated_client, monke
     )
     other_subscription = PushSubscriptionEntity(
         id=uuid4(),
-        user_id=user.id,
         device_name="Test Device 2",
         endpoint="https://example.com/push/2",
         p256dh="p256dh_key_2",

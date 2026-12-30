@@ -3,7 +3,6 @@
 from .action import ActionSchema
 from .alarm import AlarmPresetSchema, AlarmSchema
 from .base_personality import BasePersonalitySchema
-from .bot_personality import BotPersonalitySchema
 from .brain_dump import BrainDumpCreateSchema, BrainDumpSchema, BrainDumpUpdateSchema
 from .calendar import (
     CalendarCreateSchema,
@@ -51,6 +50,14 @@ from .routine_definition import (
     RoutineDefinitionUpdateSchema,
     TimeWindowSchema,
 )
+from .settings import (
+    CalendarEntryNotificationRuleSchema,
+    CalendarEntryNotificationSettingsSchema,
+    SettingsSchema,
+    SettingsUpdateSchema,
+    StatusSignalGoalSchema,
+    StatusSignalSchema,
+)
 from .tactic import TacticCreateSchema, TacticSchema, TacticUpdateSchema
 from .task import AdhocTaskCreateSchema, TaskRescheduleSchema, TaskSchema
 from .task_definition import (
@@ -69,23 +76,13 @@ from .trigger import (
     TriggerTacticsUpdateSchema,
     TriggerUpdateSchema,
 )
-from .user_check_in import UserCheckInCreateSchema, UserCheckInSchema
 from .usecase_config import (
     NotificationUseCaseConfigSchema,
-    UserStatusCheckInPreviewSchema,
     UseCaseConfigCreateSchema,
     UseCaseConfigSchema,
+    UserStatusCheckInPreviewSchema,
 )
-from .user import (
-    CalendarEntryNotificationRuleSchema,
-    CalendarEntryNotificationSettingsSchema,
-    StatusSignalGoalSchema,
-    StatusSignalSchema,
-    UserSchema,
-    UserSettingsSchema,
-    UserSettingsUpdateSchema,
-    UserUpdateSchema,
-)
+from .user_check_in import UserCheckInCreateSchema, UserCheckInSchema
 from .websocket_message import (
     EntityChangeSchema,
     WebSocketConnectionAckSchema,
@@ -129,10 +126,8 @@ RoutineDefinitionTaskUpdateSchema.model_rebuild()
 TimeWindowSchema.model_rebuild()
 RoutineDefinitionUpdateSchema.model_rebuild()
 RoutineSchema.model_rebuild()
-UserSchema.model_rebuild()
-UserSettingsSchema.model_rebuild()
-UserSettingsUpdateSchema.model_rebuild()
-UserUpdateSchema.model_rebuild()
+SettingsSchema.model_rebuild()
+SettingsUpdateSchema.model_rebuild()
 StatusSignalSchema.model_rebuild()
 StatusSignalGoalSchema.model_rebuild()
 UserCheckInSchema.model_rebuild()
@@ -165,7 +160,6 @@ __all__ = [
     "AlarmPresetSchema",
     "AlarmSchema",
     "BasePersonalitySchema",
-    "BotPersonalitySchema",
     "BrainDumpCreateSchema",
     "BrainDumpSchema",
     "BrainDumpUpdateSchema",
@@ -234,10 +228,8 @@ __all__ = [
     "UserCheckInSchema",
     "UseCaseConfigCreateSchema",
     "UseCaseConfigSchema",
-    "UserSchema",
-    "UserSettingsSchema",
-    "UserSettingsUpdateSchema",
-    "UserUpdateSchema",
+    "SettingsSchema",
+    "SettingsUpdateSchema",
     "WebSocketConnectionAckSchema",
     "WebSocketErrorSchema",
     "WebSocketMessageEventSchema",

@@ -304,7 +304,7 @@ def create_template_environment() -> Environment:
     return environment
 
 
-def render_for_user(
+def render_usecase(
     usecase: str,
     part: str,
     base_personality_slug: str | None = None,

@@ -7,14 +7,15 @@ from lykke.application.commands.auth import (
     RemoveDeviceHandler,
     ResetPasswordCommand,
     ResetPasswordHandler,
-    SetUpOwnerCommand,
+    SetUpCommand,
+    SetUpHandler,
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
 from lykke.core.config import settings
 from lykke.domain.entities import DeviceSessionEntity
 
 from .terminal import CliError, ask, confirm, time_ago
-from .wiring import find_owner, get_handlers, get_set_up_owner_handler, run_async
+from .wiring import get_handlers, get_setup_handlers, is_set_up, run_async
 
 
 def _print_password(password: str) -> None:
@@ -24,16 +25,17 @@ def _print_password(password: str) -> None:
 
 
 def set_up(args: argparse.Namespace) -> None:
-    """Create the owner."""
+    """Choose a name and get a password."""
 
     async def create() -> str:
-        if await find_owner():
+        if await is_set_up():
             raise CliError(
                 "Lykke is already set up. Use `make reset-password` for a new password."
             )
-        name = args.name or ask("What should Lykke call you?", None)
-        return await get_set_up_owner_handler().handle(
-            SetUpOwnerCommand(name=name or None)
+        handlers = await get_setup_handlers()
+        name = args.name or ask("What should Lykke call you?", handlers.settings.name)
+        return await handlers.create(SetUpHandler).handle(
+            SetUpCommand(name=name or None)
         )
 
     password = run_async(create)

@@ -19,7 +19,6 @@ from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.core.utils.strings import entity_type_from_class_name
 from lykke.domain.entities import (
     AuthTokenEntity,
-    BotPersonalityEntity,
     BrainDumpEntity,
     CalendarEntity,
     CalendarEntryEntity,
@@ -40,7 +39,6 @@ from lykke.domain.entities import (
     TriggerEntity,
     UseCaseConfigEntity,
     UserCheckInEntity,
-    UserEntity,
 )
 from lykke.domain.entities.base import BaseEntityObject
 from lykke.domain.events.base import (
@@ -57,11 +55,11 @@ from lykke.infrastructure.database.transaction import (
 )
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
-    BotPersonalityRepository,
     BrainDumpRepository,
     CalendarEntryRepository,
     CalendarEntrySeriesRepository,
     CalendarRepository,
+    CredentialsRepository,
     DayRepository,
     DayTemplateRepository,
     DeviceSessionRepository,
@@ -71,13 +69,14 @@ from lykke.infrastructure.repositories import (
     PushSubscriptionRepository,
     RoutineDefinitionRepository,
     RoutineRepository,
+    SettingsRepository,
     TacticRepository,
     TaskDefinitionRepository,
     TaskRepository,
     TimeBlockDefinitionRepository,
     TriggerRepository,
-    UserCheckInRepository,
     UseCaseConfigRepository,
+    UserCheckInRepository,
 )
 
 if TYPE_CHECKING:
@@ -93,7 +92,6 @@ if TYPE_CHECKING:
     from lykke.application.gateways import PubSubGatewayProtocol
     from lykke.application.repositories import (
         AuthTokenRepositoryReadWriteProtocol,
-        BotPersonalityRepositoryReadWriteProtocol,
         BrainDumpRepositoryReadWriteProtocol,
         CalendarEntryRepositoryReadWriteProtocol,
         CalendarEntrySeriesRepositoryReadWriteProtocol,
@@ -112,17 +110,14 @@ if TYPE_CHECKING:
         TaskRepositoryReadWriteProtocol,
         TimeBlockDefinitionRepositoryReadWriteProtocol,
         TriggerRepositoryReadWriteProtocol,
-        UserCheckInRepositoryReadWriteProtocol,
         UseCaseConfigRepositoryReadWriteProtocol,
+        UserCheckInRepositoryReadWriteProtocol,
     )
     from lykke.application.unit_of_work import UnitOfWorkProtocol
     from lykke.domain import value_objects
 
 # Type variable for entities
 _T = TypeVar("_T", bound=BaseEntityObject)
-
-# Sentinel for lazily cached values
-_UNSET = object()
 
 
 class SqlAlchemyUnitOfWork:
@@ -135,7 +130,6 @@ class SqlAlchemyUnitOfWork:
     # Entity type to repository attribute name mapping
     # Maps: entity_type -> rw_repo_attr
     _ENTITY_REPO_MAP: ClassVar[dict[type, str]] = {
-        BotPersonalityEntity: "_bot_personality_rw_repo",
         BrainDumpEntity: "_brain_dump_rw_repo",
         DayEntity: "_day_rw_repo",
         DayTemplateEntity: "_day_template_rw_repo",
@@ -161,20 +155,17 @@ class SqlAlchemyUnitOfWork:
 
     def __init__(
         self,
-        user: UserEntity,
         pubsub_gateway: PubSubGatewayProtocol,
         *,
         background: BackgroundProtocol | None = None,
     ) -> None:
-        """Initialize the unit of work for a specific user.
+        """Initialize the unit of work.
 
         Args:
-            user: The user entity to scope repositories to.
             pubsub_gateway: PubSub gateway for broadcasting events
             background: Runs what has to happen after the commit. Without it, such as on
                 the command line, that doesn't happen.
         """
-        self.user = user
         self._connection: AsyncConnection | None = None
         self._background = background
         self._collecting: AbstractContextManager[list[Command]] | None = None
@@ -187,13 +178,10 @@ class SqlAlchemyUnitOfWork:
         self._pending_entity_changes: list[dict[str, Any]] = []
         # PubSub gateway for broadcasting domain events
         self._pubsub_gateway = pubsub_gateway
-        # Cache user timezone to avoid repeated lookups
-        self._user_timezone_cache: str | None | object = _UNSET
+        # Set when committing
+        self._user_timezone: str | None = None
         # Internal read-write repositories (not exposed to commands)
         self._auth_token_rw_repo: AuthTokenRepositoryReadWriteProtocol | None = None
-        self._bot_personality_rw_repo: (
-            BotPersonalityRepositoryReadWriteProtocol | None
-        ) = None
         self._brain_dump_rw_repo: BrainDumpRepositoryReadWriteProtocol | None = None
         self._calendar_entry_rw_repo: (
             CalendarEntryRepositoryReadWriteProtocol | None
@@ -231,9 +219,6 @@ class SqlAlchemyUnitOfWork:
         self._user_check_in_rw_repo: UserCheckInRepositoryReadWriteProtocol | None = (
             None
         )
-        # Note: UserEntity persistence is intentionally *not*
-        # handled by the UnitOfWork. Cross-user identity access is isolated in
-        # infrastructure/unauthenticated/identity_access.py.
 
     async def __aenter__(self) -> Self:
         """Enter the unit of work context.
@@ -260,135 +245,128 @@ class SqlAlchemyUnitOfWork:
             self._collecting = collect_commands()
             self._commands = self._collecting.__enter__()
 
-        # Initialize repositories (all are user-scoped).
+        # Initialize repositories
         auth_token_repo = cast(
             "AuthTokenRepositoryReadWriteProtocol",
-            AuthTokenRepository(user=self.user),
+            AuthTokenRepository(),
         )
         self._auth_token_rw_repo = auth_token_repo
 
-        # All other repositories are user-scoped
         calendar_repo = cast(
             "CalendarRepositoryReadWriteProtocol",
-            CalendarRepository(user=self.user),
+            CalendarRepository(),
         )
         self._calendar_rw_repo = calendar_repo
 
-        day_repo = cast("DayRepositoryReadWriteProtocol", DayRepository(user=self.user))
+        day_repo = cast("DayRepositoryReadWriteProtocol", DayRepository())
         self._day_rw_repo = day_repo
 
         day_template_repo = cast(
             "DayTemplateRepositoryReadWriteProtocol",
-            DayTemplateRepository(user=self.user),
+            DayTemplateRepository(),
         )
         self._day_template_rw_repo = day_template_repo
 
         device_session_repo = cast(
             "DeviceSessionRepositoryReadWriteProtocol",
-            DeviceSessionRepository(user=self.user),
+            DeviceSessionRepository(),
         )
         self._device_session_rw_repo = device_session_repo
 
         calendar_entry_repo = cast(
             "CalendarEntryRepositoryReadWriteProtocol",
-            CalendarEntryRepository(user=self.user),
+            CalendarEntryRepository(),
         )
         self._calendar_entry_rw_repo = calendar_entry_repo
 
         calendar_entry_series_repo = cast(
             "CalendarEntrySeriesRepositoryReadWriteProtocol",
-            CalendarEntrySeriesRepository(user=self.user),
+            CalendarEntrySeriesRepository(),
         )
         self._calendar_entry_series_rw_repo = calendar_entry_series_repo
 
         push_subscription_repo = cast(
             "PushSubscriptionRepositoryReadWriteProtocol",
-            PushSubscriptionRepository(user=self.user),
+            PushSubscriptionRepository(),
         )
         self._push_subscription_rw_repo = push_subscription_repo
 
         routine_definition_repo = cast(
             "RoutineDefinitionRepositoryReadWriteProtocol",
-            RoutineDefinitionRepository(user=self.user),
+            RoutineDefinitionRepository(),
         )
         self._routine_definition_rw_repo = routine_definition_repo
 
         routine_repo = cast(
             "RoutineRepositoryReadWriteProtocol",
-            RoutineRepository(user=self.user),
+            RoutineRepository(),
         )
         self._routine_rw_repo = routine_repo
 
         tactic_repo = cast(
             "TacticRepositoryReadWriteProtocol",
-            TacticRepository(user=self.user),
+            TacticRepository(),
         )
         self._tactic_rw_repo = tactic_repo
 
         task_definition_repo = cast(
             "TaskDefinitionRepositoryReadWriteProtocol",
-            TaskDefinitionRepository(user=self.user),
+            TaskDefinitionRepository(),
         )
         self._task_definition_rw_repo = task_definition_repo
 
         task_repo = cast(
             "TaskRepositoryReadWriteProtocol",
-            TaskRepository(user=self.user),
+            TaskRepository(),
         )
         self._task_rw_repo = task_repo
 
         time_block_definition_repo = cast(
             "TimeBlockDefinitionRepositoryReadWriteProtocol",
-            TimeBlockDefinitionRepository(user=self.user),
+            TimeBlockDefinitionRepository(),
         )
         self._time_block_definition_rw_repo = time_block_definition_repo
 
         trigger_repo = cast(
             "TriggerRepositoryReadWriteProtocol",
-            TriggerRepository(user=self.user),
+            TriggerRepository(),
         )
         self._trigger_rw_repo = trigger_repo
 
         usecase_config_repo = cast(
             "UseCaseConfigRepositoryReadWriteProtocol",
-            UseCaseConfigRepository(user=self.user),
+            UseCaseConfigRepository(),
         )
         self._usecase_config_rw_repo = usecase_config_repo
 
         # Chatbot-related repositories
-        bot_personality_repo = cast(
-            "BotPersonalityRepositoryReadWriteProtocol",
-            BotPersonalityRepository(user=self.user),
-        )
-        self._bot_personality_rw_repo = bot_personality_repo
-
         brain_dump_repo = cast(
             "BrainDumpRepositoryReadWriteProtocol",
-            BrainDumpRepository(user=self.user),
+            BrainDumpRepository(),
         )
         self._brain_dump_rw_repo = brain_dump_repo
 
         message_repo = cast(
             "MessageRepositoryReadWriteProtocol",
-            MessageRepository(user=self.user),
+            MessageRepository(),
         )
         self._message_rw_repo = message_repo
 
         factoid_repo = cast(
             "FactoidRepositoryReadWriteProtocol",
-            FactoidRepository(user=self.user),
+            FactoidRepository(),
         )
         self._factoid_rw_repo = factoid_repo
 
         push_notification_repo = cast(
             "PushNotificationRepositoryReadWriteProtocol",
-            PushNotificationRepository(user=self.user),
+            PushNotificationRepository(),
         )
         self._push_notification_rw_repo = push_notification_repo
 
         user_check_in_repo = cast(
             "UserCheckInRepositoryReadWriteProtocol",
-            UserCheckInRepository(user=self.user),
+            UserCheckInRepository(),
         )
         self._user_check_in_rw_repo = user_check_in_repo
 
@@ -581,6 +559,14 @@ class SqlAlchemyUnitOfWork:
 
         await self._trigger_rw_repo.set_tactics_for_trigger(trigger_id, tactic_ids)
 
+    async def save_settings(self, settings: value_objects.Settings) -> None:
+        """Replace the settings."""
+        await SettingsRepository().save(settings)
+
+    async def save_credentials(self, credentials: value_objects.Credentials) -> None:
+        """Replace what the password is checked against."""
+        await CredentialsRepository().save(credentials)
+
     def _get_repository_for_entity(self, entity: BaseEntityObject) -> Any:
         """Get the appropriate read-write repository for an entity type.
 
@@ -612,7 +598,9 @@ class SqlAlchemyUnitOfWork:
         Note: Events are not collected here - they remain on entities
         to be collected after processing.
         """
-        user_timezone = await self._get_user_timezone()
+        # Read here, so that it's right even if it was changed in this unit of work.
+        self._user_timezone = (await SettingsRepository().get()).timezone
+        user_timezone = self._user_timezone
 
         for entity in self._added_entities:
             repo = self._get_repository_for_entity(entity)
@@ -683,17 +671,6 @@ class SqlAlchemyUnitOfWork:
                 # Update the entity (existing entity with changes)
                 await repo.put(entity)
 
-    async def _get_user_timezone(self) -> str | None:
-        """Fetch and cache the user's timezone setting."""
-        if self._user_timezone_cache is not _UNSET:
-            return cast("str | None", self._user_timezone_cache)
-        try:
-            timezone = self.user.settings.timezone if self.user.settings else None
-        except Exception:
-            timezone = None
-        self._user_timezone_cache = timezone
-        return timezone
-
     def _collect_domain_events_from_entities(self) -> list[DomainEvent]:
         """Collect domain events from all added entities.
 
@@ -704,9 +681,6 @@ class SqlAlchemyUnitOfWork:
             A list of all domain events collected from entities.
         """
         events: list[DomainEvent] = []
-        user_timezone: str | None = None
-        if self._user_timezone_cache is not _UNSET:
-            user_timezone = cast("str | None", self._user_timezone_cache)
 
         for entity in self._added_entities:
             entity_events = entity.collect_events()
@@ -719,7 +693,7 @@ class SqlAlchemyUnitOfWork:
                     ):
                         occurred_at = getattr(event, "occurred_at", datetime.now(UTC))
                         entity_date = _extract_entity_date(
-                            entity, occurred_at, user_timezone=user_timezone
+                            entity, occurred_at, user_timezone=self._user_timezone
                         )
                         event_entity_id = (
                             event.entity_id
@@ -929,17 +903,9 @@ class SqlAlchemyUnitOfWorkFactory:
         self._pubsub_gateway = pubsub_gateway
         self._background = background
 
-    def create(self, user: UserEntity) -> UnitOfWorkProtocol:
-        """Create a new UnitOfWork instance for the given user.
-
-        Args:
-            user: The user entity to scope the unit of work to.
-
-        Returns:
-            A new UnitOfWork instance (not yet entered).
-        """
+    def create(self) -> UnitOfWorkProtocol:
+        """Create a new UnitOfWork instance (not yet entered)."""
         return SqlAlchemyUnitOfWork(
-            user=user,
             pubsub_gateway=self._pubsub_gateway,
             background=self._background,
         )

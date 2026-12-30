@@ -47,7 +47,6 @@ def _read(
     user_timezone: str | None = "UTC",
 ) -> CalendarChanges:
     calendar = CalendarEntity(
-        user_id=uuid4(),
         name="Me",
         auth_token_id=uuid4(),
         platform_id="me@example.com",

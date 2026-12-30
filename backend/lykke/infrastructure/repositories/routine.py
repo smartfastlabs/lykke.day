@@ -15,10 +15,10 @@ from lykke.infrastructure.repositories.base.utils import (
     filter_init_false_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class RoutineRepository(UserScopedBaseRepository[RoutineEntity, value_objects.RoutineQuery]):
+class RoutineRepository(BaseRepository[RoutineEntity, value_objects.RoutineQuery]):
     Object = RoutineEntity
     table = routines_tbl
     QueryClass = value_objects.RoutineQuery
@@ -44,10 +44,9 @@ class RoutineRepository(UserScopedBaseRepository[RoutineEntity, value_objects.Ro
         """Convert a Routine entity to a database row dict."""
         row: dict[str, Any] = {
             "id": routine.id,
-            "user_id": routine.user_id,
             "date": routine.date,
             "day_id": routine.day_id
-            or DayEntity.id_from_date_and_user(routine.date, routine.user_id),
+            or DayEntity.id_from_date(routine.date),
             "routine_definition_id": routine.routine_definition_id,
             "name": routine.name,
             "category": enum_to_value(routine.category),

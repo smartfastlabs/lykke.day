@@ -14,7 +14,6 @@ class Task(HasDateMixin, Base):
     __tablename__ = "tasks"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     scheduled_date = Column(Date, nullable=False)
     name = Column(String, nullable=False)
     status = Column(String, nullable=False)  # TaskStatus enum as string
@@ -33,5 +32,4 @@ class Task(HasDateMixin, Base):
         Index("idx_tasks_date", "date"),
         Index("idx_tasks_day_id", "day_id"),
         Index("idx_tasks_routine_definition_id", "routine_definition_id"),
-        Index("idx_tasks_user_id", "user_id"),
     )

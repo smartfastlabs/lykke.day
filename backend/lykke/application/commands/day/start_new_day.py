@@ -20,7 +20,7 @@ class StartNewDayHandler(BaseCommandHandler[StartNewDayCommand, None]):
 
     async def handle(self, command: StartNewDayCommand) -> None:
         """Begin today. Doing it again changes nothing."""
-        today = get_current_date(self.user.settings.timezone)
+        today = get_current_date(self.settings.timezone)
         context = await self.schedule_day_handler.handle(ScheduleDayCommand(date=today))
         async with self.new_uow() as uow:
             context.day.announce()

@@ -1,12 +1,12 @@
-"""Command to replace the owner's password."""
+"""Command to replace the password."""
 
 import asyncio
 from dataclasses import dataclass
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.identity import CurrentUserAccessProtocol
 from lykke.application.repositories import DeviceSessionRepositoryReadOnlyProtocol
 from lykke.core.utils.passwords import generate_password, hash_password
+from lykke.domain.value_objects import Credentials
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,6 @@ class ResetPasswordCommand(Command):
 class ResetPasswordHandler(BaseCommandHandler[ResetPasswordCommand, str]):
     """Replaces the password and signs every device out."""
 
-    current_user_access: CurrentUserAccessProtocol
     device_session_ro_repo: DeviceSessionRepositoryReadOnlyProtocol
 
     async def handle(self, command: ResetPasswordCommand) -> str:
@@ -25,7 +24,7 @@ class ResetPasswordHandler(BaseCommandHandler[ResetPasswordCommand, str]):
         password = generate_password()
         hashed_password = await asyncio.to_thread(hash_password, password)
         async with self.new_uow() as uow:
-            await self.current_user_access.update_password(hashed_password)
+            await uow.save_credentials(Credentials(hashed_password=hashed_password))
             for device_session in await self.device_session_ro_repo.all():
                 await uow.delete(device_session)
         return password

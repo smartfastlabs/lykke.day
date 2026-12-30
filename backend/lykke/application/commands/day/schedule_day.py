@@ -215,7 +215,7 @@ class ScheduleDayHandler(
             force: If True, bypass the early return for existing days
             cleanup_existing_tasks: If True, delete tasks for the date before scheduling
         """
-        day_id = DayEntity.id_from_date_and_user(command.date, self.user.id)
+        day_id = DayEntity.id_from_date(command.date)
         if existing_day is None:
             if force:
                 try:
@@ -268,13 +268,9 @@ class ScheduleDayHandler(
         template = await self.day_template_ro_repo.get(preview_result.day.template.id)
 
         timezone = ZoneInfo("UTC")
-        try:
-            user = self.user
-        except Exception:
-            user = None
-        if user and user.settings.timezone:
+        if self.settings.timezone:
             try:
-                timezone = ZoneInfo(user.settings.timezone)
+                timezone = ZoneInfo(self.settings.timezone)
             except (ZoneInfoNotFoundError, ValueError):
                 timezone = ZoneInfo("UTC")
 
@@ -346,7 +342,6 @@ class ScheduleDayHandler(
             # Create and schedule the day
             day = DayEntity.create_for_date(
                 command.date,
-                user_id=self.user.id,
                 template=template,
             )
             day.high_level_plan = template.high_level_plan
@@ -377,7 +372,6 @@ class ScheduleDayHandler(
                             starts_at=starts_at,
                             ends_at=ends_at,
                         ),
-                        user_id=day.user_id,
                     )
                 )
             uow.add(day)
@@ -395,7 +389,6 @@ class ScheduleDayHandler(
                 command.date
             ):
                 routine = RoutineEntity(
-                    user_id=self.user.id,
                     date=command.date,
                     routine_definition_id=routine_definition.id,
                     name=routine_definition.name,

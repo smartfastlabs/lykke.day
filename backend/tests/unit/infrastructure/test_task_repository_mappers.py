@@ -3,8 +3,6 @@
 from datetime import date as dt_date
 from uuid import uuid4
 
-import pytest
-
 from lykke.domain.entities import TaskEntity
 from lykke.domain.value_objects.task import (
     TaskCategory,
@@ -21,13 +19,11 @@ def test_entity_to_row_converts_enums_to_values():
     This is a regression test for a bug where str(task.status) was producing
     'TaskStatus.NOT_STARTED' instead of 'NOT_STARTED', causing deserialization to fail.
     """
-    user_id = uuid4()
     test_date = dt_date(2026, 1, 12)
 
     # Create a task entity with various enum values
     task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,
         name="Enum Test Task",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.CHORE,
@@ -54,13 +50,11 @@ def test_entity_to_row_converts_enums_to_values():
 
 def test_row_to_entity_converts_string_values_to_enums():
     """Test that row_to_entity converts string values back to enum instances."""
-    user_id = uuid4()
     test_date = dt_date(2026, 1, 12)
     task_id = uuid4()
 
     row = {
         "id": task_id,
-        "user_id": user_id,
         "date": test_date,
         "scheduled_date": test_date,
         "name": "String enum task",
@@ -92,13 +86,11 @@ def test_row_to_entity_converts_string_values_to_enums():
 
 def test_entity_to_row_and_back_roundtrip():
     """Test that converting entity->row->entity preserves all enum values correctly."""
-    user_id = uuid4()
     test_date = dt_date(2026, 1, 12)
 
     # Create a task entity
     original_task = TaskEntity(
         id=uuid4(),
-        user_id=user_id,
         name="Roundtrip Test Task",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.CHORE,
@@ -119,4 +111,3 @@ def test_entity_to_row_and_back_roundtrip():
     assert restored_task.frequency == original_task.frequency
     assert restored_task.name == original_task.name
     assert restored_task.id == original_task.id
-    assert restored_task.user_id == original_task.user_id

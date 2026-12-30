@@ -1,6 +1,6 @@
 """Calendars table definition."""
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Uuid
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -13,7 +13,6 @@ class Calendar(Base):
     __tablename__ = "calendars"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     auth_token_id = Column(Uuid, ForeignKey("auth_tokens.id"), nullable=True)
     platform_id = Column(String, nullable=False)
@@ -26,5 +25,3 @@ class Calendar(Base):
     next_sync_at = Column(UtcDateTime, nullable=True)
     sync_error = Column(String, nullable=True)  # CalendarSyncError enum as string
     sync_failures = Column(Integer, nullable=False)
-
-    __table_args__ = (Index("idx_calendars_user_id", "user_id"),)

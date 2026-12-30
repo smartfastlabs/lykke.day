@@ -11,11 +11,10 @@ from lykke.domain.entities import FactoidEntity
 
 
 @pytest.mark.asyncio
-async def test_get(factoid_repo, test_user):
+async def test_get(factoid_repo):
     """Test getting a factoid by ID."""
     factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.EPISODIC,
         criticality=value_objects.FactoidCriticality.NORMAL,
         content="User prefers morning workouts.",
@@ -25,7 +24,6 @@ async def test_get(factoid_repo, test_user):
     result = await factoid_repo.get(factoid.id)
 
     assert result.id == factoid.id
-    assert result.user_id == test_user.id
     assert result.content == "User prefers morning workouts."
 
 
@@ -37,11 +35,10 @@ async def test_get_not_found(factoid_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(factoid_repo, test_user):
+async def test_put(factoid_repo):
     """Test creating a new factoid."""
     factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         criticality=value_objects.FactoidCriticality.IMPORTANT,
         content="User has a cat named Whiskers.",
@@ -59,11 +56,10 @@ async def test_put(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_update_criticality(factoid_repo, test_user):
+async def test_update_criticality(factoid_repo):
     """Test updating factoid criticality."""
     factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.EPISODIC,
         criticality=value_objects.FactoidCriticality.NORMAL,
         content="User mentioned they like coffee.",
@@ -81,11 +77,10 @@ async def test_update_criticality(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_access_tracking(factoid_repo, test_user):
+async def test_access_tracking(factoid_repo):
     """Test factoid access tracking."""
     factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.PROCEDURAL,
         content="User's preferred meditation technique is box breathing.",
         access_count=0,
@@ -101,17 +96,15 @@ async def test_access_tracking(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_search_by_type(factoid_repo, test_user):
+async def test_search_by_type(factoid_repo):
     """Test searching factoids by factoid_type."""
     factoid1 = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.EPISODIC,
         content="Episodic memory",
     )
     factoid2 = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="Semantic memory",
     )
@@ -129,18 +122,16 @@ async def test_search_by_type(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_search_by_criticality(factoid_repo, test_user):
+async def test_search_by_criticality(factoid_repo):
     """Test searching factoids by criticality."""
     factoid1 = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         criticality=value_objects.FactoidCriticality.CRITICAL,
         content="Critical information",
     )
     factoid2 = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         criticality=value_objects.FactoidCriticality.NORMAL,
         content="Normal information",
@@ -159,12 +150,11 @@ async def test_search_by_criticality(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_factoid_with_embedding(factoid_repo, test_user):
+async def test_factoid_with_embedding(factoid_repo):
     """Test factoid with vector embedding."""
     embedding = [0.1, 0.2, 0.3, 0.4, 0.5] * 307  # 1535 dimensions (example)
     factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="Factoid with embedding",
         embedding=embedding,
@@ -176,11 +166,10 @@ async def test_factoid_with_embedding(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_entity_to_row_and_back(factoid_repo, test_user):
+async def test_entity_to_row_and_back(factoid_repo):
     """Test round-trip conversion: entity -> row -> entity."""
     original = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.PROCEDURAL,
         criticality=value_objects.FactoidCriticality.IMPORTANT,
         content="User's morning routine: wake at 6am, meditate for 10 minutes, then breakfast.",
@@ -198,7 +187,6 @@ async def test_entity_to_row_and_back(factoid_repo, test_user):
 
     # Verify row structure
     assert row["id"] == original.id
-    assert row["user_id"] == test_user.id
     assert row["factoid_type"] == "procedural"
     assert row["criticality"] == "important"
     assert row["content"] == original.content
@@ -213,7 +201,6 @@ async def test_entity_to_row_and_back(factoid_repo, test_user):
 
     # Verify entity matches original
     assert restored.id == original.id
-    assert restored.user_id == original.user_id
     assert restored.factoid_type == original.factoid_type
     assert restored.criticality == original.criticality
     assert restored.content == original.content
@@ -227,11 +214,10 @@ async def test_entity_to_row_and_back(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_boolean_string_conversion(factoid_repo, test_user):
+async def test_boolean_string_conversion(factoid_repo):
     """Test that boolean fields are properly converted to/from strings."""
     factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="Test boolean conversion",
         ai_suggested=True,
@@ -245,25 +231,22 @@ async def test_boolean_string_conversion(factoid_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_is_important_or_critical_method(factoid_repo, test_user):
+async def test_is_important_or_critical_method(factoid_repo):
     """Test the is_important_or_critical helper method."""
     normal_factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.EPISODIC,
         criticality=value_objects.FactoidCriticality.NORMAL,
         content="Normal fact",
     )
     important_factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         criticality=value_objects.FactoidCriticality.IMPORTANT,
         content="Important fact",
     )
     critical_factoid = FactoidEntity(
         id=uuid4(),
-        user_id=test_user.id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         criticality=value_objects.FactoidCriticality.CRITICAL,
         content="Critical fact",

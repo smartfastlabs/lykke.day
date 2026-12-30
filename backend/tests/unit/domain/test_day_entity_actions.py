@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date as dt_date, datetime, time
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -27,19 +27,17 @@ from lykke.domain.events.task_events import (
 )
 
 
-def _build_day(user_id: UUID) -> DayEntity:
+def _build_day() -> DayEntity:
     template = DayTemplateEntity(
-        user_id=user_id,
         slug="default",
         routine_definition_ids=[],
         time_blocks=[],
     )
-    return DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template)
+    return DayEntity.create_for_date(dt_date(2025, 11, 27), template)
 
 
-def _build_task(user_id: UUID, date: dt_date) -> TaskEntity:
+def _build_task(date: dt_date) -> TaskEntity:
     return TaskEntity(
-        user_id=user_id,
         scheduled_date=date,
         name="Task",
         status=value_objects.TaskStatus.READY,
@@ -50,8 +48,7 @@ def _build_task(user_id: UUID, date: dt_date) -> TaskEntity:
 
 
 def test_day_schedule_and_unschedule_emit_events() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     template = day.template
     assert template is not None
 
@@ -68,16 +65,14 @@ def test_day_schedule_and_unschedule_emit_events() -> None:
 
 
 def test_day_unschedule_requires_scheduled_status() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
 
     with pytest.raises(DomainError, match="Cannot unschedule day"):
         day.unschedule()
 
 
 def test_day_schedule_raises_for_invalid_status() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     template = day.template
     assert template is not None
     day.status = value_objects.DayStatus.SCHEDULED
@@ -87,8 +82,7 @@ def test_day_schedule_raises_for_invalid_status() -> None:
 
 
 def test_day_complete_requires_scheduled_status() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
 
     with pytest.raises(DomainError, match="Cannot complete day"):
         day.complete()
@@ -105,9 +99,8 @@ def test_day_complete_requires_scheduled_status() -> None:
 
 
 def test_day_record_task_action_emits_events() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
-    task = _build_task(user_id, day.date)
+    day = _build_day()
+    task = _build_task(day.date)
     action = value_objects.Action(type=value_objects.ActionType.COMPLETE)
 
     day.record_task_action(task, action)
@@ -119,9 +112,8 @@ def test_day_record_task_action_emits_events() -> None:
 
 
 def test_day_record_task_action_without_status_change() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
-    task = _build_task(user_id, day.date)
+    day = _build_day()
+    task = _build_task(day.date)
     action = value_objects.Action(type=value_objects.ActionType.NOTIFY)
 
     day.record_task_action(task, action)
@@ -132,9 +124,8 @@ def test_day_record_task_action_without_status_change() -> None:
 
 
 def test_day_record_task_action_emits_punt_event() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
-    task = _build_task(user_id, day.date)
+    day = _build_day()
+    task = _build_task(day.date)
     action = value_objects.Action(type=value_objects.ActionType.PUNT)
 
     day.record_task_action(task, action)
@@ -143,26 +134,8 @@ def test_day_record_task_action_emits_punt_event() -> None:
     assert any(isinstance(event, TaskPuntedEvent) for event in events)
 
 
-def test_day_record_task_action_validates_task() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
-    task = _build_task(user_id, dt_date(2025, 11, 28))
-
-    with pytest.raises(DomainError, match="does not match day date"):
-        day.record_task_action(
-            task, value_objects.Action(type=value_objects.ActionType.NOTIFY)
-        )
-
-    task = _build_task(uuid4(), day.date)
-    with pytest.raises(DomainError, match="does not match day user_id"):
-        day.record_task_action(
-            task, value_objects.Action(type=value_objects.ActionType.NOTIFY)
-        )
-
-
 def test_day_alarm_lifecycle() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm = value_objects.Alarm(
         name="Wake up",
         time=time(8, 0),
@@ -183,8 +156,7 @@ def test_day_alarm_lifecycle() -> None:
 
 
 def test_day_remove_alarm_respects_type_and_url() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm_a = value_objects.Alarm(
         name="Alarm",
         time=time(8, 0),
@@ -212,8 +184,7 @@ def test_day_remove_alarm_respects_type_and_url() -> None:
 
 
 def test_day_remove_alarm_skips_non_matching_name_and_url() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm_a = value_objects.Alarm(
         name="Alarm A",
         time=time(8, 0),
@@ -248,16 +219,14 @@ def test_day_remove_alarm_skips_non_matching_name_and_url() -> None:
 
 
 def test_day_remove_alarm_raises_when_missing() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
 
     with pytest.raises(DomainError, match="not found in this day"):
         day.remove_alarm("Missing", time(9, 0))
 
 
 def test_day_update_alarm_status_emits_events() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm = value_objects.Alarm(name="Alarm", time=time(9, 0))
     day.add_alarm(alarm)
     day.collect_events()
@@ -287,8 +256,7 @@ def test_day_update_alarm_status_emits_events() -> None:
 
 
 def test_day_update_alarm_status_requires_snooze_until() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm = value_objects.Alarm(name="Alarm", time=time(9, 0))
     day.add_alarm(alarm)
 
@@ -297,16 +265,14 @@ def test_day_update_alarm_status_requires_snooze_until() -> None:
 
 
 def test_day_update_alarm_status_raises_when_missing() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
 
     with pytest.raises(DomainError, match="not found in this day"):
         day.update_alarm_status(uuid4(), value_objects.AlarmStatus.ACTIVE)
 
 
 def test_day_update_alarm_status_skips_non_matching_alarm() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm_a = value_objects.Alarm(name="Alarm A", time=time(8, 0))
     alarm_b = value_objects.Alarm(name="Alarm B", time=time(9, 0))
     day.add_alarm(alarm_a)
@@ -319,8 +285,7 @@ def test_day_update_alarm_status_skips_non_matching_alarm() -> None:
 
 
 def test_day_update_alarm_status_noop_returns_alarm() -> None:
-    user_id = uuid4()
-    day = _build_day(user_id)
+    day = _build_day()
     alarm = value_objects.Alarm(name="Alarm", time=time(9, 0))
     day.add_alarm(alarm)
     day.collect_events()

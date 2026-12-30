@@ -25,7 +25,6 @@ if TYPE_CHECKING:
 class TaskSchema(BaseEntitySchema):
     """API schema for Task entity."""
 
-    user_id: UUID
     scheduled_date: date
     name: str
     status: TaskStatus

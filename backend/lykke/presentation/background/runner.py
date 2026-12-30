@@ -19,8 +19,8 @@ from lykke.application.commands.calendar import (
 from lykke.application.commands.day import (
     StartNewDayCommand,
     StartNewDayHandler,
-    TriggerAlarmsForUserCommand,
-    TriggerAlarmsForUserHandler,
+    TriggerAlarmsCommand,
+    TriggerAlarmsHandler,
 )
 from lykke.application.commands.message import (
     ProcessChatMessageCommand,
@@ -51,7 +51,6 @@ from lykke.core.exceptions import ConflictError
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.handler_factory import CommandHandlerFactory
 
@@ -65,7 +64,7 @@ _HANDLERS: dict[type[Command], type[BaseCommandHandler]] = {
     SmartNotificationCommand: SmartNotificationHandler,
     StartNewDayCommand: StartNewDayHandler,
     SyncAllCalendarsCommand: SyncAllCalendarsHandler,
-    TriggerAlarmsForUserCommand: TriggerAlarmsForUserHandler,
+    TriggerAlarmsCommand: TriggerAlarmsHandler,
     UserStatusUseCaseCommand: UserStatusUseCaseHandler,
 }
 
@@ -81,17 +80,15 @@ class BackgroundRunner(BackgroundProtocol):
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def get_handlers(self) -> CommandHandlerFactory | None:
-        """Get the owner's handlers, or None if Lykke isn't set up yet."""
-        owners = await UnauthenticatedIdentityAccess().list_active_users()
-        if not owners:
-            return None
-        return CommandHandlerFactory(
-            user=owners[0],
+        """Get handlers with the current settings, or None if Lykke isn't set up yet."""
+        handlers = await CommandHandlerFactory.load(
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(
                 pubsub_gateway=self._pubsub_gateway, background=self
             ),
         )
+        is_set_up = await handlers.ro_repos.credentials_ro_repo.get() is not None
+        return handlers if is_set_up else None
 
     def start(self, command: Command) -> None:
         """Start a command. Commands of the same type run one after another."""

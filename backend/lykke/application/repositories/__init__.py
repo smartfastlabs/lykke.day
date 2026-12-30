@@ -8,10 +8,6 @@ from .auth_token_repository import (
     AuthTokenRepositoryReadOnlyProtocol,
     AuthTokenRepositoryReadWriteProtocol,
 )
-from .bot_personality_repository import (
-    BotPersonalityRepositoryReadOnlyProtocol,
-    BotPersonalityRepositoryReadWriteProtocol,
-)
 from .brain_dump_repository import (
     BrainDumpRepositoryReadOnlyProtocol,
     BrainDumpRepositoryReadWriteProtocol,
@@ -27,6 +23,10 @@ from .calendar_entry_series_repository import (
 from .calendar_repository import (
     CalendarRepositoryReadOnlyProtocol,
     CalendarRepositoryReadWriteProtocol,
+)
+from .credentials_repository import (
+    CredentialsRepositoryReadOnlyProtocol,
+    CredentialsRepositoryReadWriteProtocol,
 )
 from .day_repository import (
     DayRepositoryReadOnlyProtocol,
@@ -64,6 +64,10 @@ from .routine_repository import (
     RoutineRepositoryReadOnlyProtocol,
     RoutineRepositoryReadWriteProtocol,
 )
+from .settings_repository import (
+    SettingsRepositoryReadOnlyProtocol,
+    SettingsRepositoryReadWriteProtocol,
+)
 from .tactic_repository import (
     TacticRepositoryReadOnlyProtocol,
     TacticRepositoryReadWriteProtocol,
@@ -84,21 +88,19 @@ from .trigger_repository import (
     TriggerRepositoryReadOnlyProtocol,
     TriggerRepositoryReadWriteProtocol,
 )
-from .user_check_in_repository import (
-    UserCheckInRepositoryReadOnlyProtocol,
-    UserCheckInRepositoryReadWriteProtocol,
-)
 from .usecase_config_repository import (
     UseCaseConfigRepositoryReadOnlyProtocol,
     UseCaseConfigRepositoryReadWriteProtocol,
+)
+from .user_check_in_repository import (
+    UserCheckInRepositoryReadOnlyProtocol,
+    UserCheckInRepositoryReadWriteProtocol,
 )
 
 # Exported repository protocols (sorted alphabetically)
 __all__ = [
     "AuthTokenRepositoryReadOnlyProtocol",
     "AuthTokenRepositoryReadWriteProtocol",
-    "BotPersonalityRepositoryReadOnlyProtocol",
-    "BotPersonalityRepositoryReadWriteProtocol",
     "BrainDumpRepositoryReadOnlyProtocol",
     "BrainDumpRepositoryReadWriteProtocol",
     "CalendarEntryRepositoryReadOnlyProtocol",
@@ -107,10 +109,14 @@ __all__ = [
     "CalendarEntrySeriesRepositoryReadWriteProtocol",
     "CalendarRepositoryReadOnlyProtocol",
     "CalendarRepositoryReadWriteProtocol",
+    "CredentialsRepositoryReadOnlyProtocol",
+    "CredentialsRepositoryReadWriteProtocol",
     "DayRepositoryReadOnlyProtocol",
     "DayRepositoryReadWriteProtocol",
     "DayTemplateRepositoryReadOnlyProtocol",
     "DayTemplateRepositoryReadWriteProtocol",
+    "DeviceSessionRepositoryReadOnlyProtocol",
+    "DeviceSessionRepositoryReadWriteProtocol",
     "FactoidRepositoryReadOnlyProtocol",
     "FactoidRepositoryReadWriteProtocol",
     "MessageRepositoryReadOnlyProtocol",
@@ -123,6 +129,8 @@ __all__ = [
     "RoutineDefinitionRepositoryReadWriteProtocol",
     "RoutineRepositoryReadOnlyProtocol",
     "RoutineRepositoryReadWriteProtocol",
+    "SettingsRepositoryReadOnlyProtocol",
+    "SettingsRepositoryReadWriteProtocol",
     "TacticRepositoryReadOnlyProtocol",
     "TacticRepositoryReadWriteProtocol",
     "TaskDefinitionRepositoryReadOnlyProtocol",

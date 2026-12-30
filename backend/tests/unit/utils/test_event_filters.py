@@ -13,17 +13,15 @@ from lykke.domain.entities import CalendarEntity, CalendarEntryEntity
 
 
 @pytest.fixture
-def test_calendar_entry(test_user_id: str) -> CalendarEntryEntity:
+def test_calendar_entry() -> CalendarEntryEntity:
     """Create a calendar entry for testing."""
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     return CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Test Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -95,19 +93,15 @@ def test_is_calendar_entry_eligible_for_upcoming_too_far_future(
         assert result is False
 
 
-def test_is_calendar_entry_eligible_for_upcoming_no_ends_at(
-    test_user_id: str,
-) -> None:
+def test_is_calendar_entry_eligible_for_upcoming_no_ends_at() -> None:
     """Test calendar entries without ends_at are handled correctly."""
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="All Day Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -124,11 +118,10 @@ def test_is_calendar_entry_eligible_for_upcoming_no_ends_at(
         assert result is True
 
 
-def test_filter_upcoming_calendar_entries(test_user_id: str) -> None:
+def test_filter_upcoming_calendar_entries() -> None:
     """Test filter_upcoming_calendar_entries filters entries correctly."""
     auth_token_id = uuid4()
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
@@ -136,7 +129,6 @@ def test_filter_upcoming_calendar_entries(test_user_id: str) -> None:
     )
     # Eligible entry starts at 12:00 UTC, which is within 3 hours of 10:00 UTC
     eligible_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Eligible Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -147,7 +139,6 @@ def test_filter_upcoming_calendar_entries(test_user_id: str) -> None:
         frequency=value_objects.TaskFrequency.ONCE,
     )
     cancelled_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Cancelled Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -158,7 +149,6 @@ def test_filter_upcoming_calendar_entries(test_user_id: str) -> None:
         frequency=value_objects.TaskFrequency.ONCE,
     )
     future_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Future Event",
         starts_at=datetime.datetime(2025, 11, 27, 20, 0, 0, tzinfo=UTC),
@@ -187,17 +177,15 @@ def test_filter_upcoming_calendar_entries_empty_list() -> None:
         assert result == []
 
 
-def test_filter_upcoming_calendar_entries_excludes_not_going(test_user_id: str) -> None:
+def test_filter_upcoming_calendar_entries_excludes_not_going() -> None:
     """Entries marked NOT_GOING should not be included in upcoming results."""
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     not_going_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Not going event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -215,19 +203,15 @@ def test_filter_upcoming_calendar_entries_excludes_not_going(test_user_id: str) 
         assert result == []
 
 
-def test_filter_upcoming_calendar_entries_ongoing_events(
-    test_user_id: str,
-) -> None:
+def test_filter_upcoming_calendar_entries_ongoing_events() -> None:
     """Test filter_upcoming_calendar_entries includes ongoing events."""
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     ongoing_entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Ongoing Event",
         starts_at=datetime.datetime(2025, 11, 27, 9, 0, 0, tzinfo=UTC),

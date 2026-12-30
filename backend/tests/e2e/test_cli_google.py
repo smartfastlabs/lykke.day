@@ -209,17 +209,17 @@ def test_disconnecting_can_remove_events_even_offline(
 ):
     write(
         database,
-        "INSERT INTO calendar_entry_series (id, user_id, calendar_id, name, "
+        "INSERT INTO calendar_entry_series (id, calendar_id, name, "
         "platform_id, platform, frequency, created_at, updated_at) "
-        "SELECT lower(hex(randomblob(16))), user_id, id, 'Standup', 's', 'google', "
+        "SELECT lower(hex(randomblob(16))), id, 'Standup', 's', 'google', "
         "'WEEKLY', datetime(), datetime() FROM calendars WHERE sync_enabled",
     )
     write(
         database,
-        "INSERT INTO calendar_entries (id, user_id, calendar_id, "
+        "INSERT INTO calendar_entries (id, calendar_id, "
         "calendar_entry_series_id, name, platform_id, platform, status, "
         "starts_at, frequency, created_at, updated_at, date, day_id) "
-        "SELECT lower(hex(randomblob(16))), user_id, calendar_id, id, 'Standup', 'e', "
+        "SELECT lower(hex(randomblob(16))), calendar_id, id, 'Standup', 'e', "
         "'google', 'confirmed', datetime(), 'WEEKLY', datetime(), datetime(), date(), "
         "lower(hex(randomblob(16))) FROM calendar_entry_series",
     )

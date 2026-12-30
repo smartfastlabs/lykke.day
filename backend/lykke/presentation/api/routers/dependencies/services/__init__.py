@@ -21,14 +21,11 @@ from lykke.application.unit_of_work import (
     ReadOnlyRepositoryFactory,
     UnitOfWorkFactory,
 )
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
-from lykke.presentation.api.routers.dependencies.user import (
-    get_current_user,
-)
 from lykke.presentation.handler_factory import QueryHandlerFactory
 
 
@@ -45,6 +42,15 @@ def get_background(connection: HTTPConnection) -> BackgroundProtocol:
 def get_read_only_repository_factory() -> ReadOnlyRepositoryFactory:
     """Get a ReadOnlyRepositoryFactory instance."""
     return SqlAlchemyReadOnlyRepositoryFactory()
+
+
+async def get_current_settings(
+    ro_repo_factory: Annotated[
+        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
+    ],
+) -> Settings:
+    """Get the settings as they are at the start of the request."""
+    return await ro_repo_factory.create().settings_ro_repo.get()
 
 
 def get_unit_of_work_factory(
@@ -71,13 +77,13 @@ class DayContextPartHandlers:
 
 
 def get_day_context_part_handlers(
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_current_settings)],
     ro_repo_factory: Annotated[
         ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
     ],
 ) -> DayContextPartHandlers:
     """Get the handlers that load a day in parts."""
-    factory = QueryHandlerFactory(user=user, ro_repo_factory=ro_repo_factory)
+    factory = QueryHandlerFactory(settings=settings, ro_repo_factory=ro_repo_factory)
     return DayContextPartHandlers(
         day=factory.create(GetDayEntityHandler),
         tasks=factory.create(GetDayTasksHandler),

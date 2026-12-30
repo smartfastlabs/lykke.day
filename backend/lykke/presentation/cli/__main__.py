@@ -10,7 +10,7 @@ from loguru import logger
 from sqlalchemy.exc import OperationalError
 
 from lykke.infrastructure.database.migrations import migrate
-from lykke.presentation.cli import google, owner
+from lykke.presentation.cli import access, google
 from lykke.presentation.cli.terminal import CliError
 
 if TYPE_CHECKING:
@@ -25,20 +25,20 @@ def _build_parser() -> argparse.ArgumentParser:
 
     setup = commands.add_parser("setup", help="start here: get a password")
     setup.add_argument("--name", help="what Lykke should call you")
-    setup.set_defaults(run=owner.set_up)
+    setup.set_defaults(run=access.set_up)
 
     reset = commands.add_parser(
         "reset-password", help="make a new password and sign out every device"
     )
     reset.add_argument("--yes", action="store_true", help="don't ask first")
-    reset.set_defaults(run=owner.reset_password)
+    reset.set_defaults(run=access.reset_password)
 
     devices = commands.add_parser("devices", help="list or sign out devices")
-    devices.set_defaults(run=owner.list_devices)
+    devices.set_defaults(run=access.list_devices)
     device_commands = devices.add_subparsers(dest="device_command")
     remove = device_commands.add_parser("remove", help="sign one device out")
     remove.add_argument("id", help="the ID shown by `make devices`")
-    remove.set_defaults(run=owner.remove_device)
+    remove.set_defaults(run=access.remove_device)
 
     google_parser = commands.add_parser("google", help="connect Google Calendar")
     google_parser.set_defaults(run=google.show_status)

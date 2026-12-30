@@ -11,107 +11,20 @@ from lykke.infrastructure.repositories import (
     DayRepository,
     DayTemplateRepository,
 )
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
-
-
-@pytest.mark.asyncio
-async def test_get_current_user_profile(authenticated_client):
-    client, user = await authenticated_client()
-
-    response = client.get("/me")
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["id"] == str(user.id)
-    assert data["name"] == user.name
-    assert data["settings"]["template_defaults"] == user.settings.template_defaults
-
-
-@pytest.mark.asyncio
-async def test_update_current_user_profile(authenticated_client):
-    client, user = await authenticated_client()
-
-    payload = {
-        "name": "Sam",
-        "settings": {
-            "template_defaults": ["m", "t", "w", "th", "f", "sa", "su"],
-        },
-    }
-
-    response = client.put("/me", json=payload)
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["name"] == "Sam"
-    assert data["settings"]["template_defaults"] == [
-        "m",
-        "t",
-        "w",
-        "th",
-        "f",
-        "sa",
-        "su",
-    ]
-
-
-@pytest.mark.asyncio
-async def test_update_current_user_profile_requires_seven_defaults(
-    authenticated_client,
-):
-    client, _ = await authenticated_client()
-
-    payload = {
-        "settings": {"template_defaults": ["only-one"]},
-    }
-
-    response = client.put("/me", json=payload)
-
-    # Pydantic validation should fail with 422 Unprocessable Entity
-    assert response.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_update_current_user_persists_settings_and_updates_timestamp(
-    authenticated_client,
-):
-    """Ensure settings changes persist to DB and updated_at is refreshed."""
-    client, user = await authenticated_client()
-    original_updated_at = user.updated_at
-
-    payload = {
-        "settings": {
-            "template_defaults": ["x", "x", "x", "x", "x", "x", "x"],
-        },
-    }
-
-    response = client.put("/me", json=payload)
-    assert response.status_code == 200
-
-    # Fetch fresh from repository to ensure persistence
-    identity_access = UnauthenticatedIdentityAccess()
-    updated_user = await identity_access.get_user_by_id(user.id)
-    assert updated_user is not None
-
-    assert updated_user.settings.template_defaults == ["x"] * 7
-    assert updated_user.updated_at is not None
-    assert updated_user.updated_at != original_updated_at
 
 
 @pytest.mark.asyncio
 async def test_update_today_high_level_plan_persists(authenticated_client):
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create today's day so reschedule can run
     today = get_current_date()
-    template_slug = user.settings.template_defaults[today.weekday()]
-    template_repo = DayTemplateRepository(user=user)
+    template_repo = DayTemplateRepository()
     template = await template_repo.search_one(
-        value_objects.DayTemplateQuery(slug=template_slug)
+        value_objects.DayTemplateQuery(slug="default")
     )
-    day_repo = DayRepository(user=user)
-    await day_repo.put(
-        DayEntity.create_for_date(today, user_id=user.id, template=template)
-    )
+    day_repo = DayRepository()
+    await day_repo.put(DayEntity.create_for_date(today, template=template))
 
     # Ensure today's day exists
     reschedule_response = client.put("/days/today/reschedule")
@@ -135,7 +48,7 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     assert data["high_level_plan"]["text"] == payload["text"]
     assert data["high_level_plan"]["intentions"] == payload["intentions"]
     assert data["status"] == "STARTED"
-    repo = DayRepository(user=user)
+    repo = DayRepository()
     updated_day = await repo.get(UUID(day_id))
 
     assert updated_day.high_level_plan is not None

@@ -12,7 +12,7 @@ from lykke.application.repositories import (
 )
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.domain import value_objects
-from lykke.domain.entities import RoutineEntity, TaskEntity
+from lykke.domain.entities import TaskEntity
 from lykke.domain.events.timing_status_events import (
     RoutineTimingStatusChangedEvent,
     TaskTimingStatusChangedEvent,
@@ -39,12 +39,7 @@ class EvaluateTimingStatusHandler(
 
     async def handle(self, command: EvaluateTimingStatusCommand) -> None:
         async with self.new_uow() as uow:
-            try:
-                user = self.user
-                user_timezone = user.settings.timezone if user.settings else None
-            except Exception:
-                user_timezone = None
-
+            user_timezone = self.settings.timezone
             now = get_current_datetime_in_timezone(user_timezone)
             previous_time = (
                 command.since.astimezone(now.tzinfo)
@@ -79,7 +74,6 @@ class EvaluateTimingStatusHandler(
                     continue
 
                 task_event = TaskTimingStatusChangedEvent(
-                    user_id=self.user.id,
                     task_id=task.id,
                     old_timing_status=previous_status.status,
                     new_timing_status=current_status.status,
@@ -115,7 +109,6 @@ class EvaluateTimingStatusHandler(
                     continue
 
                 routine_event = RoutineTimingStatusChangedEvent(
-                    user_id=self.user.id,
                     routine_id=routine.id,
                     old_timing_status=previous_status.status,
                     new_timing_status=current_status.status,

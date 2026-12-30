@@ -14,7 +14,6 @@ class Routine(HasDateMixin, Base):
     __tablename__ = "routines"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     routine_definition_id = Column(
         Uuid, ForeignKey("routine_definitions.id"), nullable=False
     )
@@ -29,5 +28,4 @@ class Routine(HasDateMixin, Base):
         Index("idx_routines_date", "date"),
         Index("idx_routines_day_id", "day_id"),
         Index("idx_routines_routine_definition_id", "routine_definition_id"),
-        Index("idx_routines_user_id", "user_id"),
     )

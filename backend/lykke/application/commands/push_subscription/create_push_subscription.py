@@ -32,9 +32,7 @@ class CreatePushSubscriptionHandler(
             The created push subscription entity
         """
         subscription = command.subscription
-        logger.info(
-            f"Creating push subscription: {subscription.id} for user {subscription.user_id}"
-        )
+        logger.info(f"Creating push subscription: {subscription.id}")
         async with self.new_uow() as uow:
             logger.info(f"Calling uow.create() for subscription {subscription.id}")
             subscription = await uow.create(subscription)

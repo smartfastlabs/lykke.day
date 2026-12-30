@@ -9,6 +9,7 @@ from freezegun import freeze_time
 
 from lykke.core.config import settings
 from lykke.core.utils.dates import get_current_date
+from lykke.domain.value_objects import Settings
 from lykke.infrastructure.database.migrations import migrate
 
 
@@ -29,6 +30,14 @@ def database(empty_database, tmp_path, monkeypatch):
     shutil.copy(empty_database, path)
     monkeypatch.setattr(settings, "DATABASE_PATH", path)
     return path
+
+
+@pytest.fixture
+def user_settings() -> Settings:
+    """What handlers are told about the person using Lykke."""
+    return Settings(
+        name="Test", template_defaults=["default"] * 5 + ["weekend", "weekend"]
+    )
 
 
 @pytest.fixture

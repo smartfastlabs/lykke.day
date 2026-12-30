@@ -8,11 +8,10 @@ import pytest
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities.day_template import DayTemplateEntity
-from lykke.infrastructure.repositories import DayTemplateRepository
 
 
 @pytest.mark.asyncio
-async def test_search_one_by_slug(day_template_repo, test_user, setup_day_templates):
+async def test_search_one_by_slug(day_template_repo, setup_day_templates):
     await setup_day_templates
     """Test getting a day template by slug."""
     result = await day_template_repo.search_one(
@@ -20,7 +19,6 @@ async def test_search_one_by_slug(day_template_repo, test_user, setup_day_templa
     )
 
     assert result.slug == "default"
-    assert result.user_id == test_user.id
 
 
 @pytest.mark.asyncio
@@ -33,10 +31,9 @@ async def test_search_one_by_slug_not_found(day_template_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(day_template_repo, test_user):
+async def test_put(day_template_repo):
     """Test creating a new day template."""
     template = DayTemplateEntity(
-        user_id=test_user.id,
         slug="custom",
     )
 
@@ -46,7 +43,7 @@ async def test_put(day_template_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_all(day_template_repo, test_user, setup_day_templates):
+async def test_all(day_template_repo, setup_day_templates):
     """Test getting all day templates."""
     await setup_day_templates
     all_templates = await day_template_repo.all()
@@ -57,35 +54,11 @@ async def test_all(day_template_repo, test_user, setup_day_templates):
 
 
 @pytest.mark.asyncio
-async def test_user_isolation(
-    day_template_repo, test_user, create_test_user, setup_day_templates
-):
-    """Test that different users' day templates are properly isolated."""
-    await setup_day_templates
-    # Create another user
-    user2 = await create_test_user()
-    day_template_repo2 = DayTemplateRepository(user=user2)
-
-    # User2 should not see user1's templates
-    with pytest.raises(NotFoundError):
-        await day_template_repo2.search_one(
-            value_objects.DayTemplateQuery(slug="default")
-        )
-
-    # User1 should still see their templates
-    result = await day_template_repo.search_one(
-        value_objects.DayTemplateQuery(slug="default")
-    )
-    assert result.user_id == test_user.id
-
-
-@pytest.mark.asyncio
-async def test_put_with_time_blocks_persists_to_database(day_template_repo, test_user):
+async def test_put_with_time_blocks_persists_to_database(day_template_repo):
     """Test that creating a day template with time blocks persists them to the database."""
     # Create a template with time blocks
     time_block_def_id = uuid4()
     template = DayTemplateEntity(
-        user_id=test_user.id,
         slug="time-block-test",
         time_blocks=[
             value_objects.DayTemplateTimeBlock(
@@ -124,12 +97,11 @@ async def test_put_with_time_blocks_persists_to_database(day_template_repo, test
 
 
 @pytest.mark.asyncio
-async def test_put_with_alarms_persists_to_database(day_template_repo, test_user):
+async def test_put_with_alarms_persists_to_database(day_template_repo):
     """Test that creating a day template with alarms persists them to the database."""
     alarm_time = time(7, 45, 0)
     alarm_dt = datetime(2025, 11, 27, 7, 45, tzinfo=UTC)
     template = DayTemplateEntity(
-        user_id=test_user.id,
         slug="alarm-test",
         alarms=[
             value_objects.Alarm(

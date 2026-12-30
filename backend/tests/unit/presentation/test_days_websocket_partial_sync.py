@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from datetime import date as dt_date
-from uuid import uuid4
 
 import pytest
 
@@ -55,13 +54,9 @@ class FakeScheduleDayHandler:
 
 @pytest.mark.asyncio
 async def test_partial_sync_sends_part_payloads_in_order() -> None:
-    user_id = uuid4()
     date_value = dt_date(2026, 1, 15)
-    day = DayEntity(
-        user_id=user_id, date=date_value, status=value_objects.DayStatus.STARTED
-    )
+    day = DayEntity(date=date_value, status=value_objects.DayStatus.STARTED)
     task = TaskEntity(
-        user_id=user_id,
         scheduled_date=date_value,
         name="Test Task",
         status=value_objects.TaskStatus.NOT_STARTED,

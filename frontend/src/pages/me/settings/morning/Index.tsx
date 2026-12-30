@@ -7,7 +7,7 @@ import {
 import UseCaseConfigPageLayout from "@/components/settings/UseCaseConfigPageLayout";
 import { Input } from "@/components/forms";
 import { useAuth } from "@/providers/auth";
-import { usecaseConfigAPI, authAPI } from "@/utils/api";
+import { usecaseConfigAPI, settingsAPI } from "@/utils/api";
 import { globalNotifications } from "@/providers/notifications";
 import type {
   LLMRunResultSnapshot,
@@ -15,7 +15,7 @@ import type {
 } from "@/types/api";
 
 const MorningOverviewConfigPage: Component = () => {
-  const { user, refetch: refetchUser } = useAuth();
+  const { settings, refetch: refetchSettings } = useAuth();
   const [config, { mutate }] = createResource<NotificationUseCaseConfig>(
     usecaseConfigAPI.getMorningOverviewConfig,
   );
@@ -45,14 +45,9 @@ const MorningOverviewConfigPage: Component = () => {
   });
 
   createEffect(() => {
-    const currentUser = user();
-    if (currentUser?.settings.morning_overview_time) {
-      setMorningOverviewTime(
-        normalizeTimeValue(currentUser.settings.morning_overview_time),
-      );
-    } else {
-      setMorningOverviewTime("");
-    }
+    setMorningOverviewTime(
+      normalizeTimeValue(settings()?.morning_overview_time),
+    );
   });
 
   const handleSave = async () => {
@@ -66,13 +61,11 @@ const MorningOverviewConfigPage: Component = () => {
 
       const timeValue =
         normalizeTimeValue(morningOverviewTime().trim()) || null;
-      if (user()) {
-        await authAPI.updateProfile({
-          settings: {
-            morning_overview_time: timeValue,
-          },
+      if (settings()) {
+        await settingsAPI.update({
+          morning_overview_time: timeValue,
         });
-        await refetchUser();
+        await refetchSettings();
       }
       refetchSnapshotPreview();
 

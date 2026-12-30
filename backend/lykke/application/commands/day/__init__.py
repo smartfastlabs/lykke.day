@@ -9,9 +9,9 @@ from .remove_alarm import RemoveAlarmFromDayCommand, RemoveAlarmFromDayHandler
 from .reschedule_day import RescheduleDayCommand, RescheduleDayHandler
 from .schedule_day import ScheduleDayCommand, ScheduleDayHandler
 from .start_new_day import StartNewDayCommand, StartNewDayHandler
-from .trigger_alarms_for_user import (
-    TriggerAlarmsForUserCommand,
-    TriggerAlarmsForUserHandler,
+from .trigger_alarms import (
+    TriggerAlarmsCommand,
+    TriggerAlarmsHandler,
 )
 from .update_alarm_status import UpdateAlarmStatusCommand, UpdateAlarmStatusHandler
 from .update_day import UpdateDayCommand, UpdateDayHandler
@@ -29,8 +29,8 @@ __all__ = [
     "ScheduleDayHandler",
     "StartNewDayCommand",
     "StartNewDayHandler",
-    "TriggerAlarmsForUserCommand",
-    "TriggerAlarmsForUserHandler",
+    "TriggerAlarmsCommand",
+    "TriggerAlarmsHandler",
     "UpdateAlarmStatusCommand",
     "UpdateAlarmStatusHandler",
     "UpdateDayCommand",

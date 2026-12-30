@@ -13,7 +13,6 @@ class CalendarEntrySeries(Base):
     __tablename__ = "calendar_entry_series"
 
     id = Column(Uuid, primary_key=True)
-    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     calendar_id = Column(Uuid, ForeignKey("calendars.id"), nullable=False)
     name = Column(String, nullable=False)
     platform_id = Column(String, nullable=False)
@@ -29,7 +28,6 @@ class CalendarEntrySeries(Base):
     deleted_at = Column(UtcDateTime, nullable=True)
 
     __table_args__ = (
-        Index("idx_calendar_entry_series_user_id", "user_id"),
         Index("idx_calendar_entry_series_calendar_id", "calendar_id"),
         Index("idx_calendar_entry_series_platform_id", "platform_id"),
         Index("idx_calendar_entry_series_ical_uid", "ical_uid"),

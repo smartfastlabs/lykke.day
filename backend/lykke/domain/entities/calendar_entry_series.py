@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class CalendarEntrySeriesEntity(BaseEntityObject):
-    user_id: UUID
     calendar_id: UUID
     name: str
     platform_id: str

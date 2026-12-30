@@ -5,8 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from uuid import NAMESPACE_DNS, UUID, uuid5
+from datetime import datetime, timedelta
+from uuid import NAMESPACE_DNS, uuid5
 
 from loguru import logger
 
@@ -40,7 +40,6 @@ from lykke.domain.entities import (
     CalendarEntryEntity,
     DayEntity,
     PushNotificationEntity,
-    UserEntity,
 )
 from lykke.domain.events.day_events import AlarmTriggeredEvent
 
@@ -49,7 +48,7 @@ EVALUATION_WINDOW = timedelta(minutes=1)
 
 @dataclass(frozen=True)
 class CalendarEntryNotificationCommand(Command):
-    """Command to evaluate calendar entry reminders for a user."""
+    """Command to evaluate calendar entry reminders."""
 
     triggered_by: str | None = None
 
@@ -67,25 +66,22 @@ class CalendarEntryNotificationHandler(
 
     async def handle(self, command: CalendarEntryNotificationCommand) -> None:
         _ = command.triggered_by
-        user = self.user
-        settings = user.settings.calendar_entry_notification_settings
-        if not settings.enabled or not settings.rules:
+        reminders = self.settings.calendar_entry_notification_settings
+        if not reminders.enabled or not reminders.rules:
             return
 
         rules = [
             rule
-            for rule in settings.rules
+            for rule in reminders.rules
             if isinstance(rule, value_objects.CalendarEntryNotificationRule)
         ]
         if not rules:
-            logger.debug(
-                f"No calendar entry notification rules found for user {self.user.id}"
-            )
+            logger.debug(f"No calendar entry notification rules found")
             return
 
         max_minutes = max(rule.minutes_before for rule in rules)
         look_ahead = timedelta(minutes=max_minutes) + EVALUATION_WINDOW
-        entries = await self._load_calendar_entries(user, look_ahead)
+        entries = await self._load_calendar_entries()
         upcoming = filter_upcoming_calendar_entries(entries, look_ahead)
         now = get_current_datetime()
         logger.debug(
@@ -93,15 +89,10 @@ class CalendarEntryNotificationHandler(
         )
 
         for entry in upcoming:
-            await self._maybe_send_for_entry(entry, rules, user, now)
+            await self._maybe_send_for_entry(entry, rules, now)
 
-    async def _load_calendar_entries(
-        self,
-        user: UserEntity,
-        look_ahead: timedelta,
-    ) -> list[CalendarEntryEntity]:
-        _ = look_ahead
-        timezone = user.settings.timezone
+    async def _load_calendar_entries(self) -> list[CalendarEntryEntity]:
+        timezone = self.settings.timezone
         dates = {get_current_date(timezone), get_tomorrows_date(timezone)}
         entries: list[CalendarEntryEntity] = []
         for day_date in dates:
@@ -116,14 +107,13 @@ class CalendarEntryNotificationHandler(
         self,
         entry: CalendarEntryEntity,
         rules: list[value_objects.CalendarEntryNotificationRule],
-        user: UserEntity,
         now: datetime,
     ) -> None:
         if value_objects.CalendarEntryAttendanceStatus.blocks_notifications(
             entry.attendance_status
         ):
             logger.debug(
-                f"Skipping calendar entry `{entry.name}` for user {self.user.id} due to attendance_status={entry.attendance_status}"
+                f"Skipping calendar entry `{entry.name}` due to attendance_status={entry.attendance_status}"
             )
             return
 
@@ -131,41 +121,39 @@ class CalendarEntryNotificationHandler(
             scheduled_for = entry.starts_at - timedelta(minutes=rule.minutes_before)
             if not self._within_window(now, scheduled_for):
                 logger.debug(
-                    f"Skipping calendar entry `{entry.name}` for user {self.user.id} because it's not within the window: {scheduled_for} is not within {now} + {EVALUATION_WINDOW}"
+                    f"Skipping calendar entry `{entry.name}` because it's not within the window: {scheduled_for} is not within {now} + {EVALUATION_WINDOW}"
                 )
                 continue
             triggered_by = self._build_triggered_by(entry, rule)
             logger.debug(
-                f"Evaluating calendar entry `{entry.name}` for user {self.user.id} with rule {rule.channel.value}: {scheduled_for} is within {now} + {EVALUATION_WINDOW}"
+                f"Evaluating calendar entry `{entry.name}` with rule {rule.channel.value}: {scheduled_for} is within {now} + {EVALUATION_WINDOW}"
             )
-            await self._handle_rule(entry, rule, user, scheduled_for, triggered_by)
+            await self._handle_rule(entry, rule, scheduled_for, triggered_by)
 
     async def _handle_rule(
         self,
         entry: CalendarEntryEntity,
         rule: value_objects.CalendarEntryNotificationRule,
-        user: UserEntity,
         scheduled_for: datetime,
         triggered_by: str,
     ) -> None:
         if rule.channel == value_objects.CalendarEntryNotificationChannel.PUSH:
-            await self._send_push(entry, rule, user, scheduled_for, triggered_by)
+            await self._send_push(entry, rule, scheduled_for, triggered_by)
             return
         if rule.channel == value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM:
-            await self._send_kiosk_alarm(entry, rule, user, scheduled_for, triggered_by)
+            await self._send_kiosk_alarm(entry, rule, scheduled_for, triggered_by)
 
     async def _send_push(
         self,
         entry: CalendarEntryEntity,
         rule: value_objects.CalendarEntryNotificationRule,
-        user: UserEntity,
         scheduled_for: datetime,
         triggered_by: str,
     ) -> None:
         if await self._has_recent_push(triggered_by, scheduled_for):
             return
 
-        message = self._build_message(entry, rule, user.settings.timezone, triggered_by)
+        message = self._build_message(entry, rule, self.settings.timezone, triggered_by)
         payload = build_notification_payload_for_calendar_entry_reminder(
             entry,
             message,
@@ -216,7 +204,6 @@ class CalendarEntryNotificationHandler(
         content_str = json.dumps(filtered_content)
         async with self.new_uow() as uow:
             notification = PushNotificationEntity(
-                user_id=self.user.id,
                 push_subscription_ids=[],
                 content=content_str,
                 status="skipped",
@@ -232,18 +219,17 @@ class CalendarEntryNotificationHandler(
         self,
         entry: CalendarEntryEntity,
         rule: value_objects.CalendarEntryNotificationRule,
-        user: UserEntity,
         scheduled_for: datetime,
         triggered_by: str,
     ) -> None:
-        timezone = resolve_timezone(user.settings.timezone)
+        timezone = resolve_timezone(self.settings.timezone)
         local_dt = scheduled_for.astimezone(timezone)
         alarm_id = uuid5(
             NAMESPACE_DNS,
             f"{entry.id}:{entry.starts_at.isoformat()}:{rule.minutes_before}:{rule.channel.value}",
         )
 
-        day_id = DayEntity.id_from_date_and_user(local_dt.date(), self.user.id)
+        day_id = DayEntity.id_from_date(local_dt.date())
         try:
             day = await self.day_ro_repo.get(day_id)
         except Exception:  # pylint: disable=broad-except
@@ -255,7 +241,6 @@ class CalendarEntryNotificationHandler(
 
         day.add_event(
             AlarmTriggeredEvent(
-                user_id=self.user.id,
                 day_id=day_id,
                 date=local_dt.date(),
                 alarm_id=alarm_id,

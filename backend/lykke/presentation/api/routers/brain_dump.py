@@ -22,7 +22,6 @@ from lykke.application.queries.brain_dump import (
     SearchBrainDumpsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
 from lykke.presentation.api.schemas import (
     BrainDumpCreateSchema,
     BrainDumpSchema,
@@ -33,7 +32,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_brain_dump_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -67,7 +65,6 @@ async def search_brain_dumps(
 )
 async def create_brain_dump(
     item_data: BrainDumpCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[CreateBrainDumpHandler, Depends(create_command_handler(CreateBrainDumpHandler))],
 ) -> BrainDumpSchema:
     """Create a new brain dump."""

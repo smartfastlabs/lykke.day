@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Sign this device in with the owner's password.
+         * @description Sign this device in with the password.
          */
         post: operations["login_auth_login_post"];
         delete?: never;
@@ -44,7 +44,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me": {
+    "/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -52,15 +52,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Current User Profile
-         * @description Return the currently authenticated user.
+         * Get Settings
+         * @description Get the settings.
          */
-        get: operations["get_current_user_profile_me_get"];
+        get: operations["get_settings_settings_get"];
         /**
-         * Update Current User Profile
-         * @description Update the current authenticated user.
+         * Update Settings
+         * @description Change the settings that are in the request, and leave the rest alone.
          */
-        put: operations["update_current_user_profile_me_put"];
+        put: operations["update_settings_settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -596,7 +596,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Calendar Entry
-         * @description Delete a calendar entry (user-scoped).
+         * @description Delete a calendar entry.
          */
         delete: operations["delete_calendar_entry_calendar_entries__uuid__delete"];
         options?: never;
@@ -1941,11 +1941,6 @@ export interface components {
             /** Id */
             id?: string | null;
             /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /**
              * Date
              * Format: date
              */
@@ -2057,11 +2052,6 @@ export interface components {
         CalendarEntrySchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Name */
             name: string;
             /**
@@ -2131,11 +2121,6 @@ export interface components {
         CalendarEntrySeriesSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /**
              * Calendar Id
              * Format: uuid
@@ -2228,11 +2213,6 @@ export interface components {
             platform: string;
             default_event_category?: components["schemas"]["EventCategory"] | null;
             /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /**
              * Sync Enabled
              * @default false
              */
@@ -2289,11 +2269,6 @@ export interface components {
         DaySchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /**
              * Date
              * Format: date
@@ -2394,11 +2369,6 @@ export interface components {
             /** Alarms */
             alarms?: components["schemas"]["AlarmSchema"][];
             high_level_plan?: components["schemas"]["HighLevelPlanSchema"] | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
         };
         /**
          * DayTemplateTimeBlockCreateSchema
@@ -2540,11 +2510,6 @@ export interface components {
         FactoidSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Factoid Type */
             factoid_type: string;
             /** Criticality */
@@ -2639,11 +2604,6 @@ export interface components {
         MessageSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Role */
             role: string;
             /** Content */
@@ -2866,8 +2826,6 @@ export interface components {
             created_before?: string | null;
             /** Created After */
             created_after?: string | null;
-            /** Push Subscription Id */
-            push_subscription_id?: string | null;
             /** Status */
             status?: string | null;
             /** Sent After */
@@ -2888,11 +2846,6 @@ export interface components {
         PushNotificationSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Push Subscription Ids */
             push_subscription_ids?: string[];
             /** Content */
@@ -2964,11 +2917,6 @@ export interface components {
         PushSubscriptionSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Device Name */
             device_name?: string | null;
             /** Endpoint */
@@ -3223,11 +3171,6 @@ export interface components {
         RoutineDefinitionSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Name */
             name: string;
             category: components["schemas"]["TaskCategory"];
@@ -3328,11 +3271,6 @@ export interface components {
              */
             date: string;
             /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /**
              * Routine Definition Id
              * Format: uuid
              */
@@ -3357,6 +3295,57 @@ export interface components {
         SendMessageRequestSchema: {
             /** Content */
             content: string;
+        };
+        /**
+         * SettingsSchema
+         * @description Schema for the settings.
+         */
+        SettingsSchema: {
+            /** Name */
+            name?: string | null;
+            /** Template Defaults */
+            template_defaults: string[];
+            llm_provider?: components["schemas"]["LLMProvider"] | null;
+            /** Timezone */
+            timezone?: string | null;
+            /**
+             * Base Personality Slug
+             * @default default
+             */
+            base_personality_slug: string;
+            /** Llm Personality Amendments */
+            llm_personality_amendments?: string[];
+            /** Morning Overview Time */
+            morning_overview_time?: string | null;
+            /** Alarm Presets */
+            alarm_presets?: components["schemas"]["AlarmPresetSchema"][];
+            calendar_entry_notification_settings: components["schemas"]["CalendarEntryNotificationSettingsSchema-Output"];
+            /** Status Signals */
+            status_signals?: components["schemas"]["StatusSignalSchema"][];
+        };
+        /**
+         * SettingsUpdateSchema
+         * @description Schema for changing some of the settings.
+         */
+        SettingsUpdateSchema: {
+            /** Name */
+            name?: string | null;
+            /** Template Defaults */
+            template_defaults?: string[] | null;
+            llm_provider?: components["schemas"]["LLMProvider"] | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Base Personality Slug */
+            base_personality_slug?: string | null;
+            /** Llm Personality Amendments */
+            llm_personality_amendments?: string[] | null;
+            /** Morning Overview Time */
+            morning_overview_time?: string | null;
+            /** Alarm Presets */
+            alarm_presets?: components["schemas"]["AlarmPresetSchema"][] | null;
+            calendar_entry_notification_settings?: components["schemas"]["CalendarEntryNotificationSettingsSchema-Input"] | null;
+            /** Status Signals */
+            status_signals?: components["schemas"]["StatusSignalSchema"][] | null;
         };
         /**
          * StatusSignalGoalSchema
@@ -3438,11 +3427,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
         };
         /**
          * TacticUpdateSchema
@@ -3497,11 +3481,6 @@ export interface components {
             /** Description */
             description: string;
             type: components["schemas"]["TaskType"];
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
         };
         /**
          * TaskDefinitionUpdateSchema
@@ -3537,11 +3516,6 @@ export interface components {
         TaskSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /**
              * Scheduled Date
              * Format: date
@@ -3624,11 +3598,6 @@ export interface components {
         TimeBlockDefinitionSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             /** Name */
             name: string;
             /** Description */
@@ -3712,11 +3681,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
         };
         /**
          * TriggerTacticsUpdateSchema
@@ -3757,11 +3721,6 @@ export interface components {
         UserCheckInSchema: {
             /** Id */
             id?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
             source: components["schemas"]["UserCheckInSource"];
             /** Source Name */
             source_name?: string | null;
@@ -3793,74 +3752,6 @@ export interface components {
          */
         UserCheckInSource: "user" | "llm_use_case" | "system";
         /**
-         * UserSchema
-         * @description Schema for the current authenticated user.
-         */
-        UserSchema: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name?: string | null;
-            settings: components["schemas"]["UserSettingsSchema"];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Updated At */
-            updated_at?: string | null;
-        };
-        /**
-         * UserSettingsSchema
-         * @description Schema for user settings.
-         */
-        UserSettingsSchema: {
-            /** Template Defaults */
-            template_defaults: string[];
-            llm_provider?: components["schemas"]["LLMProvider"] | null;
-            /** Timezone */
-            timezone?: string | null;
-            /**
-             * Base Personality Slug
-             * @default default
-             */
-            base_personality_slug: string;
-            /** Llm Personality Amendments */
-            llm_personality_amendments?: string[];
-            /** Morning Overview Time */
-            morning_overview_time?: string | null;
-            /** Alarm Presets */
-            alarm_presets?: components["schemas"]["AlarmPresetSchema"][];
-            calendar_entry_notification_settings: components["schemas"]["CalendarEntryNotificationSettingsSchema-Output"];
-            /** Status Signals */
-            status_signals?: components["schemas"]["StatusSignalSchema"][];
-        };
-        /**
-         * UserSettingsUpdateSchema
-         * @description Schema for updating user settings.
-         */
-        UserSettingsUpdateSchema: {
-            /** Template Defaults */
-            template_defaults?: string[] | null;
-            llm_provider?: components["schemas"]["LLMProvider"] | null;
-            /** Timezone */
-            timezone?: string | null;
-            /** Base Personality Slug */
-            base_personality_slug?: string | null;
-            /** Llm Personality Amendments */
-            llm_personality_amendments?: string[] | null;
-            /** Morning Overview Time */
-            morning_overview_time?: string | null;
-            /** Alarm Presets */
-            alarm_presets?: components["schemas"]["AlarmPresetSchema"][] | null;
-            calendar_entry_notification_settings?: components["schemas"]["CalendarEntryNotificationSettingsSchema-Input"] | null;
-            /** Status Signals */
-            status_signals?: components["schemas"]["StatusSignalSchema"][] | null;
-        };
-        /**
          * UserStatusCheckInPreviewSchema
          * @description Schema for generated user status check-in previews.
          */
@@ -3871,15 +3762,6 @@ export interface components {
             scores?: {
                 [key: string]: number;
             };
-        };
-        /**
-         * UserUpdateSchema
-         * @description Schema for updating a user profile.
-         */
-        UserUpdateSchema: {
-            /** Name */
-            name?: string | null;
-            settings?: components["schemas"]["UserSettingsUpdateSchema"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -3948,7 +3830,7 @@ export interface operations {
             };
         };
     };
-    get_current_user_profile_me_get: {
+    get_settings_settings_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3963,12 +3845,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserSchema"];
+                    "application/json": components["schemas"]["SettingsSchema"];
                 };
             };
         };
     };
-    update_current_user_profile_me_put: {
+    update_settings_settings_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -3977,7 +3859,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserUpdateSchema"];
+                "application/json": components["schemas"]["SettingsUpdateSchema"];
             };
         };
         responses: {
@@ -3987,7 +3869,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserSchema"];
+                    "application/json": components["schemas"]["SettingsSchema"];
                 };
             };
             /** @description Validation Error */

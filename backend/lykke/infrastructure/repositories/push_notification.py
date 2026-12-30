@@ -13,11 +13,11 @@ from lykke.infrastructure.repositories.base.utils import (
     filter_init_false_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class PushNotificationRepository(
-    UserScopedBaseRepository[
+    BaseRepository[
         PushNotificationEntity, value_objects.PushNotificationQuery
     ]
 ):
@@ -56,12 +56,11 @@ class PushNotificationRepository(
     @staticmethod
     def entity_to_row(push_notification: PushNotificationEntity) -> dict[str, Any]:
         """Convert a PushNotification entity to a database row dict."""
-        day_id = push_notification.day_id or DayEntity.id_from_date_and_user(
-            push_notification.date, push_notification.user_id
+        day_id = push_notification.day_id or DayEntity.id_from_date(
+            push_notification.date
         )
         row: dict[str, Any] = {
             "id": push_notification.id,
-            "user_id": push_notification.user_id,
             "date": push_notification.date,
             "day_id": day_id,
             "push_subscription_ids": [

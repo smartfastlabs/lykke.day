@@ -1,7 +1,5 @@
 """API schemas for TimeBlockDefinition entities."""
 
-from uuid import UUID
-
 from lykke.domain import value_objects
 from lykke.presentation.api.schemas.base import BaseEntitySchema, BaseSchema
 
@@ -18,7 +16,6 @@ class TimeBlockDefinitionCreateSchema(BaseSchema):
 class TimeBlockDefinitionSchema(BaseEntitySchema):
     """API schema for TimeBlockDefinition entity."""
 
-    user_id: UUID
     name: str
     description: str
     type: value_objects.TimeBlockType

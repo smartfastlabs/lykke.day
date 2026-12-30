@@ -13,18 +13,16 @@ from lykke.infrastructure.repositories import (
     CalendarEntryRepository,
     CalendarRepository,
 )
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 
 USER_TIMEZONE = "America/Chicago"
 
 
 @pytest_asyncio.fixture
-async def calendar_entry_repo(test_date, test_user, test_calendar):
-    repo = CalendarEntryRepository(user=test_user)
+async def calendar_entry_repo(test_date, test_calendar):
+    repo = CalendarEntryRepository()
 
-    calendar_repo = CalendarRepository(user=test_user)
+    calendar_repo = CalendarRepository()
     other_calendar = CalendarEntity(
-        user_id=test_user.id,
         name="Other Calendar",
         auth_token_id=test_calendar.auth_token_id,
         platform="testing",
@@ -40,7 +38,6 @@ async def calendar_entry_repo(test_date, test_user, test_calendar):
         tzinfo=ZoneInfo(USER_TIMEZONE),
     ).astimezone(UTC)
     calendar_entry_today = CalendarEntryEntity(
-        user_id=test_user.id,
         name="Test Calendar Entry",
         frequency=TaskFrequency.ONCE,
         calendar_id=test_calendar.id,
@@ -60,7 +57,6 @@ async def calendar_entry_repo(test_date, test_user, test_calendar):
         tzinfo=ZoneInfo(USER_TIMEZONE),
     ).astimezone(UTC)
     calendar_entry_next = CalendarEntryEntity(
-        user_id=test_user.id,
         name="Test Calendar Entry",
         frequency=TaskFrequency.ONCE,
         calendar_id=other_calendar.id,
@@ -144,15 +140,13 @@ async def test_bulk_delete_by_platform_ids(test_date, calendar_entry_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(test_calendar_entry, test_user, clear_repos):
+async def test_put(test_calendar_entry, clear_repos):
     # clear_repos clears everything, so we need to ensure the user exists again
-    recreated_user = test_user
 
     # Update test_calendar_entry to use the recreated user's UUID
-    test_calendar_entry.user_id = recreated_user.id
 
     # Create calendar_entry_repo after user is recreated
-    calendar_entry_repo = CalendarEntryRepository(user=recreated_user)
+    calendar_entry_repo = CalendarEntryRepository()
 
     results = await calendar_entry_repo.search(
         CalendarEntryQuery(date=test_calendar_entry.date)

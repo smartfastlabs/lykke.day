@@ -3,7 +3,6 @@ from dataclasses import dataclass, field, fields
 from datetime import time
 from enum import Enum
 from typing import Any, cast
-from uuid import UUID
 
 from .ai_chat import LLMProvider
 from .base import BaseRequestObject, BaseValueObject
@@ -217,7 +216,10 @@ def _parse_morning_overview_time(value: Any) -> time | None:
 
 
 @dataclass(kw_only=True)
-class UserSetting(BaseValueObject):
+class Settings(BaseValueObject):
+    """How Lykke works for the person using it."""
+
+    name: str | None = None  # What Lykke calls them
     template_defaults: list[str] = field(default_factory=lambda: ["default"] * 7)
     llm_provider: LLMProvider | None = None  # LLM provider for smart notifications
     timezone: str | None = None
@@ -231,8 +233,8 @@ class UserSetting(BaseValueObject):
     status_signals: list[StatusSignal] = field(default_factory=_default_status_signals)
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any] | None) -> "UserSetting":
-        """Parse a settings mapping into a UserSetting.
+    def from_dict(cls, data: Mapping[str, Any] | None) -> "Settings":
+        """Parse a settings mapping.
 
         This is the single canonical place for:
         - filtering unknown keys
@@ -302,112 +304,43 @@ class UserSetting(BaseValueObject):
 
 
 @dataclass(kw_only=True)
-class UserCredentials(BaseValueObject):
-    """What a password is checked against. Kept apart from UserEntity on purpose."""
+class Credentials(BaseValueObject):
+    """What the password is checked against. Kept apart from Settings on purpose."""
 
-    user_id: UUID
     hashed_password: str = field(repr=False)
 
 
+# Settings where null means "not set". For the others, it means "leave it alone".
+_CLEARABLE = {"name", "llm_provider", "timezone", "morning_overview_time"}
+
+
 @dataclass(kw_only=True)
-class UserSettingUpdate(BaseRequestObject):
+class SettingsUpdate(BaseRequestObject):
     """Partial settings update (PATCH-like).
 
-    Carries only the fields the client provided (including explicit nulls),
-    and knows how to merge into an existing UserSetting without wiping
-    unspecified fields.
+    Carries only the fields the client provided (including explicit nulls), and knows how
+    to merge into existing settings without wiping unspecified fields.
     """
 
     data: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "UserSettingUpdate":
-        allowed_keys = {field_info.name for field_info in fields(UserSetting)}
-        filtered = {k: v for k, v in data.items() if k in allowed_keys}
-        return cls(data=dict(filtered))
+    def from_dict(cls, data: Mapping[str, Any]) -> "SettingsUpdate":
+        allowed_keys = {field_info.name for field_info in fields(Settings)}
+        return cls(data={k: v for k, v in data.items() if k in allowed_keys})
 
-    def merge(self, current: UserSetting | None) -> UserSetting:
-        existing = current or UserSetting()
-
-        # Preserve current values by default; only override when key is present.
-        template_defaults = (
-            self.data.get("template_defaults")
-            if "template_defaults" in self.data
-            and self.data.get("template_defaults") is not None
-            else existing.template_defaults
-        )
-        llm_provider = (
-            self.data.get("llm_provider")
-            if "llm_provider" in self.data
-            else existing.llm_provider
-        )
-        timezone = (
-            self.data.get("timezone") if "timezone" in self.data else existing.timezone
-        )
-        base_personality_slug = (
-            self.data.get("base_personality_slug")
-            if "base_personality_slug" in self.data
-            and self.data.get("base_personality_slug") is not None
-            else existing.base_personality_slug
-        )
-        llm_personality_amendments = (
-            self.data.get("llm_personality_amendments")
-            if "llm_personality_amendments" in self.data
-            and self.data.get("llm_personality_amendments") is not None
-            else existing.llm_personality_amendments
-        )
-        alarm_presets = (
-            cast("list[Any]", self.data.get("alarm_presets"))
-            if "alarm_presets" in self.data
-            and self.data.get("alarm_presets") is not None
-            else existing.alarm_presets
-        )
-        if "calendar_entry_notification_settings" in self.data:
-            calendar_settings_raw = self.data.get("calendar_entry_notification_settings")
-            if calendar_settings_raw is None:
-                calendar_entry_notification_settings = (
-                    CalendarEntryNotificationSettings(enabled=False, rules=[])
-                )
-            elif hasattr(calendar_settings_raw, "model_dump"):
-                calendar_entry_notification_settings = (
-                    CalendarEntryNotificationSettings.from_dict(
-                        calendar_settings_raw.model_dump()
-                    )
-                )
-            elif isinstance(calendar_settings_raw, dict):
-                calendar_entry_notification_settings = (
-                    CalendarEntryNotificationSettings.from_dict(calendar_settings_raw)
-                )
-            else:
-                calendar_entry_notification_settings = (
-                    CalendarEntryNotificationSettings.from_dict(None)
-                )
-        else:
-            calendar_entry_notification_settings = (
-                existing.calendar_entry_notification_settings
-            )
-        status_signals = (
-            cast("list[Any]", self.data.get("status_signals"))
-            if "status_signals" in self.data and self.data.get("status_signals") is not None
-            else existing.status_signals
-        )
-
-        # morning_overview_time is special: explicit null should clear the value.
-        if "morning_overview_time" in self.data:
-            morning_overview_time = _parse_morning_overview_time(
-                self.data.get("morning_overview_time")
-            )
-        else:
-            morning_overview_time = existing.morning_overview_time
-
-        return UserSetting(
-            template_defaults=cast("list[str]", template_defaults),
-            llm_provider=cast("LLMProvider | None", llm_provider),
-            timezone=cast("str | None", timezone),
-            base_personality_slug=cast("str", base_personality_slug),
-            llm_personality_amendments=cast("list[str]", llm_personality_amendments),
-            morning_overview_time=morning_overview_time,
-            alarm_presets=cast("list[AlarmPreset]", alarm_presets),
-            calendar_entry_notification_settings=calendar_entry_notification_settings,
-            status_signals=cast("list[StatusSignal]", status_signals),
-        )
+    def merge(self, current: Settings) -> Settings:
+        """Return the settings with this update applied."""
+        changes = {
+            key: value
+            for key, value in self.data.items()
+            if value is not None or key in _CLEARABLE
+        }
+        key = "calendar_entry_notification_settings"
+        if key in self.data and self.data[key] is None:
+            changes[key] = CalendarEntryNotificationSettings(enabled=False, rules=[])
+        existing = {
+            field_info.name: getattr(current, field_info.name)
+            for field_info in fields(current)
+        }
+        return Settings.from_dict({**existing, **changes})

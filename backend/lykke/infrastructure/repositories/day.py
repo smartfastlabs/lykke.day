@@ -1,4 +1,4 @@
-from datetime import datetime as dt_datetime, time as dt_time
+from datetime import time as dt_time
 from typing import Any
 from uuid import UUID
 
@@ -13,10 +13,10 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import BaseQuery, UserScopedBaseRepository
+from .base import BaseQuery, BaseRepository
 
 
-class DayRepository(UserScopedBaseRepository[DayEntity, BaseQuery]):
+class DayRepository(BaseRepository[DayEntity, BaseQuery]):
     Object = DayEntity
     table = days_tbl
     QueryClass = BaseQuery
@@ -26,7 +26,6 @@ class DayRepository(UserScopedBaseRepository[DayEntity, BaseQuery]):
         """Convert a Day entity to a database row dict."""
         row: dict[str, Any] = {
             "id": day.id,
-            "user_id": day.user_id,
             "date": day.date,
             "status": day.status.value,
             "scheduled_at": day.scheduled_at,
@@ -90,8 +89,6 @@ class DayRepository(UserScopedBaseRepository[DayEntity, BaseQuery]):
             # Convert string UUIDs to UUID objects (JSON stores UUIDs as strings)
             if "id" in template_data and isinstance(template_data["id"], str):
                 template_data["id"] = UUID(template_data["id"])
-            if "user_id" in template_data and isinstance(template_data["user_id"], str):
-                template_data["user_id"] = UUID(template_data["user_id"])
 
             # Backward compatibility: rename routine_ids -> routine_definition_ids
             if (

@@ -21,7 +21,6 @@ if TYPE_CHECKING:
 class CalendarEntrySchema(BaseEntitySchema):
     """API schema for CalendarEntry entity."""
 
-    user_id: UUID
     name: str
     calendar_id: UUID
     platform_id: str

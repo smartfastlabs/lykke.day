@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date as dt_date, datetime, time, timedelta
 from typing import Any
-from uuid import uuid4
 
 import pytest
 from freezegun import freeze_time
@@ -16,8 +15,8 @@ from lykke.application.commands.notifications import (
 )
 from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
-from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
 from lykke.application.queries.compute_task_risk import TaskRiskResult, TaskRiskScore
+from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
 from lykke.core.config import settings
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -25,8 +24,8 @@ from lykke.domain.entities import (
     DayTemplateEntity,
     PushSubscriptionEntity,
     TaskEntity,
-    UserEntity,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_push_subscription_repo_double,
     create_read_only_repos_double,
@@ -42,8 +41,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -111,9 +109,9 @@ class _Recorder:
         self.commands.append(command)
 
 
-def _build_prompt_context(user_id: Any) -> value_objects.LLMPromptContext:
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template)
+def _build_prompt_context() -> value_objects.LLMPromptContext:
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template)
     return value_objects.LLMPromptContext(
         day=day,
         tasks=[],
@@ -124,24 +122,11 @@ def _build_prompt_context(user_id: Any) -> value_objects.LLMPromptContext:
     )
 
 
-def _build_subscription(user_id: Any) -> PushSubscriptionEntity:
+def _build_subscription() -> PushSubscriptionEntity:
     return PushSubscriptionEntity(
-        user_id=user_id,
         endpoint="https://example.com/push/overview",
         p256dh="p256dh",
         auth="auth",
-    )
-
-
-def _build_user(
-    user_id: Any,
-    *,
-    settings: value_objects.UserSetting | None = None,
-) -> UserEntity:
-    return UserEntity(
-        id=user_id,
-        name="Test",
-        settings=settings,
     )
 
 
@@ -149,16 +134,15 @@ def _build_user(
 async def test_morning_overview_skips_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
     handler.llm_gateway_factory = _LLMGatewayFactory()
     handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
+        prompt_context=_build_prompt_context()
     )
     handler.compute_task_risk_handler = _TaskRiskHandler(
         TaskRiskResult(high_risk_tasks=[])
@@ -180,39 +164,12 @@ async def test_morning_overview_skips_when_disabled(
 
 
 @pytest.mark.asyncio
-async def test_morning_overview_handles_user_lookup_errors(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    user_id = uuid4()
-    handler_user = _build_user(user_id)
-    handler = MorningOverviewHandler(
-        user=handler_user,
-        uow_factory=create_uow_factory_double(create_uow_double()),
-        repository_factory=_RepositoryFactory(
-            create_read_only_repos_double()
-        ),
-    )
-    handler.llm_gateway_factory = _LLMGatewayFactory()
-    handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
-    )
-    handler.compute_task_risk_handler = _TaskRiskHandler(
-        TaskRiskResult(high_risk_tasks=[])
-    )
-    handler.send_push_notification_handler = _Recorder(commands=[])
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
-
-    await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
-
-
-@pytest.mark.asyncio
 async def test_morning_overview_skips_without_llm_provider(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
-    handler_user = _build_user(user_id, settings=value_objects.UserSetting())
+    handler_settings = value_objects.Settings()
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double()
@@ -220,7 +177,7 @@ async def test_morning_overview_skips_without_llm_provider(
     )
     handler.llm_gateway_factory = _LLMGatewayFactory()
     handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
+        prompt_context=_build_prompt_context()
     )
     handler.compute_task_risk_handler = _TaskRiskHandler(
         TaskRiskResult(high_risk_tasks=[])
@@ -235,16 +192,12 @@ async def test_morning_overview_skips_without_llm_provider(
 async def test_morning_overview_skips_without_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
-    handler_user = _build_user(
-        user_id,
-        settings=value_objects.UserSetting(
+    handler_settings = value_objects.Settings(
             llm_provider=value_objects.LLMProvider.OPENAI,
             timezone="UTC",
-        ),
-    )
+        )
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double()
@@ -252,7 +205,7 @@ async def test_morning_overview_skips_without_time(
     )
     handler.llm_gateway_factory = _LLMGatewayFactory()
     handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
+        prompt_context=_build_prompt_context()
     )
     handler.compute_task_risk_handler = _TaskRiskHandler(
         TaskRiskResult(high_risk_tasks=[])
@@ -294,13 +247,10 @@ async def test_morning_overview_runs_once_when_its_time_came(
     expected: bool,
 ) -> None:
     today = dt_date(2025, 11, 27)
-    handler_user = _build_user(
-        uuid4(),
-        settings=value_objects.UserSetting(
-            llm_provider=value_objects.LLMProvider.OPENAI,
-            morning_overview_time=time(8, 0),
-            timezone="UTC",
-        ),
+    handler_settings = Settings(
+        llm_provider=value_objects.LLMProvider.OPENAI,
+        morning_overview_time=time(8, 0),
+        timezone="UTC",
     )
     push_notification_repo = create_repo_double(PushNotificationRepositoryReadOnlyProtocol)
 
@@ -309,7 +259,7 @@ async def test_morning_overview_runs_once_when_its_time_came(
 
     push_notification_repo.search = search
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(push_notification_repo=push_notification_repo)
@@ -336,11 +286,9 @@ async def test_morning_overview_runs_once_when_its_time_came(
 
 @pytest.mark.asyncio
 async def test_morning_overview_build_prompt_input_includes_risk_data() -> None:
-    user_id = uuid4()
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template)
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template)
     task = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="Draft report",
         status=value_objects.TaskStatus.READY,
@@ -366,9 +314,9 @@ async def test_morning_overview_build_prompt_input_includes_risk_data() -> None:
             )
         ]
     )
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -389,11 +337,9 @@ async def test_morning_overview_build_prompt_input_includes_risk_data() -> None:
 
 @pytest.mark.asyncio
 async def test_morning_overview_build_prompt_input_skips_unrated_tasks() -> None:
-    user_id = uuid4()
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template)
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template)
     task = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="Low risk",
         status=value_objects.TaskStatus.READY,
@@ -410,9 +356,9 @@ async def test_morning_overview_build_prompt_input_skips_unrated_tasks() -> None
         push_notifications=[],
     )
 
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -432,14 +378,13 @@ async def test_morning_overview_build_prompt_input_skips_unrated_tasks() -> None
 
 @pytest.mark.asyncio
 async def test_morning_overview_tool_creates_skipped_notification() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     uow = create_uow_double()
     push_subscription_repo = create_push_subscription_repo_double()
     send_recorder = _Recorder(commands=[])
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -487,14 +432,13 @@ async def test_morning_overview_tool_creates_skipped_notification() -> None:
 
 @pytest.mark.asyncio
 async def test_morning_overview_tool_skips_when_llm_declines() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     uow = create_uow_double()
     push_subscription_repo = create_push_subscription_repo_double()
     send_recorder = _Recorder(commands=[])
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -526,19 +470,18 @@ async def test_morning_overview_tool_skips_when_llm_declines() -> None:
 
 @pytest.mark.asyncio
 async def test_morning_overview_tool_sends_notification() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     push_subscription_repo = create_push_subscription_repo_double()
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
     send_recorder = _Recorder(commands=[])
 
     async def return_subscriptions() -> list[PushSubscriptionEntity]:
         return [subscription]
 
     push_subscription_repo.all = return_subscriptions
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -572,10 +515,9 @@ async def test_morning_overview_tool_sends_notification() -> None:
 
 @pytest.mark.asyncio
 async def test_morning_overview_tool_handles_send_errors() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     push_subscription_repo = create_push_subscription_repo_double()
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
 
     async def return_subscriptions() -> list[PushSubscriptionEntity]:
         return [subscription]
@@ -589,9 +531,9 @@ async def test_morning_overview_tool_handles_send_errors() -> None:
 
     send_recorder.handle = raise_send
 
-    handler_user = _build_user(user_id)
+    handler_settings = Settings(name="Test")
     handler = MorningOverviewHandler(
-        user=handler_user,
+        settings=handler_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(

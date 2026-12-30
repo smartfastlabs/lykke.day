@@ -10,10 +10,9 @@ from lykke.domain.entities import TaskEntity
 
 
 @pytest.fixture
-def test_task(test_user_id: str) -> TaskEntity:
+def test_task() -> TaskEntity:
     """Create a test task."""
     return TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.NOT_STARTED,

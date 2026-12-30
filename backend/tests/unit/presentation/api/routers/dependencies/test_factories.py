@@ -3,31 +3,28 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from uuid import uuid4
 
 from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
 from lykke.application.queries.preview_llm_snapshot import PreviewLLMSnapshotHandler
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 from lykke.presentation.api.routers.dependencies.factories import create_query_handler
 from lykke.presentation.handler_factory import QueryHandlerFactory
 
 
 class _RepositoryFactory:
-    def create(self, user: UserEntity) -> object:
-        _ = user
+    def create(self) -> object:
         return SimpleNamespace()
 
 
 class _UnitOfWorkFactory:
-    def create(self, user: UserEntity) -> object:
-        _ = user
+    def create(self) -> object:
         return object()
 
 
 def test_create_query_handler_wires_gateway_factory(monkeypatch) -> None:
-    user = UserEntity(id=uuid4(), name="Test")
+    settings = Settings(name="Test")
     captured: dict[str, object] = {}
     sentinel = object()
 
@@ -39,7 +36,7 @@ def test_create_query_handler_wires_gateway_factory(monkeypatch) -> None:
     monkeypatch.setattr(QueryHandlerFactory, "create", _fake_create)
     dependency = create_query_handler(PreviewLLMSnapshotHandler)
     result = dependency(
-        user=user,
+        settings=settings,
         ro_repo_factory=_RepositoryFactory(),
         uow_factory=_UnitOfWorkFactory(),
     )

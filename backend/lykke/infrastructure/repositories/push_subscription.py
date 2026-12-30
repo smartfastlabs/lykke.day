@@ -3,12 +3,10 @@ from typing import Any
 from lykke.domain.entities import PushSubscriptionEntity
 from lykke.infrastructure.database.tables import push_subscriptions_tbl
 
-from .base import BaseQuery, UserScopedBaseRepository
+from .base import BaseQuery, BaseRepository
 
 
-class PushSubscriptionRepository(
-    UserScopedBaseRepository[PushSubscriptionEntity, BaseQuery]
-):
+class PushSubscriptionRepository(BaseRepository[PushSubscriptionEntity, BaseQuery]):
     Object = PushSubscriptionEntity
     table = push_subscriptions_tbl
     QueryClass = BaseQuery
@@ -18,7 +16,6 @@ class PushSubscriptionRepository(
         """Convert a PushSubscription entity to a database row dict."""
         row: dict[str, Any] = {
             "id": push_subscription.id,
-            "user_id": push_subscription.user_id,
             "device_name": push_subscription.device_name,
             "endpoint": push_subscription.endpoint,
             "p256dh": push_subscription.p256dh,

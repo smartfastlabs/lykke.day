@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date as dt_date, datetime, timedelta
-from uuid import NAMESPACE_DNS, UUID, uuid4, uuid5
+from uuid import NAMESPACE_DNS, uuid4, uuid5
 
 import pytest
 from dobles import allow
@@ -24,9 +24,9 @@ from lykke.domain.entities import (
     DayTemplateEntity,
     PushNotificationEntity,
     PushSubscriptionEntity,
-    UserEntity,
 )
 from lykke.domain.events.day_events import AlarmTriggeredEvent
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_day_repo_double,
@@ -42,8 +42,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -55,13 +54,12 @@ class _Recorder:
         self.commands.append(command)
 
 
-def _build_user(
-    user_id: UUID,
+def _build_settings(
     *,
     timezone: str | None = "UTC",
     rules: list[value_objects.CalendarEntryNotificationRule],
-) -> UserEntity:
-    settings = value_objects.UserSetting(
+) -> Settings:
+    settings = value_objects.Settings(
         template_defaults=["default"] * 7,
         timezone=timezone,
         calendar_entry_notification_settings=value_objects.CalendarEntryNotificationSettings(
@@ -69,22 +67,16 @@ def _build_user(
             rules=rules,
         ),
     )
-    return UserEntity(
-        id=user_id,
-        name="Test",
-        settings=settings,
-    )
+    return settings
 
 
 def _build_entry(
-    user_id: UUID,
     starts_at: datetime,
     *,
     name: str = "Team Sync",
     attendance_status: value_objects.CalendarEntryAttendanceStatus | None = None,
 ) -> CalendarEntryEntity:
     return CalendarEntryEntity(
-        user_id=user_id,
         name=name,
         calendar_id=uuid4(),
         platform_id="platform-1",
@@ -110,16 +102,14 @@ def _allow_calendar_entry_search(
 @pytest.mark.asyncio
 @freeze_time("2026-02-01 10:00:00")
 async def test_calendar_entry_push_sends_notification() -> None:
-    user_id = uuid4()
     now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
-    entry = _build_entry(user_id, now + timedelta(minutes=5))
+    entry = _build_entry(now + timedelta(minutes=5))
     rules = [
         value_objects.CalendarEntryNotificationRule(
             channel=value_objects.CalendarEntryNotificationChannel.PUSH,
             minutes_before=5,
         )
     ]
-    user = _build_user(user_id, rules=rules)
 
     calendar_entry_repo = create_calendar_entry_repo_double()
     _allow_calendar_entry_search(calendar_entry_repo, now.date(), entry)
@@ -128,7 +118,6 @@ async def test_calendar_entry_push_sends_notification() -> None:
     allow(push_subscription_repo).all.and_return(
         [
             PushSubscriptionEntity(
-                user_id=user_id,
                 endpoint="https://example.com/push/1",
                 p256dh="p256dh",
                 auth="auth",
@@ -151,7 +140,7 @@ async def test_calendar_entry_push_sends_notification() -> None:
 
     recorder = _Recorder(commands=[])
     handler = CalendarEntryNotificationHandler(
-        user=user,
+        settings=_build_settings(rules=rules),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -170,10 +159,8 @@ async def test_calendar_entry_push_sends_notification() -> None:
 @pytest.mark.asyncio
 @freeze_time("2026-02-01 10:00:00")
 async def test_calendar_entry_notifications_skip_when_not_going() -> None:
-    user_id = uuid4()
     now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
     entry = _build_entry(
-        user_id,
         now + timedelta(minutes=5),
         attendance_status=value_objects.CalendarEntryAttendanceStatus.NOT_GOING,
     )
@@ -191,7 +178,6 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
             minutes_before=5,
         ),
     ]
-    user = _build_user(user_id, rules=rules)
 
     calendar_entry_repo = create_calendar_entry_repo_double()
     _allow_calendar_entry_search(calendar_entry_repo, now.date(), entry)
@@ -200,7 +186,6 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
     allow(push_subscription_repo).all.and_return(
         [
             PushSubscriptionEntity(
-                user_id=user_id,
                 endpoint="https://example.com/push/1",
                 p256dh="p256dh",
                 auth="auth",
@@ -227,7 +212,7 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
 
     recorder = _Recorder(commands=[])
     handler = CalendarEntryNotificationHandler(
-        user=user,
+        settings=_build_settings(rules=rules),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -242,10 +227,8 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
 @pytest.mark.asyncio
 @freeze_time("2026-02-01 10:00:00")
 async def test_calendar_entry_notifications_skip_when_missed() -> None:
-    user_id = uuid4()
     now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
     entry = _build_entry(
-        user_id,
         now + timedelta(minutes=5),
         attendance_status=value_objects.CalendarEntryAttendanceStatus.MISSED,
     )
@@ -263,7 +246,6 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
             minutes_before=5,
         ),
     ]
-    user = _build_user(user_id, rules=rules)
 
     calendar_entry_repo = create_calendar_entry_repo_double()
     _allow_calendar_entry_search(calendar_entry_repo, now.date(), entry)
@@ -272,7 +254,6 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
     allow(push_subscription_repo).all.and_return(
         [
             PushSubscriptionEntity(
-                user_id=user_id,
                 endpoint="https://example.com/push/1",
                 p256dh="p256dh",
                 auth="auth",
@@ -299,7 +280,7 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
 
     recorder = _Recorder(commands=[])
     handler = CalendarEntryNotificationHandler(
-        user=user,
+        settings=_build_settings(rules=rules),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -314,16 +295,14 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
 @pytest.mark.asyncio
 @freeze_time("2026-02-01 10:00:00")
 async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
-    user_id = uuid4()
     now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
-    entry = _build_entry(user_id, now + timedelta(minutes=5))
+    entry = _build_entry(now + timedelta(minutes=5))
     rules = [
         value_objects.CalendarEntryNotificationRule(
             channel=value_objects.CalendarEntryNotificationChannel.PUSH,
             minutes_before=5,
         )
     ]
-    user = _build_user(user_id, rules=rules)
 
     calendar_entry_repo = create_calendar_entry_repo_double()
     _allow_calendar_entry_search(calendar_entry_repo, now.date(), entry)
@@ -334,7 +313,6 @@ async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
     allow(push_notification_repo).search.and_return(
         [
             PushNotificationEntity(
-                user_id=user_id,
                 push_subscription_ids=[],
                 content="{}",
                 status="success",
@@ -351,7 +329,7 @@ async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
 
     recorder = _Recorder(commands=[])
     handler = CalendarEntryNotificationHandler(
-        user=user,
+        settings=_build_settings(rules=rules),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -365,22 +343,20 @@ async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
 @pytest.mark.asyncio
 @freeze_time("2026-02-01 10:00:00")
 async def test_calendar_entry_kiosk_alarm_emits_event_without_persisting() -> None:
-    user_id = uuid4()
     now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
-    entry = _build_entry(user_id, now)
+    entry = _build_entry(now)
     rules = [
         value_objects.CalendarEntryNotificationRule(
             channel=value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM,
             minutes_before=0,
         )
     ]
-    user = _build_user(user_id, rules=rules)
 
     calendar_entry_repo = create_calendar_entry_repo_double()
     _allow_calendar_entry_search(calendar_entry_repo, now.date(), entry)
 
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(now.date(), user_id, template)
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(now.date(), template)
 
     day_repo = create_day_repo_double()
     allow(day_repo).get.with_args(day.id).and_return(day)
@@ -393,7 +369,7 @@ async def test_calendar_entry_kiosk_alarm_emits_event_without_persisting() -> No
     uow_factory = create_uow_factory_double(uow)
 
     handler = CalendarEntryNotificationHandler(
-        user=user,
+        settings=_build_settings(rules=rules),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

@@ -127,7 +127,6 @@ export type BrainDumpType = components["schemas"]["BrainDumpType"];
 // UseCase Config types
 export interface UseCaseConfig {
   id: string;
-  user_id: string;
   usecase: string;
   config: Record<string, unknown>;
   created_at: string;

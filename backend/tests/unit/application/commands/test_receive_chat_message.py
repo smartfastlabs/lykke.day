@@ -1,6 +1,5 @@
 """Unit tests for ReceiveChatMessageHandler."""
 
-from uuid import uuid4
 
 import pytest
 
@@ -11,7 +10,7 @@ from lykke.application.commands.message import (
     ReceiveChatMessageHandler,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_uow_double,
@@ -23,22 +22,20 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_saves_the_message_and_schedules_the_assistant() -> None:
-    user_id = uuid4()
 
     ro_repos = create_read_only_repos_double()
     uow = create_uow_double()
     uow_factory = create_uow_factory_double(uow)
 
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = ReceiveChatMessageHandler(
-        user=user,
+        settings=settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

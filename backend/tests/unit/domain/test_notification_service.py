@@ -16,10 +16,9 @@ from lykke.domain.entities import CalendarEntity, CalendarEntryEntity, TaskEntit
 
 
 @pytest.fixture
-def test_task(test_user_id: str) -> TaskEntity:
+def test_task() -> TaskEntity:
     """Create a test task."""
     return TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Test Task",
         status=value_objects.TaskStatus.READY,
@@ -46,10 +45,9 @@ def test_build_for_tasks_single_task(test_task: TaskEntity) -> None:
     assert payload.data["tasks"][0]["name"] == "Test Task"
 
 
-def test_build_for_tasks_multiple_tasks(test_user_id: str) -> None:
+def test_build_for_tasks_multiple_tasks() -> None:
     """Test building notification payload for multiple tasks."""
     task1 = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Task 1",
         status=value_objects.TaskStatus.READY,
@@ -59,7 +57,6 @@ def test_build_for_tasks_multiple_tasks(test_user_id: str) -> None:
         frequency=value_objects.TaskFrequency.DAILY,
     )
     task2 = TaskEntity(
-        user_id=test_user_id,
         scheduled_date=datetime.date(2025, 11, 27),
         name="Task 2",
         status=value_objects.TaskStatus.READY,
@@ -77,18 +74,16 @@ def test_build_for_tasks_multiple_tasks(test_user_id: str) -> None:
     assert len(payload.data["tasks"]) == 2
 
 
-def test_build_for_calendar_entries_single(test_user_id: str) -> None:
+def test_build_for_calendar_entries_single() -> None:
     """Test building notification payload for a single calendar entry."""
 
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Test Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -111,18 +106,16 @@ def test_build_for_calendar_entries_single(test_user_id: str) -> None:
     assert str(entry.id) in payload.data["calendar_entry_ids"]
 
 
-def test_build_for_calendar_entries_multiple(test_user_id: str) -> None:
+def test_build_for_calendar_entries_multiple() -> None:
     """Test building notification payload for multiple calendar entries."""
 
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     entry1 = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Event 1",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -133,7 +126,6 @@ def test_build_for_calendar_entries_multiple(test_user_id: str) -> None:
         frequency=value_objects.TaskFrequency.ONCE,
     )
     entry2 = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Event 2",
         starts_at=datetime.datetime(2025, 11, 27, 14, 0, 0, tzinfo=UTC),
@@ -152,18 +144,16 @@ def test_build_for_calendar_entries_multiple(test_user_id: str) -> None:
     assert len(payload.data["calendar_entries"]) == 2
 
 
-def test_build_for_calendar_entries_no_ends_at(test_user_id: str) -> None:
+def test_build_for_calendar_entries_no_ends_at() -> None:
     """Test building notification payload for calendar entry without ends_at."""
 
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="All Day Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -179,18 +169,16 @@ def test_build_for_calendar_entries_no_ends_at(test_user_id: str) -> None:
     assert payload.data["calendar_entries"][0]["ends_at"] is None
 
 
-def test_build_for_calendar_entry_change_created(test_user_id: str) -> None:
+def test_build_for_calendar_entry_change_created() -> None:
     """Test building notification payload for calendar entry created event."""
 
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Test Event",
         starts_at=datetime.datetime(2025, 11, 27, 12, 0, 0, tzinfo=UTC),
@@ -210,18 +198,16 @@ def test_build_for_calendar_entry_change_created(test_user_id: str) -> None:
     assert payload.data["calendar_entry"]["name"] == "Test Event"
 
 
-def test_build_for_calendar_entry_change_edited(test_user_id: str) -> None:
+def test_build_for_calendar_entry_change_edited() -> None:
     """Test building notification payload for calendar entry edited event."""
 
     calendar = CalendarEntity(
-        user_id=test_user_id,
         name="Test Calendar",
         platform="google",
         platform_id="cal123",
         auth_token_id=uuid4(),
     )
     entry = CalendarEntryEntity(
-        user_id=test_user_id,
         calendar_id=calendar.id,
         name="Updated Event",
         starts_at=datetime.datetime(2025, 11, 27, 14, 0, 0, tzinfo=UTC),
@@ -240,7 +226,7 @@ def test_build_for_calendar_entry_change_edited(test_user_id: str) -> None:
     assert payload.data["calendar_entry_id"] == str(entry.id)
 
 
-def test_build_for_calendar_entry_change_deleted(test_user_id: str) -> None:
+def test_build_for_calendar_entry_change_deleted() -> None:
     """Test building notification payload for calendar entry deleted event."""
 
     entry_snapshot = {
