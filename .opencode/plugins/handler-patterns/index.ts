@@ -1,6 +1,6 @@
-// Checks command handlers, query handlers and API routes whenever an agent creates or edits one,
-// and adds what's wrong to the tool's result so the agent can fix it. The checks themselves are
-// Python modules in backend/scripts.
+// Checks handlers, API routes and repositories whenever an agent creates or edits one, and adds what's
+// wrong to the tool's result so the agent can fix it. The checks themselves are Python modules in
+// backend/scripts.
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { readdir, stat } from "node:fs/promises"
@@ -19,6 +19,11 @@ const CHECKS = [
     module: "scripts.check_routes",
     folders: ["lykke/presentation/api/routers"],
     files: /[\\/]lykke[\\/]presentation[\\/]api[\\/]routers[\\/][^\\/]+\.py$/,
+  },
+  {
+    module: "scripts.check_repositories",
+    folders: ["lykke/application/repositories", "lykke/infrastructure/repositories"],
+    files: /[\\/]lykke[\\/](application|infrastructure)[\\/]repositories[\\/][^\\/]+\.py$/,
   },
 ]
 const FILE_TOOLS = new Set(["edit", "write", "patch"])
