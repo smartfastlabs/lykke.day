@@ -10,9 +10,9 @@ from tests.e2e.conftest import schedule_day
 
 @pytest.mark.asyncio
 async def test_full_user_flow_e2e(test_client: TestClient, set_up):
-    password = await set_up()
+    code = await set_up()
 
-    login = test_client.post("/auth/login", json={"password": password})
+    login = test_client.post("/auth/login", json={"code": code})
     assert login.status_code == 204, login.text
     assert test_client.get("/settings").json()["name"] == "Sam"
 

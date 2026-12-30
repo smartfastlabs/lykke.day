@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from lykke.infrastructure.gateways import CredentialsFile, InMemoryPubSubGateway
+from lykke.infrastructure.gateways import InMemoryPubSubGateway, UserSettingsFile
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
@@ -29,8 +29,8 @@ def get_setup_handlers() -> CommandHandlerFactory:
 
 
 def is_set_up() -> bool:
-    """Whether Lykke has a password."""
-    return CredentialsFile().get() is not None
+    """Whether `make setup` was ever finished."""
+    return UserSettingsFile().is_saved()
 
 
 def get_handlers() -> CommandHandlerFactory:

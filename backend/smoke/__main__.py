@@ -113,7 +113,8 @@ def _start_server(flow_name: str, run_dir: Path, port: int, control_port: int) -
         "ENV_FILE": str(run_dir / ".env.test"),
         "DATA_DIR": str(data_dir),
         "API_PREFIX": "/api",
-        "WEB_DOMAIN": f"http://127.0.0.1:{port}",
+        # As if other devices can open it too. Without that, there are no QR codes.
+        "WEB_DOMAIN": f"http://lykke.test:{port}",
         "SMOKE_FRONTEND": str(frontend),
         # Like a new install, Lykke makes its own.
         "VAPID_SECRET_KEY": "",

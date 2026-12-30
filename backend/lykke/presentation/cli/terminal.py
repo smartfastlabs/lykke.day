@@ -1,6 +1,13 @@
 """Asking questions and printing answers."""
 
+import io
+import sys
 from datetime import UTC, datetime
+
+import segno
+
+_WHITE_ON_BLACK = "\x1b[97;40m"
+_RESET = "\x1b[0m"
 
 
 class CliError(Exception):
@@ -30,6 +37,15 @@ def choose(options: list[str], question: str) -> int | None:
     if not answer.isdigit() or not 1 <= int(answer) <= len(options):
         return None
     return int(answer) - 1
+
+
+def print_qr_code(qr_code: segno.QRCode) -> None:
+    """Show a QR code, with its own colors so that light terminals don't invert it."""
+    drawn = io.StringIO()
+    qr_code.terminal(out=drawn, compact=True)
+    has_colors = sys.stdout.isatty()
+    for line in drawn.getvalue().splitlines():
+        print(f"{_WHITE_ON_BLACK}{line}{_RESET}" if has_colors else line)
 
 
 def time_ago(moment: datetime) -> str:

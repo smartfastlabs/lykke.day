@@ -16,13 +16,13 @@ from lykke.domain.value_objects import (
     AlarmPreset,
     AlarmStatus,
     CalendarEntryQuery,
-    Credentials,
+    LoginCode,
     LLMProvider,
     TaskFrequency,
     UserSettings,
     UserSettingsUpdate,
 )
-from lykke.infrastructure.gateways import CredentialsFile, UserSettingsFile
+from lykke.infrastructure.gateways import LoginCodeFile, UserSettingsFile
 from lykke.infrastructure.repositories import DayRepository
 
 
@@ -184,22 +184,14 @@ async def test_mistakes_are_explained_and_never_overwritten(
     assert path.read_text() == content
 
 
-@pytest.mark.parametrize("content", ["", "{}", "[]", '{"password": "x"}'])
-def test_broken_credentials_do_not_look_like_a_new_install(tmp_path, content) -> None:
-    (tmp_path / "credentials.json").write_text(content)
-
-    with pytest.raises(InvalidFileError):
-        CredentialsFile().get()
-
-
 def test_files_are_private_and_replaced_as_a_whole(tmp_path) -> None:
     real = tmp_path / "dotfiles.yaml"
     (tmp_path / "settings.yaml").symlink_to(real)
 
     UserSettingsFile().save(UserSettings(name="Sam"))
-    CredentialsFile().save(Credentials(hashed_password="hash"))
+    LoginCodeFile().save(LoginCode.create("k7m2-p9xd", datetime.now(UTC)))
 
     assert (tmp_path / "settings.yaml").is_symlink()
-    for path in (real, tmp_path / "credentials.json"):
+    for path in (real, tmp_path / "login-code.json"):
         assert path.stat().st_mode & 0o777 == 0o600
     assert not list(tmp_path.glob(".*"))

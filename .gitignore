@@ -1,6 +1,7 @@
 .credentials.json
 # In case DATA_DIR is in here
 credentials.json
+login-code.json
 keys.json
 /data/
 !/tests/data/

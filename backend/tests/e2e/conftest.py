@@ -6,7 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lykke.app import app
-from lykke.application.commands.auth import SetUpCommand, SetUpHandler
+from lykke.application.commands.auth import (
+    CreateLoginCodeCommand,
+    CreateLoginCodeHandler,
+    SetUpCommand,
+    SetUpHandler,
+)
 from lykke.application.commands.day import ScheduleDayCommand, ScheduleDayHandler
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
 from lykke.domain.entities import DeviceSessionEntity
@@ -41,11 +46,15 @@ def get_handlers():
 
 @pytest.fixture
 def set_up():
-    """Set Lykke up, and return the password."""
+    """Set Lykke up, and return a code to sign in with."""
 
     async def _set_up() -> str:
         handlers = await _get_handlers()
-        return await handlers.create(SetUpHandler).handle(SetUpCommand(name="Sam"))
+        await handlers.create(SetUpHandler).handle(SetUpCommand(name="Sam"))
+        created = await handlers.create(CreateLoginCodeHandler).handle(
+            CreateLoginCodeCommand()
+        )
+        return created.code
 
     return _set_up
 

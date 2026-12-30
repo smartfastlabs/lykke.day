@@ -15,6 +15,7 @@ import {
   faBolt,
   faBullseye,
   faMobileScreenButton,
+  faQrcode,
   faCommentDots,
   faSun,
   faClipboardCheck,
@@ -142,6 +143,12 @@ const settingsSections: SettingsSection[] = [
         description: "Manage device push permissions.",
         icon: faMobileScreenButton,
         url: "/me/settings/notifications/push",
+      },
+      {
+        label: "Devices",
+        description: "Sign in on another device, or sign one out.",
+        icon: faQrcode,
+        url: "/me/settings/devices",
       },
       {
         label: "LLM",

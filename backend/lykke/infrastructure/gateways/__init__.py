@@ -5,16 +5,16 @@ from .google_sign_in import GoogleSignInGateway
 from .in_memory_lock import InMemoryLockGateway
 from .in_memory_pubsub import InMemoryPubSubGateway
 from .openai_llm import OpenAILLMGateway
-from .settings_files import CredentialsFile, UserSettingsFile
+from .settings_files import LoginCodeFile, UserSettingsFile
 from .web_push import WebPushGateway
 
 __all__ = [
     "AnthropicLLMGateway",
-    "CredentialsFile",
     "GoogleCalendarGateway",
     "GoogleSignInGateway",
     "InMemoryLockGateway",
     "InMemoryPubSubGateway",
+    "LoginCodeFile",
     "OpenAILLMGateway",
     "UserSettingsFile",
     "WebPushGateway",

@@ -1,4 +1,4 @@
-"""The settings and the password's hash, as files next to the database.
+"""The settings and the login code, as files next to the database.
 
 They are read every time, so changing one by hand works while Lykke runs.
 """
@@ -6,6 +6,7 @@ They are read every time, so changing one by hand works while Lykke runs.
 import json
 import re
 from dataclasses import fields
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from lykke.core.config import app_config
 from lykke.core.exceptions import InvalidFileError
 from lykke.core.utils.files import read_file, replace_file
 from lykke.core.utils.serialization import dataclass_to_json_dict
-from lykke.domain.value_objects import Credentials, UserSettings
+from lykke.domain.value_objects import LoginCode, UserSettings
 
 _HEADER = (
     "# How Lykke works for you. Change it here or in the app.\n"
@@ -68,6 +69,10 @@ class UserSettingsFile:
             raise InvalidFileError(f"Can't read {self._path}: {error}") from error
         return user_settings
 
+    def is_saved(self) -> bool:
+        """Whether there are settings, which there are once Lykke is set up."""
+        return self._path.exists()
+
     def save(self, user_settings: UserSettings) -> None:
         """Replace the settings."""
         content = yaml.safe_dump(
@@ -76,24 +81,37 @@ class UserSettingsFile:
         replace_file(self._path, _HEADER + content)
 
 
-class CredentialsFile:
-    """Keeps what the password is checked against in credentials.json."""
+class LoginCodeFile:
+    """Keeps the code that signs the next device in, in login-code.json.
+
+    `make login` makes codes in another process than the one that checks them.
+    """
 
     @property
     def _path(self) -> Path:
-        return app_config.data_dir / "credentials.json"
+        return app_config.data_dir / "login-code.json"
 
-    def get(self) -> Credentials | None:
-        """Get the credentials, or None if Lykke isn't set up yet."""
-        content = read_file(self._path)
-        if content is None:
-            return None
+    def get(self) -> LoginCode | None:
+        """Get the code, or None if there isn't one."""
         try:
-            return Credentials(**_check(json.loads(content), {"hashed_password"}))
-        except (ValueError, TypeError) as error:
-            raise InvalidFileError(f"Can't read {self._path}: {error}") from error
+            data = json.loads(read_file(self._path) or "{}")
+            expires_at = datetime.fromisoformat(data["expires_at"])
+            if expires_at.tzinfo is None:
+                return None
+            return LoginCode(code_hash=str(data["code_hash"]), expires_at=expires_at)
+        except ValueError, TypeError, KeyError:
+            # Nothing is lost with a damaged one: the next code replaces it.
+            return None
 
-    def save(self, credentials: Credentials) -> None:
-        """Replace the credentials."""
-        content = json.dumps(dataclass_to_json_dict(credentials), indent=2)
+    def save(self, login_code: LoginCode) -> None:
+        """Replace the code. The one before stops working."""
+        content = json.dumps(dataclass_to_json_dict(login_code), indent=2)
         replace_file(self._path, content + "\n")
+
+    def remove(self) -> bool:
+        """Remove the code. False if it was already gone, so only one caller gets True."""
+        try:
+            self._path.unlink()
+        except FileNotFoundError:
+            return False
+        return True

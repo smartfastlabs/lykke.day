@@ -1,66 +1,79 @@
-"""Setting Lykke up, the password, and signed-in devices."""
+"""Setting Lykke up, signing in, and signed-in devices."""
 
 import argparse
 
 from lykke.application.commands.auth import (
+    CreateLoginCodeCommand,
+    CreateLoginCodeHandler,
+    RemoveAllDevicesCommand,
+    RemoveAllDevicesHandler,
     RemoveDeviceCommand,
     RemoveDeviceHandler,
-    ResetPasswordCommand,
-    ResetPasswordHandler,
     SetUpCommand,
     SetUpHandler,
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
 from lykke.core.config import app_config
 from lykke.domain.entities import DeviceSessionEntity
+from lykke.presentation.login_link import get_login_link, make_qr_code
 
-from .terminal import CliError, ask, confirm, time_ago
-from .wiring import get_handlers, get_setup_handlers, is_set_up, run_async
-
-
-def _print_password(password: str) -> None:
-    print(f"\n  Password: {password}\n")
-    print("Sign in with it on each of your devices. It won't be shown again;")
-    print("`make reset-password` makes a new one.")
+from .terminal import CliError, ask, confirm, print_qr_code, time_ago
+from .wiring import get_handlers, get_setup_handlers, run_async
 
 
 def set_up(args: argparse.Namespace) -> None:
-    """Choose a name and get a password."""
+    """Choose a name and get a code for the first device."""
 
-    async def create() -> str:
-        if is_set_up():
-            raise CliError(
-                "Lykke is already set up. Use `make reset-password` for a new password."
-            )
+    async def create() -> None:
         handlers = get_setup_handlers()
         name = args.name or ask(
             "What should Lykke call you?", handlers.user_settings.name
         )
-        return await handlers.create(SetUpHandler).handle(
-            SetUpCommand(name=name or None)
+        await handlers.create(SetUpHandler).handle(SetUpCommand(name=name or None))
+
+    run_async(create)
+    print("\nLykke is ready. Start it with `make serve` and `make serve-frontend`.\n")
+    log_in(args)
+
+
+def log_in(_args: argparse.Namespace) -> None:
+    """Show a code that signs a device in."""
+
+    async def create() -> str:
+        created = (
+            await get_handlers()
+            .create(CreateLoginCodeHandler)
+            .handle(CreateLoginCodeCommand())
         )
+        return created.code
 
-    password = run_async(create)
-    print(f"\nLykke is ready at {app_config.WEB_DOMAIN}")
-    _print_password(password)
+    code = run_async(create)
+    link = get_login_link(code)
+    if link is not None:
+        print("Scan this with your phone's camera:\n")
+        print_qr_code(make_qr_code(link))
+        print(f"\nOr open {app_config.WEB_DOMAIN} and type this code:")
+    else:
+        print(f"Open {app_config.WEB_DOMAIN} and type this code:")
+    print(f"\n  {code}\n")
+    print("It works once, for 10 minutes. `make login` makes a new one.")
+    if link is None:
+        print("Only this computer can open that address. For others, see the README.")
 
 
-def reset_password(args: argparse.Namespace) -> None:
-    """Replace the password."""
+def remove_all_devices(args: argparse.Namespace) -> None:
+    """Sign every device out."""
 
-    async def reset() -> str:
+    async def remove() -> None:
         handlers = get_handlers()
         if not args.yes and not confirm(
             "This signs out all of your devices. Continue?"
         ):
             raise CliError("Nothing was changed.")
-        return await handlers.create(ResetPasswordHandler).handle(
-            ResetPasswordCommand()
-        )
+        await handlers.create(RemoveAllDevicesHandler).handle(RemoveAllDevicesCommand())
 
-    password = run_async(reset)
-    print("Done. Every device has been signed out.")
-    _print_password(password)
+    run_async(remove)
+    print("Every device has been signed out. `make login` signs one in.")
 
 
 def list_devices(_args: argparse.Namespace) -> None:
