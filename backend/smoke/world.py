@@ -313,15 +313,21 @@ class World:
         entries = await CalendarEntryRepository().all()
         return _only(name, entries)
 
-    async def find_task(self, name: str, *, day: int = 0) -> TaskEntity:
+    async def tasks(self, *, day: int = 0) -> list[TaskEntity]:
         query = value_objects.TaskQuery(date=self.date(day))
-        return _only(name, await TaskRepository().search(query))
+        return await TaskRepository().search(query)
+
+    async def find_task(self, name: str, *, day: int = 0) -> TaskEntity:
+        return _only(name, await self.tasks(day=day))
 
     async def find_day(self, *, day: int = 0) -> DayEntity:
         return await DayRepository().get(DayEntity.id_from_date(self.date(day)))
 
     async def find_alarm(self, name: str, *, day: int = 0) -> value_objects.Alarm:
         return _only(name, (await self.find_day(day=day)).alarms)
+
+    async def signed_in_devices(self) -> list[str]:
+        return [device.name for device in await DeviceSessionRepository().all()]
 
     async def pushes(self) -> list[PushNotificationEntity]:
         """Get every notification, oldest first."""
