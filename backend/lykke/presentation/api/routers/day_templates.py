@@ -27,10 +27,6 @@ from lykke.application.queries.day_template import (
     SearchDayTemplatesHandler,
     SearchDayTemplatesQuery,
 )
-from lykke.application.queries.time_block_definition import (
-    GetTimeBlockDefinitionHandler,
-    GetTimeBlockDefinitionQuery,
-)
 from lykke.domain import value_objects
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.presentation.api.schemas import (
@@ -80,7 +76,9 @@ async def search_day_templates(
     return create_paged_response(result, map_day_template_to_schema)
 
 
-@router.post("/create", response_model=DayTemplateSchema)
+@router.post(
+    "/create", response_model=DayTemplateSchema, status_code=status.HTTP_201_CREATED
+)
 async def create_day_template(
     day_template_data: DayTemplateCreateSchema,
     handler: Annotated[
@@ -182,7 +180,7 @@ async def update_day_template(
     return map_day_template_to_schema(updated)
 
 
-@router.delete("/{uuid}", status_code=200)
+@router.delete("/{uuid}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_day_template(
     uuid: UUID,
     handler: Annotated[
@@ -250,27 +248,15 @@ async def add_day_template_time_block(
         AddDayTemplateTimeBlockHandler,
         Depends(create_command_handler(AddDayTemplateTimeBlockHandler)),
     ],
-    definition_handler: Annotated[
-        GetTimeBlockDefinitionHandler,
-        Depends(create_query_handler(GetTimeBlockDefinitionHandler)),
-    ],
 ) -> DayTemplateSchema:
     """Add a time block to a day template."""
-    # Fetch the TimeBlockDefinition to get the name
-    time_block_def = await definition_handler.handle(
-        GetTimeBlockDefinitionQuery(
-            time_block_definition_id=time_block_data.time_block_definition_id
-        )
-    )
-
-    time_block = value_objects.DayTemplateTimeBlock(
-        time_block_definition_id=time_block_data.time_block_definition_id,
-        start_time=time_block_data.start_time,
-        end_time=time_block_data.end_time,
-        name=time_block_def.name,
-    )
     updated = await handler.handle(
-        AddDayTemplateTimeBlockCommand(day_template_id=uuid, time_block=time_block)
+        AddDayTemplateTimeBlockCommand(
+            day_template_id=uuid,
+            time_block_definition_id=time_block_data.time_block_definition_id,
+            start_time=time_block_data.start_time,
+            end_time=time_block_data.end_time,
+        )
     )
     return map_day_template_to_schema(updated)
 

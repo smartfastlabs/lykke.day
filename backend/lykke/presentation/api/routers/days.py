@@ -31,7 +31,6 @@ from lykke.application.queries import (
     GetIncrementalChangesHandler,
 )
 from lykke.application.queries.auth import GetDeviceHandler
-from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
 from lykke.core.exceptions import NotFoundError
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.core.utils.domain_event_serialization import (
@@ -84,7 +83,6 @@ from .dependencies.services import (
     get_current_settings,
     get_day_context_part_handlers,
     get_pubsub_gateway,
-    get_read_only_repository_factory,
 )
 
 router = APIRouter()
@@ -128,9 +126,6 @@ async def reschedule_today(
 async def update_day(
     day_id: UUID,
     update_data: DayUpdateSchema,
-    ro_repo_factory: Annotated[
-        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
-    ],
     handler: Annotated[
         UpdateDayHandler, Depends(create_command_handler(UpdateDayHandler))
     ],

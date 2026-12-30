@@ -158,11 +158,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Get General Llm System Prompt Preview Me Llm System Prompt Preview Get"
+                  "$ref": "#/components/schemas/SystemPromptPreviewSchema"
                 }
               }
             }
@@ -1498,7 +1494,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -2031,13 +2027,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -2101,7 +2092,7 @@
           "notifications"
         ],
         "summary": "Send Test Push",
-        "description": "Send a test push notification to all user's subscribed devices.\n\nReturns:\n    A dict with the count of devices that will receive the notification.",
+        "description": "Send a test push notification to all user's subscribed devices.\n\nReturns:\n    The number of devices that will receive the notification.",
         "operationId": "send_test_push_push_test_push__post",
         "responses": {
           "200": {
@@ -2109,11 +2100,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "type": "object",
-                  "title": "Response Send Test Push Push Test Push  Post"
+                  "$ref": "#/components/schemas/TestPushSchema"
                 }
               }
             }
@@ -2147,11 +2134,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Send Test Push To Subscription Push Subscriptions  Subscription Id  Test Push  Post"
+                  "$ref": "#/components/schemas/SubscriptionTestPushSchema"
                 }
               }
             }
@@ -2551,13 +2534,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -2633,7 +2611,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -3073,7 +3051,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -4507,13 +4485,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -4811,8 +4784,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "type": "object",
-                      "additionalProperties": true
+                      "$ref": "#/components/schemas/LLMRunResultSnapshotSchema"
                     },
                     {
                       "type": "null"
@@ -4887,13 +4859,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -7292,6 +7259,82 @@
         "title": "LLMProvider",
         "description": "LLM provider for generating responses."
       },
+      "LLMRunResultSnapshotSchema": {
+        "properties": {
+          "current_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Current Time"
+          },
+          "llm_provider": {
+            "$ref": "#/components/schemas/LLMProvider"
+          },
+          "system_prompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "referenced_entities": {
+            "items": {
+              "$ref": "#/components/schemas/ReferencedEntitySchema"
+            },
+            "type": "array",
+            "title": "Referenced Entities"
+          },
+          "messages": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
+          },
+          "tool_choice": {
+            "title": "Tool Choice"
+          },
+          "model_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_time",
+          "llm_provider",
+          "system_prompt"
+        ],
+        "title": "LLMRunResultSnapshotSchema",
+        "description": "API schema for what an LLM run sends to the provider."
+      },
       "LoginSchema": {
         "properties": {
           "password": {
@@ -9579,6 +9622,21 @@
         "title": "StatusSignalSchema",
         "description": "Schema for a user-defined status signal."
       },
+      "SubscriptionTestPushSchema": {
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subscription Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subscription_id"
+        ],
+        "title": "SubscriptionTestPushSchema",
+        "description": "API schema for the result of a test push to one device."
+      },
       "SyncCalendarsRequestSchema": {
         "properties": {
           "full": {
@@ -9590,6 +9648,20 @@
         "type": "object",
         "title": "SyncCalendarsRequestSchema",
         "description": "API schema for asking for a sync."
+      },
+      "SystemPromptPreviewSchema": {
+        "properties": {
+          "rendered_prompt": {
+            "type": "string",
+            "title": "Rendered Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rendered_prompt"
+        ],
+        "title": "SystemPromptPreviewSchema",
+        "description": "API schema for a rendered system prompt."
       },
       "TacticCreateSchema": {
         "properties": {
@@ -10204,6 +10276,20 @@
           "REMINDER"
         ],
         "title": "TaskType"
+      },
+      "TestPushSchema": {
+        "properties": {
+          "device_count": {
+            "type": "integer",
+            "title": "Device Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_count"
+        ],
+        "title": "TestPushSchema",
+        "description": "API schema for the result of a test push to all devices."
       },
       "TimeBlockCategory": {
         "type": "string",

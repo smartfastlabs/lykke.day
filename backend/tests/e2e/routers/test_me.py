@@ -56,3 +56,14 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     assert updated_day.high_level_plan.text == payload["text"]
     assert updated_day.high_level_plan.intentions == payload["intentions"]
     assert updated_day.status.value == "STARTED"
+
+
+@pytest.mark.asyncio
+async def test_system_prompt_preview(authenticated_client):
+    client = await authenticated_client()
+
+    response = client.get("/me/llm/system-prompt-preview")
+
+    assert response.status_code == 200
+    assert list(response.json()) == ["rendered_prompt"]
+    assert response.json()["rendered_prompt"]

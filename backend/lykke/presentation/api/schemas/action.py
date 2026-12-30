@@ -1,7 +1,6 @@
 """Action schema."""
 
 from datetime import datetime
-from uuid import UUID
 
 from pydantic import Field
 

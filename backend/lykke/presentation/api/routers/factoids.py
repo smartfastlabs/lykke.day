@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 
 from lykke.application.commands.factoid import (
     CreateFactoidCommand,
@@ -61,7 +61,9 @@ async def search_factoids(
     return create_paged_response(result, map_factoid_to_schema)
 
 
-@router.post("/create", response_model=FactoidSchema)
+@router.post(
+    "/create", response_model=FactoidSchema, status_code=status.HTTP_201_CREATED
+)
 async def create_factoid(
     factoid_data: FactoidCreateSchema,
     handler: Annotated[

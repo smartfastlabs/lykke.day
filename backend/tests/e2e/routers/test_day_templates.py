@@ -86,7 +86,7 @@ async def test_create_day_template(authenticated_client):
 
     response = client.post("/day-templates/create", json=template_data)
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     data = response.json()
     assert data["slug"] == "test-template"
 
@@ -101,7 +101,7 @@ async def test_update_day_template(authenticated_client):
         "slug": "update-test",
     }
     create_response = client.post("/day-templates/create", json=template_data)
-    assert create_response.status_code == 200
+    assert create_response.status_code == 201
     template_id = create_response.json()["id"]
 
     # Update the template
@@ -187,13 +187,13 @@ async def test_delete_day_template(authenticated_client):
         "slug": "delete-test",
     }
     create_response = client.post("/day-templates/create", json=template_data)
-    assert create_response.status_code == 200
+    assert create_response.status_code == 201
     template_id = create_response.json()["id"]
 
     # Delete the template
     response = client.delete(f"/day-templates/{template_id}")
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     # Verify it's gone
     get_response = client.get(f"/day-templates/{template_id}")
@@ -403,6 +403,7 @@ async def test_add_time_block_to_day_template_persists_to_database(
     data = response.json()
     assert len(data["time_blocks"]) == 1
     assert data["time_blocks"][0]["time_block_definition_id"] == str(time_block_def.id)
+    assert data["time_blocks"][0]["name"] == "Morning Work"
     assert data["time_blocks"][0]["start_time"] == "09:00:00"
     assert data["time_blocks"][0]["end_time"] == "12:00:00"
 
@@ -462,3 +463,25 @@ async def test_remove_time_block_from_day_template_persists_to_database(
     # Verify persistence by fetching the day template again from the database
     fetched_template = await day_template_repo.get(day_template.id)
     assert len(fetched_template.time_blocks) == 0
+
+
+@pytest.mark.asyncio
+async def test_add_time_block_with_unknown_definition(authenticated_client):
+    """Test that a time block needs an existing definition."""
+    client = await authenticated_client()
+    day_template_repo = DayTemplateRepository()
+    day_template = await day_template_repo.put(
+        DayTemplateEntity(slug="unknown-definition")
+    )
+
+    response = client.post(
+        f"/day-templates/{day_template.id}/time-blocks",
+        json={
+            "time_block_definition_id": str(uuid4()),
+            "start_time": "09:00:00",
+            "end_time": "12:00:00",
+        },
+    )
+
+    assert response.status_code == 404
+    assert (await day_template_repo.get(day_template.id)).time_blocks == []

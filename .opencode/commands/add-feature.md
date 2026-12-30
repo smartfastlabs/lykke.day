@@ -120,10 +120,11 @@ Testing conventions:
 - Mark async tests with `@pytest.mark.asyncio`
 - Use `dobles` for protocol doubles
 
-Run checks from `backend/`:
+Run checks from the root of the repository:
 - `make test`
 - `make typecheck`
 - `make check-mappers`
+- `make check-handlers` and `make check-routes`
 - `make check` when finishing broader changes
 
 If failures appear, identify and fix root causes (not superficial patches).

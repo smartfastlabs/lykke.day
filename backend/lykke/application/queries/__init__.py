@@ -59,9 +59,13 @@ from .preview_tasks import PreviewTasksHandler, PreviewTasksQuery
 from .usecase_config import GetUseCaseConfigHandler, GetUseCaseConfigQuery
 
 if TYPE_CHECKING:
-    # NOTE: This is lazily imported at runtime to avoid circular imports via
+    # NOTE: These are lazily imported at runtime to avoid circular imports via
     # `lykke.application.llm` <-> `lykke.application.commands`.
     from .preview_llm_snapshot import PreviewLLMSnapshotHandler, PreviewLLMSnapshotQuery
+    from .preview_system_prompt import (
+        PreviewSystemPromptHandler,
+        PreviewSystemPromptQuery,
+    )
 
 __all__ = [
     "BasePersonalityInfo",
@@ -101,6 +105,8 @@ __all__ = [
     "PreviewDayQuery",
     "PreviewLLMSnapshotHandler",
     "PreviewLLMSnapshotQuery",
+    "PreviewSystemPromptHandler",
+    "PreviewSystemPromptQuery",
     "PreviewTasksHandler",
     "PreviewTasksQuery",
     "SearchBrainDumpsHandler",
@@ -113,6 +119,11 @@ __all__ = [
 _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "PreviewLLMSnapshotHandler": (".preview_llm_snapshot", "PreviewLLMSnapshotHandler"),
     "PreviewLLMSnapshotQuery": (".preview_llm_snapshot", "PreviewLLMSnapshotQuery"),
+    "PreviewSystemPromptHandler": (
+        ".preview_system_prompt",
+        "PreviewSystemPromptHandler",
+    ),
+    "PreviewSystemPromptQuery": (".preview_system_prompt", "PreviewSystemPromptQuery"),
 }
 
 

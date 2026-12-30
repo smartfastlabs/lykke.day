@@ -198,7 +198,7 @@ async def test_delete_calendar(authenticated_client):
     # Delete the calendar
     response = client.delete(f"/calendars/{calendar_id}")
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     # Verify it's gone
     get_response = client.get(f"/calendars/{calendar_id}")
