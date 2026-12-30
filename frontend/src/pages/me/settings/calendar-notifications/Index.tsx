@@ -14,7 +14,7 @@ const CHANNEL_OPTIONS: Array<{
   label: string;
 }> = [
   { value: "PUSH", label: "Push notification" },
-  { value: "KIOSK_ALARM", label: "Kiosk alarm" },
+  { value: "KIOSK_ALARM", label: "Alarm on open devices" },
 ];
 
 const DEFAULT_RULES: CalendarEntryNotificationRule[] = [

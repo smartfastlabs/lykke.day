@@ -28,10 +28,8 @@ from lykke.application.repositories import (
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
 from lykke.application.utils.filters import filter_upcoming_calendar_entries
-from lykke.core.utils.dates import (
-    get_current_datetime,
-    resolve_timezone,
-)
+from lykke.core.exceptions import NotFoundError
+from lykke.core.utils.dates import get_current_datetime, resolve_timezone
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -39,7 +37,6 @@ from lykke.domain.entities import (
     DayEntity,
     PushNotificationEntity,
 )
-from lykke.domain.events.day_events import AlarmTriggeredEvent
 
 EVALUATION_WINDOW = timedelta(minutes=1)
 
@@ -139,7 +136,7 @@ class CalendarEntryNotificationHandler(
             await self._send_push(entry, rule, scheduled_for, triggered_by)
             return
         if rule.channel == value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM:
-            await self._send_kiosk_alarm(entry, rule, scheduled_for, triggered_by)
+            await self._ring_alarm(entry, rule, scheduled_for)
 
     async def _send_push(
         self,
@@ -214,42 +211,41 @@ class CalendarEntryNotificationHandler(
             )
             await uow.create(notification)
 
-    async def _send_kiosk_alarm(
+    async def _ring_alarm(
         self,
         entry: CalendarEntryEntity,
         rule: value_objects.CalendarEntryNotificationRule,
         scheduled_for: datetime,
-        triggered_by: str,
     ) -> None:
-        day_date = self.settings.day_clock.date_of(scheduled_for)
+        """Ring an alarm on every device where Lykke is open."""
         alarm_id = uuid5(
             NAMESPACE_DNS,
             f"{entry.id}:{entry.starts_at.isoformat()}:{rule.minutes_before}:{rule.channel.value}",
         )
-
-        day_id = DayEntity.id_from_date(day_date)
+        day_id = DayEntity.id_from_date(self.settings.day_clock.date_of(scheduled_for))
         try:
             day = await self.day_ro_repo.get(day_id)
-        except Exception:  # pylint: disable=broad-except
-            logger.debug(f"Skipping kiosk alarm; day not found for {day_date}")
+        except NotFoundError:
+            logger.debug(f"Skipping alarm; day {day_id} not found")
             return
 
         if any(alarm.id == alarm_id for alarm in day.alarms):
             return
 
-        day.add_event(
-            AlarmTriggeredEvent(
-                day_id=day_id,
-                date=day_date,
-                alarm_id=alarm_id,
-                alarm_name=f"Calendar reminder: {entry.name}",
-                alarm_time=scheduled_for.astimezone(
+        # As one of the day's own alarms, it can be snoozed and cancelled like the others,
+        # and a device that opens the app a bit later still sees it.
+        day.add_alarm(
+            value_objects.Alarm(
+                id=alarm_id,
+                name=f"Calendar reminder: {entry.name}",
+                time=scheduled_for.astimezone(
                     resolve_timezone(self.settings.timezone)
                 ).time(),
-                alarm_type=value_objects.AlarmType.KIOSK,
-                alarm_url="",
+                datetime=scheduled_for,
+                type=value_objects.AlarmType.KIOSK,
             )
         )
+        day.update_alarm_status(alarm_id, value_objects.AlarmStatus.TRIGGERED)
         async with self.new_uow() as uow:
             uow.add(day)
 

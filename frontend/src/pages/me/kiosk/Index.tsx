@@ -237,7 +237,7 @@ const KioskPage: Component = () => {
       .filter((event) => {
         if (isAllDayEvent(event)) return false;
         const start = new Date(event.starts_at);
-        if (start < currentTime || start > windowEnd) return false;
+        if (start <= currentTime || start > windowEnd) return false;
         return true;
       })
       .forEach((event) => {
