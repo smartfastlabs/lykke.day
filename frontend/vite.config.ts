@@ -1,11 +1,20 @@
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import solidPlugin from "vite-plugin-solid";
 import devtools from "solid-devtools/vite";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Lets `npm run dev` serve the app and the API from one address, like a real install.
+  server: {
+    proxy: {
+      "/api": {
+        target: `http://${loadEnv(mode, ".").VITE_WEBSOCKET_BASE_URL ?? "localhost:8080"}`,
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
+    },
+  },
   plugins: [
     devtools(),
     solidPlugin(),
@@ -67,4 +76,4 @@ export default defineConfig({
   build: {
     target: "esnext",
   },
-});
+}));

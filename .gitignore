@@ -12,3 +12,7 @@ node_modules
 
 # Local Netlify folder
 .netlify
+
+# Your own ports and settings
+docker-compose.override.yml
+frontend/.env.local
