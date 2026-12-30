@@ -116,6 +116,19 @@ make google-disconnect
 Lykke checks Google for changes every 5 minutes (`CALENDAR_SYNC_INTERVAL_MINUTES`). Google
 never needs to reach your machine.
 
+### Opening Lykke on your phone
+
+Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run these in
+`backend/`, each in its own terminal:
+
+```bash
+make serve             # API, worker and scheduler
+make serve-frontend    # the built app, on port 8888
+tailscale funnel 8888
+```
+
+Don't put `npm run dev` behind a public address: it serves the source code.
+
 ### Common Commands
 
 ```bash

@@ -1,4 +1,4 @@
-.PHONY: serve serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod import-hosted-setup setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
+.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod import-hosted-setup setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
 
 COMPOSE_FILE := ../docker-compose.yml
 COMPOSE := docker compose -f $(COMPOSE_FILE)
@@ -26,6 +26,11 @@ init-db: docker-up
 # Application targets (Docker-first local development)
 serve:
 	@$(COMPOSE) up --build api worker scheduler
+
+# The built app on http://localhost:8888, safe to put behind Tailscale Funnel. Use
+# `npm run dev` in frontend/ while changing the code, and keep that one private.
+serve-frontend:
+	@cd ../frontend && npm run --silent check-node && npx vite build && node scripts/inject-version.mjs && npx vite preview
 
 serve-http:
 	@$(COMPOSE) up --build api
