@@ -97,7 +97,7 @@ async function check(files: string[]) {
 }
 
 export default {
-  id: "lykke.handler-patterns",
+  id: "lykke.code-patterns",
   async setup(ctx: Context) {
     const started = new Map<string, number>()
     // Files still to check, by session. Calls made inside a script only return to that script,
@@ -143,7 +143,7 @@ export default {
         event.result = { ...event.result, content: [...shown, { type: "text", text: message }] }
       } catch (error) {
         // A broken check must never break the edit itself.
-        console.error("handler-patterns:", error)
+        console.error("code-patterns:", error)
       }
     })
   },
