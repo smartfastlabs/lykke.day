@@ -1,4 +1,4 @@
-"""Command to reschedule a day - clean up and recreate tasks."""
+"""Command to reschedule a day - clean up and recreate tasks and routines."""
 
 from dataclasses import dataclass
 from datetime import date as dt_date
@@ -11,10 +11,7 @@ from lykke.application.commands.day.schedule_day import (
     ScheduleDayCommand,
     ScheduleDayHandler,
 )
-from lykke.application.repositories import (
-    DayRepositoryReadOnlyProtocol,
-    TaskRepositoryReadOnlyProtocol,
-)
+from lykke.application.repositories import DayRepositoryReadOnlyProtocol
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
 
@@ -30,19 +27,15 @@ class RescheduleDayCommand(Command):
 class RescheduleDayHandler(
     BaseCommandHandler[RescheduleDayCommand, value_objects.DayContext]
 ):
-    """Reschedules a day by cleaning up existing tasks, then creating fresh tasks."""
+    """Plans a day again, instead of what was planned for it before."""
 
     schedule_day_handler: ScheduleDayHandler
     day_ro_repo: DayRepositoryReadOnlyProtocol
-    task_ro_repo: TaskRepositoryReadOnlyProtocol
 
     async def handle(self, command: RescheduleDayCommand) -> value_objects.DayContext:
-        """Reschedule a day by cleaning up and recreating all tasks.
+        """Replace a day's planned tasks and routines with fresh ones.
 
-        This operation:
-        1. Deletes all existing tasks for the date
-        2. Gets or creates the Day entity
-        3. Schedules the day with fresh tasks from routines
+        Tasks that were added by hand stay.
 
         Args:
             command: The command containing the date and optional template ID
@@ -53,45 +46,12 @@ class RescheduleDayHandler(
         logger.info(f"Rescheduling day for {command.date}")
 
         async with self.new_uow() as uow:
-            # Step 1: Get the existing Day entity
-            day_id = DayEntity.id_from_date(command.date)
-            day = await self.day_ro_repo.get(day_id)
-            logger.info(f"Found existing day for {command.date}")
-
-            # Step 2: Delete all existing tasks for this date
-            # First, verify how many tasks exist before deletion for logging
-            existing_tasks = await self.task_ro_repo.search(
-                value_objects.TaskQuery(date=command.date, is_adhoc=False)
-            )
-            logger.info(
-                f"Found {len(existing_tasks)} existing tasks for {command.date}, deleting..."
-            )
-
-            await uow.bulk_delete_tasks(
-                value_objects.TaskQuery(date=command.date, is_adhoc=False)
-            )
-
-            # Verify deletion worked
-            remaining_tasks = await self.task_ro_repo.search(
-                value_objects.TaskQuery(date=command.date, is_adhoc=False)
-            )
-            if remaining_tasks:
-                logger.warning(
-                    f"Warning: {len(remaining_tasks)} tasks still exist after deletion. "
-                    f"Task IDs: {[t.id for t in remaining_tasks]}"
-                )
-                # Force delete any remaining tasks individually as a safeguard
-                for task in remaining_tasks:
-                    await uow.delete(task)
-                logger.info(f"Force deleted {len(remaining_tasks)} remaining tasks")
-
-            # Step 3: Reuse ScheduleDay logic to rebuild template, time blocks, and tasks
+            day = await self.day_ro_repo.get(DayEntity.id_from_date(command.date))
             day_context = await self.schedule_day_handler.schedule_day_in_uow(
                 uow,
                 ScheduleDayCommand(date=command.date, template_id=command.template_id),
                 existing_day=day,
                 force=True,
-                cleanup_existing_tasks=False,
             )
 
             logger.info(f"Successfully rescheduled day for {command.date}")

@@ -153,7 +153,6 @@ class ScheduleDayHandler(
         *,
         existing_day: DayEntity | None = None,
         force: bool = False,
-        cleanup_existing_tasks: bool = True,
     ) -> value_objects.DayContext:
         """Schedule a day using an existing unit of work.
 
@@ -162,7 +161,6 @@ class ScheduleDayHandler(
             command: The command containing the date and optional template ID
             existing_day: Existing day entity to update instead of creating a new one
             force: If True, bypass the early return for existing days
-            cleanup_existing_tasks: If True, delete tasks for the date before scheduling
         """
         day_id = DayEntity.id_from_date(command.date)
         if existing_day is None:
@@ -194,15 +192,11 @@ class ScheduleDayHandler(
                 except NotFoundError:
                     existing_day = None
 
-        if cleanup_existing_tasks:
-            # Delete existing tasks for this date (defensive cleanup)
-            await uow.bulk_delete_tasks(
-                value_objects.TaskQuery(date=command.date, is_adhoc=False)
-            )
-            # Delete existing routines for this date (defensive cleanup)
-            await uow.bulk_delete_routines(
-                value_objects.RoutineQuery(date=command.date)
-            )
+        # Delete what an earlier plan left behind. Tasks added by hand stay.
+        await uow.bulk_delete_tasks(
+            value_objects.TaskQuery(date=command.date, is_adhoc=False)
+        )
+        await uow.bulk_delete_routines(value_objects.RoutineQuery(date=command.date))
 
         # Get preview of what the day would look like
         preview_result = await self.preview_day_handler.preview_day(

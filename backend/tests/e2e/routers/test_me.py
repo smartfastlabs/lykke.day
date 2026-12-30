@@ -11,6 +11,8 @@ from lykke.domain.entities.day import DayEntity
 from lykke.infrastructure.repositories import (
     DayRepository,
     DayTemplateRepository,
+    RoutineRepository,
+    TaskRepository,
 )
 
 
@@ -63,6 +65,41 @@ async def test_update_day_basics_persists(authenticated_client):
     assert updated_day.status.value == "STARTED"
     assert updated_day.starts_at == datetime(2026, 3, 10, 10, tzinfo=UTC)
     assert updated_day.ends_at == datetime(2026, 3, 11, 6, tzinfo=UTC)
+
+
+@pytest.mark.asyncio
+async def test_rescheduling_a_day_keeps_one_of_every_routine(authenticated_client):
+    client = await authenticated_client()
+    task_definition = client.post(
+        "/task-definitions/create",
+        json={"name": "Stretch", "description": "", "type": "CHORE"},
+    ).json()
+    created = client.post(
+        "/routine-definitions/create",
+        json={
+            "name": "Morning",
+            "category": "HYGIENE",
+            "routine_definition_schedule": {"frequency": "DAILY"},
+            "tasks": [
+                {"task_definition_id": task_definition["id"], "name": "Stretch"},
+            ],
+        },
+    )
+    assert created.status_code == 201, created.json()
+    today = DayClock().today()
+    template = await DayTemplateRepository().search_one(
+        value_objects.DayTemplateQuery(slug="default")
+    )
+    await DayRepository().put(DayEntity.create_for_date(today, template=template))
+
+    for _ in range(2):
+        response = client.put("/days/today/reschedule")
+        assert response.status_code == 200
+
+    routines = await RoutineRepository().search(value_objects.RoutineQuery(date=today))
+    tasks = await TaskRepository().search(value_objects.TaskQuery(date=today))
+    assert [routine.name for routine in routines] == ["Morning"]
+    assert [task.name for task in tasks] == ["Stretch"]
 
 
 @pytest.mark.asyncio
