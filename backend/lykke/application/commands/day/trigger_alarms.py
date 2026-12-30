@@ -34,51 +34,29 @@ class TriggerAlarmsHandler(BaseCommandHandler[TriggerAlarmsCommand, None]):
     day_ro_repo: DayRepositoryReadOnlyProtocol
 
     async def handle(self, command: TriggerAlarmsCommand) -> None:
-        """Evaluate alarms for today and yesterday (snoozed only) and persist changes."""
-        evaluation_time = (
-            command.evaluation_datetime
-            if command.evaluation_datetime is not None
-            else get_current_datetime()
-        )
-        target_date = (
-            command.target_date
-            if command.target_date is not None
-            else self.settings.day_clock.today()
-        )
-        previous_date = target_date - dt_timedelta(days=1)
+        """Evaluate alarms for today and persist changes.
+
+        What was snoozed until today is one of today's alarms by now.
+        """
+        evaluation_time = command.evaluation_datetime or get_current_datetime()
+        target_date = command.target_date or self.settings.day_clock.today()
 
         async with self.new_uow() as uow:
-            for day_date, snoozed_only in (
-                (target_date, False),
-                (previous_date, True),
-            ):
-                try:
-                    day_id = DayEntity.id_from_date(day_date)
-                    day = await self.day_ro_repo.get(day_id)
-                except NotFoundError as exc:
-                    logger.debug(
-                        f"No day found on {day_date} ({exc})",
-                    )
-                    continue
+            try:
+                day = await self.day_ro_repo.get(DayEntity.id_from_date(target_date))
+            except NotFoundError as exc:
+                logger.debug(f"No day found on {target_date} ({exc})")
+                return
 
-                if not day.alarms:
-                    continue
-
-                self._evaluate_day_alarms(
-                    day,
-                    evaluation_time=evaluation_time,
-                    snoozed_only=snoozed_only,
-                )
-
-                if day.has_events():
-                    uow.add(day)
+            self._evaluate_day_alarms(day, evaluation_time=evaluation_time)
+            if day.has_events():
+                uow.add(day)
 
     @staticmethod
     def _evaluate_day_alarms(
         day: DayEntity,
         *,
         evaluation_time: dt_datetime,
-        snoozed_only: bool,
     ) -> None:
         due: list[tuple[dt_datetime, value_objects.Alarm]] = []
         for alarm in day.alarms:
@@ -90,8 +68,6 @@ class TriggerAlarmsHandler(BaseCommandHandler[TriggerAlarmsCommand, None]):
             if alarm.status == value_objects.AlarmStatus.SNOOZED:
                 if alarm.snoozed_until is None or alarm.snoozed_until > evaluation_time:
                     continue
-            elif snoozed_only:
-                continue
             if alarm.datetime is None or alarm.datetime > evaluation_time:
                 continue
             due.append((alarm.snoozed_until or alarm.datetime, alarm))

@@ -300,6 +300,20 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
 
         return alarm
 
+    def take_over_snoozed_alarms(self, previous: DayEntity, since: datetime) -> None:
+        """Take over the alarms of the day before that ring during this day.
+
+        Args:
+            previous: The day the alarms were snoozed on
+            since: When this day starts
+        """
+        for alarm in previous.alarms:
+            if alarm.snoozed_until is not None and alarm.snoozed_until >= since:
+                self.add_alarm(alarm)
+                previous.update_alarm_status(
+                    alarm.id, value_objects.AlarmStatus.CANCELLED
+                )
+
     def remove_alarm(
         self,
         name: str,

@@ -22,12 +22,16 @@ from lykke.application.commands.calendar import (
     EnsureLykkeCalendarHandler,
 )
 from lykke.application.commands.day import (
+    AddAlarmToDayCommand,
+    AddAlarmToDayHandler,
     ScheduleDayCommand,
     ScheduleDayHandler,
     UpdateAlarmStatusCommand,
     UpdateAlarmStatusHandler,
 )
 from lykke.application.commands.task import (
+    CreateAdhocTaskCommand,
+    CreateAdhocTaskHandler,
     RecordTaskActionCommand,
     RecordTaskActionHandler,
 )
@@ -154,16 +158,7 @@ class World:
                 value_objects.RoutineDefinitionTask(
                     task_definition_id=definition.id,
                     name=task.name,
-                    time_window=(
-                        value_objects.TimeWindow(
-                            available_time=(
-                                time.fromisoformat(task.after) if task.after else None
-                            ),
-                            end_time=time.fromisoformat(task.by) if task.by else None,
-                        )
-                        if task.after or task.by
-                        else None
-                    ),
+                    time_window=_time_window(task.after, task.by),
                 )
             )
         await RoutineDefinitionRepository().put(
@@ -227,6 +222,48 @@ class World:
             DeviceSessionEntity(token_hash=hash_device_token(token), name="Phone")
         )
         return token
+
+    async def task(
+        self,
+        name: str,
+        *,
+        after: str | None = None,
+        by: str | None = None,
+        is_reminder: bool = False,
+    ) -> None:
+        """Add a task or reminder just for today."""
+        handlers = self._handlers()
+        await handlers.create(ScheduleDayHandler).handle(
+            ScheduleDayCommand(date=self.date())
+        )
+        await handlers.create(CreateAdhocTaskHandler).handle(
+            CreateAdhocTaskCommand(
+                scheduled_date=self.date(),
+                name=name,
+                category=value_objects.TaskCategory.PLANNING,
+                type=(
+                    value_objects.TaskType.REMINDER
+                    if is_reminder
+                    else value_objects.TaskType.ADHOC
+                ),
+                time_window=_time_window(after, by),
+            )
+        )
+
+    async def add_alarm(self, name: str, at: str) -> None:
+        """Add an alarm just for today."""
+        await (
+            self._handlers()
+            .create(AddAlarmToDayHandler)
+            .handle(
+                AddAlarmToDayCommand(
+                    date=self.date(),
+                    name=name,
+                    time=time.fromisoformat(at),
+                    alarm_type=value_objects.AlarmType.GENERIC,
+                )
+            )
+        )
 
     async def cancel_alarm(self, name: str) -> None:
         """Deal with today's alarm, for flows that start after it went off."""
@@ -296,6 +333,15 @@ def _only[T: Any](name: str, items: Iterable[T]) -> T:
         len(found) == 1
     ), f"Expected one {name!r}, found {len(found)} in {[item.name for item in items]}"
     return found[0]
+
+
+def _time_window(after: str | None, by: str | None) -> value_objects.TimeWindow | None:
+    if after is None and by is None:
+        return None
+    return value_objects.TimeWindow(
+        available_time=time.fromisoformat(after) if after else None,
+        end_time=time.fromisoformat(by) if by else None,
+    )
 
 
 def _encode(value: bytes) -> str:
