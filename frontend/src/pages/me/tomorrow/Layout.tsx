@@ -49,7 +49,7 @@ const TomorrowPageLayoutInner: Component<ParentProps> = (props) => {
   const closeMenu = () => setIsMenuOpen(false);
   const openMenu = () => setIsMenuOpen(true);
   return (
-    <Page variant="app" hideFooter>
+    <Page variant="app">
       <div class="min-h-[100dvh] box-border relative overflow-hidden">
         <Show
           when={!isDayLoading() && day()}

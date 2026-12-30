@@ -58,7 +58,7 @@ export const TodayPageLayout: Component<ParentProps> = (props) => {
   const closeMenu = () => setIsMenuOpen(false);
   const openMenu = () => setIsMenuOpen(true);
   return (
-    <Page variant="app" hideFooter>
+    <Page variant="app">
       <div class="min-h-[100dvh] box-border relative overflow-hidden">
         <div class="relative z-10 max-w-4xl mx-auto px-6 py-6">
           <div class="mb-5 md:mb-7">

@@ -1,4 +1,3 @@
-import { Title, MetaProvider } from "@solidjs/meta";
 import {
   Navigate,
   Route,
@@ -12,19 +11,8 @@ import { NotificationProvider } from "@/providers/notifications";
 import { LoadingIndicator, LoadingProvider } from "@/providers/loading";
 import { AuthProvider } from "@/providers/auth";
 import { AuthGuard } from "@/providers/authGuard";
-import CookieDisclaimer from "@/components/shared/CookieDisclaimer";
 
 import Login from "@/pages/Login";
-import Landing from "@/pages/Landing";
-import Privacy from "@/pages/Privacy";
-import Terms from "@/pages/Terms";
-import FAQ from "@/pages/FAQ";
-import Books from "@/pages/Books";
-import Apps from "@/pages/Apps";
-import YouTube from "@/pages/YouTube";
-import Podcasts from "@/pages/Podcasts";
-import Resources from "@/pages/Resources";
-import Install from "@/pages/Install";
 import HomeLayout from "@/pages/me/today/Layout";
 import TodayIndexView from "@/pages/me/today/Index";
 import TasksView from "@/pages/me/today/Tasks";
@@ -254,24 +242,11 @@ export default function App() {
               root={(props) => (
                 <AuthProvider>
                   <NavigationHandler />
-                  <MetaProvider>
-                    <Title>lykke.day</Title>
-                    {props.children}
-                    <CookieDisclaimer />
-                  </MetaProvider>
+                  {props.children}
                 </AuthProvider>
               )}
             >
-              <Route path="/" component={Landing} />
-              <Route path="/privacy" component={Privacy} />
-              <Route path="/terms" component={Terms} />
-              <Route path="/faq" component={FAQ} />
-              <Route path="/books" component={Books} />
-              <Route path="/apps" component={Apps} />
-              <Route path="/youtube" component={YouTube} />
-              <Route path="/podcasts" component={Podcasts} />
-              <Route path="/resources" component={Resources} />
-              <Route path="/install" component={Install} />
+              <Route path="/" component={() => <Navigate href="/me/today" />} />
               <Route path="/login" component={Login} />
               <Route
                 path="/home"

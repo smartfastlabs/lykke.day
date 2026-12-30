@@ -336,7 +336,7 @@ const KioskPage: Component = () => {
   const closeMenu = () => setIsMenuOpen(false);
   const openMenu = () => setIsMenuOpen(true);
   return (
-    <Page variant="app" hideFooter hideFloatingButtons>
+    <Page variant="app" hideFloatingButtons>
       <div class="min-h-[100dvh] h-[100dvh] box-border relative overflow-hidden">
         {activeAlarm() && alarmVideoUrl() ? (
           <Portal>

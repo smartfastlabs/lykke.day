@@ -30,7 +30,7 @@ serve:
 # The built app on http://localhost:8888, safe to put behind Tailscale Funnel. Use
 # `npm run dev` in frontend/ while changing the code, and keep that one private.
 serve-frontend:
-	@cd ../frontend && npm run --silent check-node && npx vite build && node scripts/inject-version.mjs && npx vite preview
+	@cd ../frontend && npm run build && npm run serve
 
 serve-http:
 	@$(COMPOSE) up --build api

@@ -1,10 +1,8 @@
 dist
-netlify.toml.backup
 .wrangler
 .npm-cache
 .output
 .vercel
-.netlify
 .vinxi
 app.config.timestamp_*.js
 

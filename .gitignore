@@ -10,8 +10,6 @@ node_modules
 .env.prod
 .certs
 
-# Local Netlify folder
-.netlify
 
 # Your own ports and settings
 docker-compose.override.yml

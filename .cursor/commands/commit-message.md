@@ -2,7 +2,7 @@
 
 ## How This Works
 
-run `git diff --staged` to see all of the changes I plan to commit (ignore netlify.toml).
+run `git diff --staged` to see all of the changes I plan to commit.
 
 Anlyze these changes, and confirm:
 
