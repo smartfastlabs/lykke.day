@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 
 from lykke.application.commands.task_definition import (
     CreateTaskDefinitionCommand,
@@ -67,7 +67,9 @@ async def search_task_definitions(
     return create_paged_response(result, map_task_definition_to_schema)
 
 
-@router.post("/create", response_model=TaskDefinitionSchema)
+@router.post(
+    "/create", response_model=TaskDefinitionSchema, status_code=status.HTTP_201_CREATED
+)
 async def create_task_definition(
     task_definition_data: TaskDefinitionCreateSchema,
     user: Annotated[UserEntity, Depends(get_current_user)],

@@ -36,3 +36,15 @@ class PushSubscriptionCreateSchema(BaseSchema):
     device_name: str
     endpoint: str
     keys: PushSubscriptionKeysSchema
+
+
+class TestPushSchema(BaseSchema):
+    """API schema for the result of a test push to all devices."""
+
+    device_count: int
+
+
+class SubscriptionTestPushSchema(BaseSchema):
+    """API schema for the result of a test push to one device."""
+
+    subscription_id: UUID

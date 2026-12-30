@@ -39,7 +39,6 @@ from lykke.application.queries import (
     GetDayTasksQuery,
     GetIncrementalChangesHandler,
 )
-from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
 from lykke.application.queries.auth import GetDeviceHandler
 from lykke.core.exceptions import NotFoundError
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
@@ -91,7 +90,6 @@ from .dependencies.services import (
     DayContextPartHandlers,
     day_context_part_handlers_websocket,
     get_pubsub_gateway,
-    get_read_only_repository_factory,
 )
 from .dependencies.user import (
     authenticate_device,
@@ -141,9 +139,6 @@ async def update_day(
     day_id: UUID,
     update_data: DayUpdateSchema,
     user: Annotated[UserEntity, Depends(get_current_user)],
-    ro_repo_factory: Annotated[
-        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
-    ],
     handler: Annotated[
         UpdateDayHandler, Depends(create_command_handler(UpdateDayHandler))
     ],

@@ -12,22 +12,25 @@ from lykke.application.commands.usecase_config import (
     DeleteUseCaseConfigHandler,
 )
 from lykke.application.commands.user_check_in import UserStatusUseCaseHandler
-from lykke.application.llm import render_system_prompt
-from lykke.application.queries import PreviewLLMSnapshotHandler, PreviewLLMSnapshotQuery
+from lykke.application.queries import (
+    PreviewLLMSnapshotHandler,
+    PreviewLLMSnapshotQuery,
+    PreviewSystemPromptHandler,
+    PreviewSystemPromptQuery,
+)
 from lykke.application.queries.usecase_config import (
     GetUseCaseConfigHandler,
     GetUseCaseConfigQuery,
 )
-from lykke.core.utils.serialization import dataclass_to_json_dict
-from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
 from lykke.domain.entities import UserEntity
 from lykke.presentation.api.schemas import (
+    LLMRunResultSnapshotSchema,
     NotificationUseCaseConfigSchema,
     UserStatusCheckInPreviewSchema,
 )
+from lykke.presentation.api.schemas.mappers import map_llm_run_result_snapshot_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.services import get_read_only_repository_factory
 from .dependencies.user import get_current_user
 
 router = APIRouter()
@@ -59,18 +62,16 @@ async def get_usecase_config(
     usecase: str,
     _user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[GetUseCaseConfigHandler, Depends(create_query_handler(GetUseCaseConfigHandler))],
-    ro_repo_factory: Annotated[
-        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
+    prompt_handler: Annotated[
+        PreviewSystemPromptHandler,
+        Depends(create_query_handler(PreviewSystemPromptHandler)),
     ],
 ) -> NotificationUseCaseConfigSchema:
     """Get usecase config by usecase key."""
     config = await query_handler.handle(GetUseCaseConfigQuery(usecase=usecase))
     if config:
-        ro_repos = ro_repo_factory.create(_user)
-        rendered_prompt = await render_system_prompt(
-            usecase=usecase,
-            user=_user,
-            usecase_config_ro_repo=ro_repos.usecase_config_ro_repo,
+        rendered_prompt = await prompt_handler.handle(
+            PreviewSystemPromptQuery(usecase=usecase)
         )
 
         return _map_config_to_schema(
@@ -93,8 +94,9 @@ async def update_usecase_config(
     user: Annotated[UserEntity, Depends(get_current_user)],
     command_handler: Annotated[CreateUseCaseConfigHandler, Depends(create_command_handler(CreateUseCaseConfigHandler))],
     query_handler: Annotated[GetUseCaseConfigHandler, Depends(create_query_handler(GetUseCaseConfigHandler))],
-    ro_repo_factory: Annotated[
-        ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
+    prompt_handler: Annotated[
+        PreviewSystemPromptHandler,
+        Depends(create_query_handler(PreviewSystemPromptHandler)),
     ],
 ) -> NotificationUseCaseConfigSchema:
     """Create or update usecase config."""
@@ -115,11 +117,8 @@ async def update_usecase_config(
     # Fetch and return the saved config using query handler
     saved_config = await query_handler.handle(GetUseCaseConfigQuery(usecase=usecase))
     if saved_config:
-        ro_repos = ro_repo_factory.create(user)
-        rendered_prompt = await render_system_prompt(
-            usecase=usecase,
-            user=user,
-            usecase_config_ro_repo=ro_repos.usecase_config_ro_repo,
+        rendered_prompt = await prompt_handler.handle(
+            PreviewSystemPromptQuery(usecase=usecase)
         )
 
         return _map_config_to_schema(
@@ -132,18 +131,18 @@ async def update_usecase_config(
 
 @router.get(
     "/usecase-configs/{usecase:str}/llm-preview",
-    response_model=dict[str, Any] | None,
+    response_model=LLMRunResultSnapshotSchema | None,
 )
 async def get_llm_snapshot_preview(
     usecase: str,
     _user: Annotated[UserEntity, Depends(get_current_user)],
     query_handler: Annotated[PreviewLLMSnapshotHandler, Depends(create_query_handler(PreviewLLMSnapshotHandler))],
-) -> dict[str, Any] | None:
+) -> LLMRunResultSnapshotSchema | None:
     """Build a synthetic LLM snapshot preview for a usecase."""
     snapshot = await query_handler.handle(PreviewLLMSnapshotQuery(usecase=usecase))
     if snapshot is None:
         return None
-    return dataclass_to_json_dict(snapshot)
+    return map_llm_run_result_snapshot_to_schema(snapshot)
 
 
 @router.post(
@@ -163,7 +162,9 @@ async def get_user_status_checkin_preview(
     return UserStatusCheckInPreviewSchema(text=preview.text, scores=preview.scores)
 
 
-@router.delete("/usecase-configs/{usecase_config_id}", status_code=200)
+@router.delete(
+    "/usecase-configs/{usecase_config_id}", status_code=status.HTTP_204_NO_CONTENT
+)
 async def delete_usecase_config(
     usecase_config_id: UUID,
     handler: Annotated[DeleteUseCaseConfigHandler, Depends(create_command_handler(DeleteUseCaseConfigHandler))],

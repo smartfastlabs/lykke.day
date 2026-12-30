@@ -1,4 +1,4 @@
-.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers check-handlers fix worker-prod dozzle
+.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers check-handlers check-routes fix worker-prod dozzle
 
 COMPOSE_FILE := ../docker-compose.yml
 COMPOSE := docker compose -f $(COMPOSE_FILE)
@@ -133,9 +133,12 @@ typecheck:
 check-mappers:
 	@$(DOCKER_RUN_API) poetry run python scripts/check_mappers.py
 
-# Only reads the code, so it runs without Docker
+# These only read the code, so they run without Docker
 check-handlers:
-	@python3 -I scripts/check_handlers.py
+	@python3 -m scripts.check_handlers
+
+check-routes:
+	@python3 -m scripts.check_routes
 
 fix:
 	@$(DOCKER_RUN_API) poetry run ruff check --fix lykke

@@ -2,8 +2,8 @@
 """
 Check that command and query handlers follow the patterns in their AGENTS.md files.
 
-    python scripts/check_handlers.py            # every handler
-    python scripts/check_handlers.py FILE...    # only these files
+    python -m scripts.check_handlers            # every handler
+    python -m scripts.check_handlers FILE...    # only these files
 
 It only reads the code, so it needs nothing installed. The OpenCode plugin in
 .opencode/plugins/handler-patterns runs it whenever an agent changes a handler.
@@ -13,7 +13,7 @@ Exits with 1 if there are problems.
 
 import ast
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,6 +61,15 @@ def locate(path: Path) -> tuple[Path, str] | None:
         ):
             return folder.parents[2], folder.name
     return None
+
+
+def parse(file: Path) -> ast.Module | Problem:
+    """Return the file's syntax tree, or why it has none."""
+    try:
+        return ast.parse(file.read_text())
+    except SyntaxError as error:
+        version = ".".join(map(str, sys.version_info[:2]))
+        return error.lineno or 1, f"Python {version} can't read this: {error.msg}."
 
 
 def text(node: ast.AST | None) -> str:
@@ -371,11 +380,9 @@ def check_file(file: Path) -> list[Problem]:
         return []
     backend, folder = located
     kind = KINDS[folder]
-    try:
-        tree = ast.parse(file.read_text())
-    except SyntaxError as error:
-        version = ".".join(map(str, sys.version_info[:2]))
-        return [(error.lineno or 1, f"Python {version} can't read this: {error.msg}.")]
+    tree = parse(file)
+    if not isinstance(tree, ast.Module):
+        return [tree]
 
     problems = list(check_module(tree))
     classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
@@ -399,29 +406,28 @@ def check_file(file: Path) -> list[Problem]:
     return sorted(set(problems))
 
 
-def main(arguments: list[str]) -> int:
-    if arguments:
-        files = [Path(item).resolve() for item in arguments]
-    else:
-        application = BACKEND / "lykke" / "application"
-        files = [
-            file
-            for name in KINDS
-            for file in sorted((application / name).rglob("*.py"))
-        ]
+def report(results: Iterable[tuple[Path, Path, list[Problem], str]]) -> int:
+    """Print the problems of each file, given its backend directory and where its rules are."""
+    broken = set()
+    for backend, file, problems, rules in results:
+        for line, problem in problems:
+            broken.add(rules)
+            print(f"{file.relative_to(backend.parent)}:{line}: {problem}")
+    if broken:
+        print(f"\nThe patterns are described in {' and '.join(sorted(broken))}.")
+    return 1 if broken else 0
 
-    rules = set()
-    for file in files:
-        if not file.is_file():
-            continue
-        located = locate(file)
-        for line, problem in check_file(file):
-            assert located is not None
-            rules.add(KINDS[located[1]].rules)
-            print(f"{file.relative_to(located[0].parent)}:{line}: {problem}")
-    if rules:
-        print(f"\nThe patterns are described in {' and '.join(sorted(rules))}.")
-    return 1 if rules else 0
+
+def main(arguments: list[str]) -> int:
+    application = BACKEND / "lykke" / "application"
+    files = [Path(item).resolve() for item in arguments] or [
+        file for name in KINDS for file in sorted((application / name).rglob("*.py"))
+    ]
+    return report(
+        (located[0], file, check_file(file), KINDS[located[1]].rules)
+        for file in files
+        if file.is_file() and (located := locate(file))
+    )
 
 
 if __name__ == "__main__":

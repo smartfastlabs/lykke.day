@@ -1,6 +1,6 @@
-// Checks command and query handlers whenever an agent creates or edits one, and adds what's
-// wrong to the tool's result so the agent can fix it. The checks themselves are in
-// backend/scripts/check_handlers.py.
+// Checks command handlers, query handlers and API routes whenever an agent creates or edits one,
+// and adds what's wrong to the tool's result so the agent can fix it. The checks themselves are
+// Python modules in backend/scripts.
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { readdir, stat } from "node:fs/promises"
@@ -8,8 +8,19 @@ import { isAbsolute, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url))
-const CHECKER = join(ROOT, "backend/scripts/check_handlers.py")
-const HANDLER = /[\\/]lykke[\\/]application[\\/](commands|queries)[\\/].+\.py$/
+const BACKEND = join(ROOT, "backend")
+const CHECKS = [
+  {
+    module: "scripts.check_handlers",
+    folders: ["lykke/application/commands", "lykke/application/queries"],
+    files: /[\\/]lykke[\\/]application[\\/](commands|queries)[\\/].+\.py$/,
+  },
+  {
+    module: "scripts.check_routes",
+    folders: ["lykke/presentation/api/routers"],
+    files: /[\\/]lykke[\\/]presentation[\\/]api[\\/]routers[\\/][^\\/]+\.py$/,
+  },
+]
 const FILE_TOOLS = new Set(["edit", "write", "patch"])
 
 type Content = { type: string; [key: string]: unknown }
@@ -32,13 +43,12 @@ function changedFiles(event: Call & { result: Result }) {
   return [...files.map((item) => item.file), input.path, ...moved].filter((file) => typeof file === "string")
 }
 
-/** Handlers written since a moment, for shell commands, which don't say what they change. */
-async function handlersChangedSince(directory: string, time: number) {
-  const application = join(directory, "backend/lykke/application")
+/** Files to check written since a moment, for shell commands, which don't say what they change. */
+async function filesChangedSince(time: number) {
   const found = await Promise.all(
-    ["commands", "queries"].map(async (folder) => {
-      const names = await readdir(join(application, folder), { recursive: true }).catch(() => [] as string[])
-      const files = names.filter((name) => name.endsWith(".py")).map((name) => join(application, folder, name))
+    CHECKS.flatMap((check) => check.folders).map(async (folder) => {
+      const names = await readdir(join(BACKEND, folder), { recursive: true }).catch(() => [] as string[])
+      const files = names.filter((name) => name.endsWith(".py")).map((name) => join(BACKEND, folder, name))
       const times = await Promise.all(files.map((file) => stat(file).then((info) => info.mtimeMs, () => 0)))
       return files.filter((_, index) => times[index] >= time)
     }),
@@ -46,28 +56,38 @@ async function handlersChangedSince(directory: string, time: number) {
   return found.flat()
 }
 
-function run(python: string, files: string[]) {
+function run(python: string, module: string, files: string[]) {
   return new Promise<{ missing: boolean; failed: boolean; stdout: string; stderr: string }>((done) => {
-    execFile(python, ["-I", CHECKER, ...files], { timeout: 15_000 }, (error, stdout, stderr) => {
-      // The checker prints every problem it finds, so failing without printing any means it broke.
+    const options = { cwd: BACKEND, timeout: 15_000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } }
+    execFile(python, ["-m", module, ...files], options, (error, stdout, stderr) => {
+      // A check prints every problem it finds, so failing without printing any means it broke.
       done({ missing: error?.code === "ENOENT", failed: !!error && !stdout.trim(), stdout, stderr })
     })
   })
 }
 
-async function check(files: string[]) {
+async function runCheck(module: string, files: string[]) {
+  if (files.length === 0) return ""
   // The backend is written for 3.14, and an older Python can't read all of its syntax.
-  let result = await run("python3.14", files)
-  if (result.missing || result.failed) result = await run("python3", files)
-  if (result.missing) return "The handler pattern check didn't run: python3 wasn't found."
-  if (result.failed) return `The handler pattern check didn't run: ${result.stderr.trim() || "it took too long."}`
-  if (!result.stdout.trim()) return
+  let result = await run("python3.14", module, files)
+  if (result.missing || result.failed) result = await run("python3", module, files)
+  if (result.missing) return `${module} didn't run: python3 wasn't found.`
+  if (result.failed) return `${module} didn't run: ${result.stderr.trim() || "it took too long."}`
+  return result.stdout.trim()
+}
+
+async function check(files: string[]) {
+  const results = await Promise.all(
+    CHECKS.map((item) => runCheck(item.module, files.filter((file) => item.files.test(file)))),
+  )
+  const problems = results.filter((result) => result !== "")
+  if (problems.length === 0) return
   return [
-    "The change was saved, but these handlers don't follow the project's patterns:",
+    "The change was saved, but this doesn't follow the project's patterns:",
     "",
-    result.stdout.trim(),
+    problems.join("\n\n"),
     "",
-    "Fix these before you finish. If the rest of the change is still to come, continue; this runs again on the next edit.",
+    "Before you finish, fix what your change added or touches. If a problem was there before and has nothing to do with your change, leave it and mention it to the user. If the rest of the change is still to come, continue; this runs again on the next edit.",
   ].join("\n")
 }
 
@@ -92,13 +112,13 @@ export default {
 
         const changed =
           time !== undefined
-            ? await handlersChangedSince(ROOT, time)
+            ? await filesChangedSince(time)
             : event.status === "completed" && FILE_TOOLS.has(event.tool)
               ? changedFiles(event)
               : []
         for (const file of changed) {
           const path = isAbsolute(file) ? file : resolve(directory, file)
-          if (HANDLER.test(path)) files.add(path)
+          if (CHECKS.some((item) => item.files.test(path))) files.add(path)
         }
         if (files.size === 0) return
         pending.set(event.sessionID, files)

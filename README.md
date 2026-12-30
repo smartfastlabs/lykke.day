@@ -79,7 +79,7 @@ Commands, queries, entities and other parts of a layer have their own in their f
 
 ### Checks
 
-- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command and query handlers when an agent changes them. Run `make check-handlers` in `backend/` to check them all.
+- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command handlers, query handlers and API routes when an agent changes them. Run `make check-handlers` and `make check-routes` in `backend/` to check them all.
 - [`opencode.jsonc`](opencode.jsonc) formats Python files with Black after each edit.
 
 ## Local Development

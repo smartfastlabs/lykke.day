@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from lykke.application.commands.push_subscription import (
     CreatePushSubscriptionCommand,
@@ -27,6 +27,8 @@ from lykke.presentation.api.schemas import (
     PushSubscriptionSchema,
     PushSubscriptionUpdateSchema,
     QuerySchema,
+    SubscriptionTestPushSchema,
+    TestPushSchema,
 )
 from lykke.presentation.api.schemas.mappers import map_push_subscription_to_schema
 
@@ -89,7 +91,9 @@ async def update_subscription(
     return map_push_subscription_to_schema(result)
 
 
-@router.delete("/subscriptions/{subscription_id}")
+@router.delete(
+    "/subscriptions/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT
+)
 async def delete_subscription(
     subscription_id: str,
     handler: Annotated[
@@ -141,7 +145,7 @@ async def subscribe(
     return map_push_subscription_to_schema(result)
 
 
-@router.post("/test-push/")
+@router.post("/test-push/", response_model=TestPushSchema)
 async def send_test_push(
     background_tasks: BackgroundTasks,
     search_handler: Annotated[
@@ -152,11 +156,11 @@ async def send_test_push(
         SendPushNotificationHandler,
         Depends(create_command_handler(SendPushNotificationHandler)),
     ],
-) -> dict[str, int]:
+) -> TestPushSchema:
     """Send a test push notification to all user's subscribed devices.
 
     Returns:
-        A dict with the count of devices that will receive the notification.
+        The number of devices that will receive the notification.
     """
     result = await search_handler.handle(SearchPushSubscriptionsQuery())
 
@@ -172,10 +176,13 @@ async def send_test_push(
             ),
         )
 
-    return {"device_count": len(result.items)}
+    return TestPushSchema(device_count=len(result.items))
 
 
-@router.post("/subscriptions/{subscription_id}/test-push/")
+@router.post(
+    "/subscriptions/{subscription_id}/test-push/",
+    response_model=SubscriptionTestPushSchema,
+)
 async def send_test_push_to_subscription(
     subscription_id: str,
     background_tasks: BackgroundTasks,
@@ -187,7 +194,7 @@ async def send_test_push_to_subscription(
         SendPushNotificationHandler,
         Depends(create_command_handler(SendPushNotificationHandler)),
     ],
-) -> dict[str, str]:
+) -> SubscriptionTestPushSchema:
     """Send a test push notification to a single subscription."""
     subscription = await get_handler.handle(
         GetPushSubscriptionQuery(push_subscription_id=UUID(subscription_id))
@@ -204,4 +211,4 @@ async def send_test_push_to_subscription(
         ),
     )
 
-    return {"subscription_id": str(subscription.id)}
+    return SubscriptionTestPushSchema(subscription_id=subscription.id)

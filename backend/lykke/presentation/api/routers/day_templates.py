@@ -27,7 +27,6 @@ from lykke.application.queries.day_template import (
     SearchDayTemplatesHandler,
     SearchDayTemplatesQuery,
 )
-from lykke.application.repositories import TimeBlockDefinitionRepositoryReadOnlyProtocol
 from lykke.domain import value_objects
 from lykke.domain.entities import UserEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
@@ -46,7 +45,6 @@ from .dependencies.factories import (
     create_command_handler,
     create_query_handler,
 )
-from .dependencies.repositories import get_time_block_definition_ro_repo
 from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
@@ -80,7 +78,9 @@ async def search_day_templates(
     return create_paged_response(result, map_day_template_to_schema)
 
 
-@router.post("/create", response_model=DayTemplateSchema)
+@router.post(
+    "/create", response_model=DayTemplateSchema, status_code=status.HTTP_201_CREATED
+)
 async def create_day_template(
     day_template_data: DayTemplateCreateSchema,
     user: Annotated[UserEntity, Depends(get_current_user)],
@@ -184,7 +184,7 @@ async def update_day_template(
     return map_day_template_to_schema(updated)
 
 
-@router.delete("/{uuid}", status_code=200)
+@router.delete("/{uuid}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_day_template(
     uuid: UUID,
     handler: Annotated[
@@ -252,25 +252,15 @@ async def add_day_template_time_block(
         AddDayTemplateTimeBlockHandler,
         Depends(create_command_handler(AddDayTemplateTimeBlockHandler)),
     ],
-    time_block_def_repo: Annotated[
-        TimeBlockDefinitionRepositoryReadOnlyProtocol,
-        Depends(get_time_block_definition_ro_repo),
-    ],
 ) -> DayTemplateSchema:
     """Add a time block to a day template."""
-    # Fetch the TimeBlockDefinition to get the name
-    time_block_def = await time_block_def_repo.get(
-        time_block_data.time_block_definition_id
-    )
-
-    time_block = value_objects.DayTemplateTimeBlock(
-        time_block_definition_id=time_block_data.time_block_definition_id,
-        start_time=time_block_data.start_time,
-        end_time=time_block_data.end_time,
-        name=time_block_def.name,
-    )
     updated = await handler.handle(
-        AddDayTemplateTimeBlockCommand(day_template_id=uuid, time_block=time_block)
+        AddDayTemplateTimeBlockCommand(
+            day_template_id=uuid,
+            time_block_definition_id=time_block_data.time_block_definition_id,
+            start_time=time_block_data.start_time,
+            end_time=time_block_data.end_time,
+        )
     )
     return map_day_template_to_schema(updated)
 
