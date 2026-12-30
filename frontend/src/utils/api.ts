@@ -78,6 +78,13 @@ async function fetchJSON<T>(
     ...fetchOptions,
     headers: mergedHeaders,
     credentials: "include",
+  }).catch(() => {
+    // Without this, whatever was just done is undone without a word.
+    const message = "Can't reach Lykke. Try again in a moment.";
+    if (!suppressError) {
+      globalNotifications.addError(message);
+    }
+    throw new ApiRequestError(message, 0);
   });
 
   // Handle 401 Unauthorized
