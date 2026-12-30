@@ -89,6 +89,34 @@ class FakeGoogleCalendar:
             if item.get("recurringEventId") == event_id:
                 self.cancel(item_id)
 
+    def change_series(
+        self,
+        event_id: str,
+        *,
+        name: str | None = None,
+        rule: str | None = None,
+        duration: timedelta | None = None,
+    ) -> None:
+        """Change all events of a series. Moved occurrences stay where they are."""
+
+        def change(event: dict[str, Any]) -> dict[str, Any]:
+            event = {**event, "summary": name or event["summary"]}
+            if duration is not None:
+                starts_at = datetime.fromisoformat(event["start"]["dateTime"])
+                event["end"] = {"dateTime": (starts_at + duration).isoformat()}
+            return event
+
+        master = change(self.masters[event_id])
+        if rule is not None:
+            master["recurrence"] = [rule]
+        self._save(self.masters, event_id, master)
+        for item_id, item in list(self.items.items()):
+            if (
+                item.get("recurringEventId") == event_id
+                and item["status"] != "cancelled"
+            ):
+                self._save(self.items, item_id, change(item))
+
     def forget(self, event_id: str) -> None:
         """Lose an event without telling anyone, as if a change was missed."""
         del self.items[event_id]

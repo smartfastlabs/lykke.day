@@ -1,5 +1,6 @@
 """Calendars stay up to date by asking Google what changed, without webhooks."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -13,8 +14,10 @@ from lykke.application.commands.calendar import (
     SyncCalendarCommand,
     SyncCalendarHandler,
 )
+from lykke.application.events import domain_event_signal
 from lykke.core.exceptions import ConflictError
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
+from lykke.domain.events.calendar_entry_events import CalendarEntryUpdatedEvent
 from lykke.domain.value_objects import CalendarSyncError, UserSettings
 from lykke.infrastructure.database.tables import (
     calendar_entries_tbl,
@@ -165,6 +168,61 @@ async def test_moving_one_occurrence_leaves_the_others(setup) -> None:
     await setup.sync()
 
     assert await setup.entries() == {**before, second: moved_to}
+
+
+@pytest.fixture
+def updates() -> Iterator[list[CalendarEntryUpdatedEvent]]:
+    """Every update to an entry that is worth a notification."""
+    updates: list[CalendarEntryUpdatedEvent] = []
+
+    async def record(_sender, *, event, **_) -> None:
+        if isinstance(event, CalendarEntryUpdatedEvent):
+            updates.append(event)
+
+    with domain_event_signal.connected_to(record):
+        yield updates
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("moved", [0, 3, 5])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": "Daily"},
+        {"rule": "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"},
+        {"duration": timedelta(minutes=30)},
+    ],
+)
+async def test_changing_a_series_is_one_update(setup, updates, moved, change) -> None:
+    """However many of its occurrences were moved before."""
+    setup.google.add_weekly("standup", "Standup", TOMORROW, count=5)
+    await setup.sync()
+    for occurrence, starts_at in sorted((await setup.entries()).items())[:moved]:
+        setup.google.move(occurrence, starts_at + timedelta(hours=2))
+    await setup.sync()
+    assert len(updates) == moved
+    updates.clear()
+
+    setup.google.change_series("standup", **change)
+    await setup.sync()
+
+    assert len(updates) == 1
+
+
+@pytest.mark.asyncio
+async def test_moving_an_occurrence_is_an_update_when_its_series_changes_too(
+    setup, updates
+) -> None:
+    setup.google.add_weekly("standup", "Standup", TOMORROW, count=5)
+    await setup.sync()
+
+    setup.google.change_series("standup", name="Daily")
+    setup.google.move(
+        setup.google.occurrence_id("standup", TOMORROW), TOMORROW + timedelta(hours=2)
+    )
+    await setup.sync()
+
+    assert len(updates) == 2
 
 
 @pytest.mark.asyncio
