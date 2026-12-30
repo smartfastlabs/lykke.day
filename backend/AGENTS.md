@@ -6,7 +6,7 @@ This codebase follows a **strict Clean Architecture (Hexagonal Architecture)** w
 
 ## Quick Reference: Make Commands
 
-All commands should be run from the `backend/` directory:
+Run `make` from the root of the repository, where the `Makefile` is:
 
 ```bash
 # Database Migrations
@@ -20,14 +20,15 @@ make test-target TARGET=path/to/test.py  # Run specific test file
 make typecheck          # Run mypy type checking
 make check-mappers      # Check for missing mappers/schemas
 make check-handlers     # Check command and query handlers against the patterns
-make check              # Run both typecheck and tests
+make check-backend      # Run all of the above
+make check              # Run all of the above, and the frontend's checks
 
 # Type Generation
 make export-openapi     # Export OpenAPI schema
 make generate-types     # Generate TypeScript types from OpenAPI
 ```
 
-**IMPORTANT: Always use `poetry run` for any Python commands:**
+**IMPORTANT: Always use `poetry run`, from `backend/`, for any Python commands:**
 
 ```bash
 poetry run alembic upgrade head    # Run migrations

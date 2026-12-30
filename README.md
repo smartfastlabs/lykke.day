@@ -79,10 +79,12 @@ Commands, queries, entities and other parts of a layer have their own in their f
 
 ### Checks
 
-- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command and query handlers when an agent changes them. Run `make check-handlers` in `backend/` to check them all.
+- [`handler-patterns`](.opencode/plugins/handler-patterns/index.ts) checks command and query handlers when an agent changes them. Run `make check-handlers` to check them all.
 - [`opencode.jsonc`](opencode.jsonc) formats Python files with Black after each edit.
 
 ## Running Lykke
+
+Every command below runs from this folder, through the [`Makefile`](Makefile).
 
 Lykke runs on your own machine, for one person. One process does all of the work, and
 everything it knows is in `~/.lykke`:
@@ -101,19 +103,14 @@ everything it knows is in `~/.lykke`:
 
 ```bash
 git clone https://github.com/smartfastlabs/lykke.day.git
-cd lykke.day/backend
+cd lykke.day
 make setup             # installs what it needs and gives you a password
 make serve             # the API and everything in the background
-
-# In a second terminal
-cd lykke.day/frontend
-npm install
-cd ../backend
-make serve-frontend    # the app, on http://localhost:8888
+make serve-frontend    # in a second terminal: the app, on http://localhost:8888
 ```
 
-While changing the code, use `make serve-dev` and, in `frontend/`, `npm run dev`. Both reload
-by themselves.
+While changing the code, use `make serve-dev` and `make serve-frontend-dev`. Both reload by
+themselves.
 
 To back Lykke up, stop it and copy `~/.lykke`. `DATA_DIR` in `backend/.env` puts it somewhere
 else.
@@ -123,7 +120,6 @@ else.
 These commands only work on the machine that runs Lykke, never over the network:
 
 ```bash
-cd backend
 make reset-password     # get a new one and sign out every device
 make devices            # see which devices are signed in
 make google-setup       # connect Google Calendar, with a step by step guide
@@ -136,8 +132,8 @@ never needs to reach your machine.
 
 ### Opening Lykke on your phone
 
-Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run these in
-`backend/`, each in its own terminal:
+Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run these,
+each in its own terminal:
 
 ```bash
 make serve
@@ -145,20 +141,16 @@ make serve-frontend
 tailscale funnel 8888
 ```
 
-Don't put `npm run dev` behind a public address: it serves the source code.
+Don't put `make serve-frontend-dev` behind a public address: it serves the source code.
 
 ### Common Commands
 
 ```bash
-# backend/
-make test
-make typecheck
-make check
-
-# frontend/
-npm run test
-npm run type-check
-npm run lint
+make check             # everything below
+make check-backend     # types, mappers, handlers and tests
+make check-frontend    # types, imports, lint and tests
+make test              # only the backend's tests
+make install           # after pulling changes
 ```
 
 ## Contributing
@@ -167,7 +159,7 @@ Contributions are welcome, especially if you are interested in AI-assisted devel
 
 Before opening a PR:
 
-1. Run checks (`make check` in `backend/`, tests/lint in `frontend/`)
+1. Run `make check`
 2. Keep changes small and explicit
 3. Add or update tests when behavior changes
 4. Document any prompt, workflow, or guardrail improvements
