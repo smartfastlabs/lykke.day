@@ -96,7 +96,6 @@ class EntityChangeSchema(BaseSchema):
     entity_data: (
         dict[str, Any] | None
     )  # Full entity data for created/updated, None for deleted
-    entity_patch: list[dict[str, Any]] | None = None
 
 
 class WebSocketSyncResponseSchema(BaseSchema):

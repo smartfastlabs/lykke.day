@@ -21,6 +21,10 @@ from lykke.application.commands.calendar import (
     EnsureLykkeCalendarCommand,
     EnsureLykkeCalendarHandler,
 )
+from lykke.application.commands.calendar_entry import (
+    UpdateCalendarEntryCommand,
+    UpdateCalendarEntryHandler,
+)
 from lykke.application.commands.day import (
     AddAlarmToDayCommand,
     AddAlarmToDayHandler,
@@ -307,7 +311,35 @@ class World:
             )
         )
 
+    async def move_meeting(self, name: str, at: str, *, day: int = 0) -> None:
+        """Move a meeting, as its calendar would. It stays as long as it is."""
+        meeting = await self.find_meeting(name)
+        assert meeting.ends_at is not None
+        starts_at = self.at(at, day=day)
+        await (
+            self._handlers()
+            .create(UpdateCalendarEntryHandler)
+            .handle(
+                UpdateCalendarEntryCommand(
+                    calendar_entry_id=meeting.id,
+                    update_data=value_objects.CalendarEntryUpdateObject(
+                        starts_at=starts_at,
+                        ends_at=starts_at + (meeting.ends_at - meeting.starts_at),
+                    ),
+                )
+            )
+        )
+
     # Looking at what was saved
+
+    async def meetings(self, *, day: int = 0) -> list[str]:
+        """Get the names of a day's meetings, in order."""
+        entries = await CalendarEntryRepository().search(
+            value_objects.CalendarEntryQuery(date=self.date(day))
+        )
+        return [
+            entry.name for entry in sorted(entries, key=lambda entry: entry.starts_at)
+        ]
 
     async def find_meeting(self, name: str) -> CalendarEntryEntity:
         entries = await CalendarEntryRepository().all()

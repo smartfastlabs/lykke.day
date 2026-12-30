@@ -23,7 +23,7 @@ This guide reflects the current event model in the codebase.
 
 - UoW emits entity change records to the `entity-changes` stream
 - Used for websocket incremental sync and "since stream id" flows
-- Includes: `change_type`, `entity_type`, `entity_id`, `entity_date`, `entity_patch`, timestamps
+- Includes: `change_type`, `entity_type`, `entity_id`, `entity_date`, timestamps
 
 ## Important: Removed Concepts
 

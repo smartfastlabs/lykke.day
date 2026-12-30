@@ -347,7 +347,7 @@ After successful commit, UoW publishes serialized events in memory, through `Pub
 
 UoW also appends entity changes to a stream, which is kept in memory for a while:
 - Stream: `entity-changes`
-- Includes `change_type`, `entity_type`, `entity_id`, `entity_date`, `entity_patch`
+- Includes `change_type`, `entity_type`, `entity_id`, `entity_date`
 - Used by websocket incremental sync APIs
 
 ### Event Flow

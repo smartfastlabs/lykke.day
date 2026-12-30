@@ -995,17 +995,9 @@ async def _read_change_stream_since(
         for stream_id, payload in entries:
             current_id = stream_id
             last_stream_id = stream_id
-            entity_date = payload.get("entity_date")
-            if isinstance(entity_date, str):
-                try:
-                    parsed_date = date.fromisoformat(entity_date)
-                except ValueError:
-                    parsed_date = None
-                if parsed_date is not None and parsed_date != date_value:
-                    continue
-
             change = await _build_change_from_stream_payload(
                 payload=payload,
+                date_value=date_value,
                 get_incremental_changes_handler=get_incremental_changes_handler,
                 day_clock=day_clock,
             )
@@ -1053,8 +1045,10 @@ async def _build_change_from_stream_payload(
     *,
     payload: dict[str, Any],
     get_incremental_changes_handler: GetIncrementalChangesHandler,
+    date_value: date,
     day_clock: DayClock,
 ) -> EntityChangeSchema | None:
+    """Describe a change for an app that shows `date_value`, if it matters there."""
     change_type = payload.get("change_type")
     entity_type = payload.get("entity_type")
     entity_id = payload.get("entity_id")
@@ -1067,12 +1061,19 @@ async def _build_change_from_stream_payload(
     except ValueError:
         return None
 
-    entity_patch = payload.get("entity_patch")
-    if not isinstance(entity_patch, list) or len(entity_patch) == 0:
-        entity_patch = None
+    if payload.get("entity_date") != date_value.isoformat():
+        if change_type == "created":
+            return None
+        # It may just have moved away from this day.
+        return EntityChangeSchema(
+            change_type="deleted",
+            entity_type=entity_type,
+            entity_id=entity_uuid,
+            entity_data=None,
+        )
 
     entity_data: dict[str, Any] | None = None
-    if change_type in ("created", "updated") and entity_patch is None:
+    if change_type in ("created", "updated"):
         try:
             result = await get_incremental_changes_handler.load_entity_for_sync(
                 entity_type,
@@ -1091,7 +1092,6 @@ async def _build_change_from_stream_payload(
         entity_type=entity_type,
         entity_id=entity_uuid,
         entity_data=entity_data,
-        entity_patch=entity_patch,
     )
 
 
@@ -1114,17 +1114,9 @@ async def _handle_change_stream_events(
 
             for stream_id, payload in entries:
                 stream_state["last_id"] = stream_id
-                entity_date = payload.get("entity_date")
-                if isinstance(entity_date, str):
-                    try:
-                        parsed_date = date.fromisoformat(entity_date)
-                    except ValueError:
-                        parsed_date = None
-                    if parsed_date is not None and parsed_date != date_state["value"]:
-                        continue
-
                 change = await _build_change_from_stream_payload(
                     payload=payload,
+                    date_value=date_state["value"],
                     get_incremental_changes_handler=get_incremental_changes_handler,
                     day_clock=day_clock,
                 )

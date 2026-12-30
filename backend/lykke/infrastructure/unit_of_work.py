@@ -15,7 +15,6 @@ from lykke.application.events import send_domain_events
 from lykke.core.exceptions import BadRequestError
 from lykke.core.utils.dates import DayClock
 from lykke.core.utils.domain_event_serialization import serialize_domain_event
-from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.core.utils.strings import entity_type_from_class_name
 from lykke.domain.entities import (
     AuthTokenEntity,
@@ -604,12 +603,9 @@ class SqlAlchemyUnitOfWork:
                     f"Entity {type(entity).__name__} ({entity.id}) added to UoW without domain events"
                 )
 
-            # Check for EntityCreatedEvent, EntityDeletedEvent, EntityUpdatedEvent
+            # Check for EntityCreatedEvent, EntityDeletedEvent
             has_created_event = any(isinstance(e, EntityCreatedEvent) for e in events)
             has_deleted_event = any(isinstance(e, EntityDeletedEvent) for e in events)
-            update_event = next(
-                (e for e in events if isinstance(e, EntityUpdatedEvent)), None
-            )
 
             # Put events back so they can be collected later for dispatching
             for event in events:
@@ -633,10 +629,6 @@ class SqlAlchemyUnitOfWork:
                     change_type = "created"
                 else:
                     change_type = "updated"
-                entity_patch = None
-                if change_type == "updated" and update_event is not None:
-                    patch = _build_update_patch(update_event.update_object)
-                    entity_patch = patch if patch else None
                 self._pending_entity_changes.append(
                     {
                         "change_type": change_type,
@@ -646,7 +638,6 @@ class SqlAlchemyUnitOfWork:
                         "entity_id": str(entity.id),
                         "entity_date": entity_date.isoformat(),
                         "occurred_at": occurred_at.isoformat(),
-                        "entity_patch": entity_patch,
                     }
                 )
 
@@ -833,30 +824,6 @@ def _should_emit_entity_change(entity: BaseEntityObject) -> bool:
         entity,
         (TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity, MessageEntity),
     )
-
-
-def _escape_json_pointer(token: str) -> str:
-    return token.replace("~", "~0").replace("/", "~1")
-
-
-def _build_update_patch(update_object: Any) -> list[dict[str, Any]]:
-    """Build a JSON Patch list from a domain update object."""
-    update_dict = dataclass_to_json_dict(update_object)
-    if not isinstance(update_dict, dict):
-        return []
-
-    patch: list[dict[str, Any]] = []
-    for key, value in update_dict.items():
-        if value is None:
-            continue
-        patch.append(
-            {
-                "op": "replace",
-                "path": f"/{_escape_json_pointer(key)}",
-                "value": value,
-            }
-        )
-    return patch
 
 
 class SqlAlchemyUnitOfWorkFactory:

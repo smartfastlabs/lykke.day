@@ -281,7 +281,13 @@ const KioskPage: Component = () => {
 
   const taskItems = createMemo<KioskItem[]>(() =>
     tasksForSections()
-      .filter((task) => task.status !== "COMPLETE" && task.status !== "PUNT")
+      .filter(
+        (task) =>
+          task.status !== "COMPLETE" &&
+          task.status !== "PUNT" &&
+          // Those have a panel of their own.
+          task.type !== "REMINDER",
+      )
       .map((task) => ({
         label: task.name
           .replace("ROUTINE DEFINITION: ", "")
@@ -299,11 +305,11 @@ const KioskPage: Component = () => {
   );
 
   const routineItems = createMemo<KioskItem[]>(() => {
-    const groups = buildRoutineGroups(activeTasks(), allRoutines());
+    const groups = buildRoutineGroups(allTasks(), allRoutines());
     return groups.map((group) => ({
       label: group.routineName ?? "Routine",
       time: formatRoutineTiming(group),
-      meta: `${group.pendingCount}/${group.totalCount}`,
+      meta: `${group.completedCount}/${group.totalCount}`,
     }));
   });
 
