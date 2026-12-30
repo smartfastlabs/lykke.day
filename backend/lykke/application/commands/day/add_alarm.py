@@ -5,6 +5,7 @@ from datetime import UTC, date, time as dt_time
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import DayRepositoryReadOnlyProtocol
+from lykke.core.exceptions import BadRequestError
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
 
@@ -28,11 +29,11 @@ class AddAlarmToDayHandler(
     day_ro_repo: DayRepositoryReadOnlyProtocol
 
     @staticmethod
-    def _default_alarm_name(alarm_time: dt_time) -> str:
+    def _format_time(alarm_time: dt_time) -> str:
         hour = alarm_time.hour % 12 or 12
         minute = alarm_time.minute
         period = "am" if alarm_time.hour < 12 else "pm"
-        return f"{hour}:{minute:02d} {period} Alarm"
+        return f"{hour}:{minute:02d} {period}"
 
     async def handle(self, command: AddAlarmToDayCommand) -> value_objects.Alarm:
         """Add an alarm to a day.
@@ -45,16 +46,23 @@ class AddAlarmToDayHandler(
 
         Raises:
             NotFoundError: If the day doesn't exist
+            BadRequestError: If the time has passed
         """
         async with self.new_uow() as uow:
             # Get the existing day
             day_id = DayEntity.id_from_date(command.date)
             day = await self.day_ro_repo.get(day_id)
 
-            alarm_at = self.settings.day_clock.at(command.date, command.time)
+            day_clock = self.settings.day_clock
+            alarm_at = day_clock.at(command.date, command.time)
+            # It would go off right away. This minute is still fine.
+            if alarm_at < day_clock.now().replace(second=0, microsecond=0):
+                raise BadRequestError(
+                    f"{self._format_time(command.time)} has already passed"
+                )
             name = (command.name or "").strip()
             if not name:
-                name = self._default_alarm_name(command.time)
+                name = f"{self._format_time(command.time)} Alarm"
 
             alarm = value_objects.Alarm(
                 name=name,

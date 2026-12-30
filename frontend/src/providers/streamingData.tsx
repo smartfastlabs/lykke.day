@@ -1051,8 +1051,11 @@ export function StreamingDataProvider(props: ParentProps) {
     });
   };
 
+  // The page only shows alarms that still matter, but the day keeps all of them.
+  const allAlarms = (): Alarm[] => dayContextStore.data?.day?.alarms ?? [];
+
   const updateAlarmLocally = (updatedAlarm: Alarm) => {
-    const next = (alarms() ?? []).map((existing) =>
+    const next = allAlarms().map((existing) =>
       isSameAlarm(existing, updatedAlarm) ? updatedAlarm : existing,
     );
     updateAlarmsLocally(next);
@@ -1131,7 +1134,7 @@ export function StreamingDataProvider(props: ParentProps) {
       alarm_type: payload.alarmType,
       url: payload.url,
     });
-    const existing = alarms() ?? [];
+    const existing = allAlarms();
     if (existing.some((alarm) => isSameAlarm(alarm, created))) {
       updateAlarmLocally(created);
       return;
@@ -1147,7 +1150,7 @@ export function StreamingDataProvider(props: ParentProps) {
     if (!alarm.id) {
       throw new Error("Alarm id is missing");
     }
-    const previousAlarms = alarms();
+    const previousAlarms = allAlarms();
     const optimisticAlarm: Alarm = {
       ...alarm,
       status,
@@ -1180,7 +1183,7 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const removeAlarm = async (alarm: Alarm): Promise<void> => {
-    const previousAlarms = alarms();
+    const previousAlarms = allAlarms();
     const updatedAlarms = previousAlarms.filter(
       (existing) => !isSameAlarm(existing, alarm),
     );

@@ -118,7 +118,7 @@ export type TimeBlockType = components["schemas"]["TimeBlockType"];
 export type TimeBlockCategory = components["schemas"]["TimeBlockCategory"];
 export type ActionType = components["schemas"]["ActionType"];
 
-export type AlarmType = "URL" | "GENERIC";
+export type AlarmType = "URL" | "GENERIC" | "KIOSK";
 export type AlarmStatus = "ACTIVE" | "TRIGGERED" | "SNOOZED" | "CANCELLED";
 
 export type BrainDumpStatus = "ACTIVE" | "COMPLETE" | "PUNT";
