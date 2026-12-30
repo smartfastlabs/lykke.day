@@ -91,7 +91,7 @@ async def setup(
         uow_factory=SqlAlchemyUnitOfWorkFactory(
             pubsub_gateway=pubsub, background=background
         ),
-        settings_store=_SettingsStore(),
+        user_settings_store=_SettingsStore(),
         handler_factory=build_domain_event_handler,
     )
     token = await auth_token_repo.put(AuthTokenEntity(platform="google", token="t"))
