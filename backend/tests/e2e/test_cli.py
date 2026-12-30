@@ -28,7 +28,9 @@ def database(monkeypatch):
     yield engine
     engine.dispose()
     with admin.connect() as conn:
-        conn.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
+        # Not WITH (FORCE): the test user isn't allowed to stop autovacuum, which can be
+        # looking at this database. A plain drop waits for it.
+        conn.execute(text(f"DROP DATABASE {name}"))
     admin.dispose()
 
 
