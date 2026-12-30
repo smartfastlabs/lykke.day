@@ -63,6 +63,7 @@ describe("LLMSettingsPage base personality select", () => {
       llm_provider: "anthropic",
       base_personality_slug: "custom-slug",
       llm_personality_amendments: [],
+    calendar_entry_notification_settings: { enabled: true, rules: [] },
     };
 
     getLLMSystemPromptPreviewMock.mockResolvedValue({

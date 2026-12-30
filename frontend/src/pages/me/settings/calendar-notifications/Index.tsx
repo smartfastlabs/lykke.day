@@ -1,4 +1,4 @@
-import { Component, For, Show, createEffect, createSignal } from "solid-js";
+import { Component, Index, Show, createEffect, createSignal } from "solid-js";
 import SettingsPage from "@/components/shared/SettingsPage";
 import { Input, Select } from "@/components/forms";
 import { useAuth } from "@/providers/auth";
@@ -17,12 +17,6 @@ const CHANNEL_OPTIONS: Array<{
   { value: "KIOSK_ALARM", label: "Alarm on open devices" },
 ];
 
-const DEFAULT_RULES: CalendarEntryNotificationRule[] = [
-  { channel: "PUSH", minutes_before: 10 },
-  { channel: "PUSH", minutes_before: 5 },
-  { channel: "KIOSK_ALARM", minutes_before: 0 },
-];
-
 const CalendarNotificationSettingsPage: Component = () => {
   const { settings, refetch } = useAuth();
   const [enabled, setEnabled] = createSignal(true);
@@ -34,13 +28,8 @@ const CalendarNotificationSettingsPage: Component = () => {
     const current = settings();
     if (!current) return;
     const reminders = current.calendar_entry_notification_settings;
-    if (!reminders) {
-      setEnabled(true);
-      setRules([...DEFAULT_RULES]);
-      return;
-    }
-    setEnabled(reminders.enabled ?? true);
-    setRules(reminders.rules?.length ? [...reminders.rules] : [...DEFAULT_RULES]);
+    setEnabled(reminders.enabled);
+    setRules([...reminders.rules]);
   });
 
   const updateRule = (index: number, next: Partial<CalendarEntryNotificationRule>) => {
@@ -139,23 +128,28 @@ const CalendarNotificationSettingsPage: Component = () => {
           </div>
 
           <div class="space-y-3">
-            <For each={rules()}>
+            <Show when={rules().length === 0}>
+              <p class="text-sm text-stone-500">
+                No rules, so there are no reminders.
+              </p>
+            </Show>
+            <Index each={rules()}>
               {(rule, index) => (
                 <div class="grid gap-3 rounded-xl border border-amber-100/80 bg-amber-50/50 p-4 sm:grid-cols-[1fr_1fr_auto]">
                   <Select<CalendarEntryNotificationChannel>
-                    id={`calendar-channel-${index()}`}
-                    value={() => rule.channel}
-                    onChange={(value) => updateRule(index(), { channel: value })}
+                    id={`calendar-channel-${index}`}
+                    value={() => rule().channel}
+                    onChange={(value) => updateRule(index, { channel: value })}
                     options={CHANNEL_OPTIONS}
                     placeholder="Channel"
                   />
                   <Input
-                    id={`calendar-minutes-${index()}`}
+                    id={`calendar-minutes-${index}`}
                     type="number"
                     min="0"
-                    value={() => String(rule.minutes_before ?? 0)}
+                    value={() => String(rule().minutes_before ?? 0)}
                     onChange={(value) =>
-                      updateRule(index(), {
+                      updateRule(index, {
                         minutes_before: Math.max(0, Number(value) || 0),
                       })
                     }
@@ -163,14 +157,14 @@ const CalendarNotificationSettingsPage: Component = () => {
                   />
                   <button
                     type="button"
-                    onClick={() => removeRule(index())}
+                    onClick={() => removeRule(index)}
                     class="rounded-full border border-stone-200 px-3 py-2 text-sm text-stone-600 hover:border-stone-300 hover:text-stone-800"
                   >
                     Remove
                   </button>
                 </div>
               )}
-            </For>
+            </Index>
           </div>
         </div>
 

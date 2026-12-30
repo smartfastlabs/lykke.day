@@ -76,7 +76,7 @@ class CalendarEntryNotificationHandler(
 
         max_minutes = max(rule.minutes_before for rule in rules)
         look_ahead = timedelta(minutes=max_minutes) + EVALUATION_WINDOW
-        entries = await self._load_calendar_entries()
+        entries = await self._load_calendar_entries(look_ahead)
         upcoming = filter_upcoming_calendar_entries(entries, look_ahead)
         now = get_current_datetime()
         logger.debug(
@@ -86,11 +86,16 @@ class CalendarEntryNotificationHandler(
         for entry in upcoming:
             await self._maybe_send_for_entry(entry, rules, now)
 
-    async def _load_calendar_entries(self) -> list[CalendarEntryEntity]:
+    async def _load_calendar_entries(
+        self, look_ahead: timedelta
+    ) -> list[CalendarEntryEntity]:
+        """Get what's on every day from today until as far ahead as rules go."""
         day_clock = self.settings.day_clock
-        dates = {day_clock.today(), day_clock.tomorrow()}
+        today = day_clock.today()
+        last_day = day_clock.date_of(get_current_datetime() + look_ahead)
         entries: list[CalendarEntryEntity] = []
-        for day_date in dates:
+        for days in range((last_day - today).days + 1):
+            day_date = today + timedelta(days=days)
             entries.extend(
                 await self.calendar_entry_ro_repo.search(
                     value_objects.CalendarEntryQuery(date=day_date)

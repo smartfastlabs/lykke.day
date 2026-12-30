@@ -35,7 +35,7 @@ export interface Settings {
   llm_personality_amendments: string[];
   morning_overview_time?: string | null; // HH:MM[:SS] format in local time
   alarm_presets?: AlarmPreset[];
-  calendar_entry_notification_settings?: CalendarEntryNotificationSettings;
+  calendar_entry_notification_settings: CalendarEntryNotificationSettings;
   status_signals?: StatusSignal[];
 }
 
