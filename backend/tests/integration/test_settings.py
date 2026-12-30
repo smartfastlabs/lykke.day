@@ -10,9 +10,11 @@ from lykke.application.commands.settings import (
     UpdateSettingsHandler,
 )
 from lykke.core.exceptions import InvalidFileError
-from lykke.domain.entities import CalendarEntryEntity
+from lykke.domain.entities import CalendarEntryEntity, DayEntity, DayTemplateEntity
 from lykke.domain.value_objects import (
+    Alarm,
     AlarmPreset,
+    AlarmStatus,
     CalendarEntryQuery,
     Credentials,
     LLMProvider,
@@ -21,6 +23,7 @@ from lykke.domain.value_objects import (
     TaskFrequency,
 )
 from lykke.infrastructure.gateways import CredentialsFile, SettingsFile
+from lykke.infrastructure.repositories import DayRepository
 
 
 def test_everything_survives_saving() -> None:
@@ -95,6 +98,42 @@ async def test_meetings_move_along_when_days_start_at_another_time(
     assert await names_on(24) == ["Over"]  # what's over stays where it was
     assert await names_on(27) == ["Lunch"]
     assert await names_on(28) == ["Late"]
+
+
+@pytest.mark.asyncio
+async def test_alarms_ring_at_the_time_they_show_after_travelling(handlers) -> None:
+    now = datetime(2026, 3, 10, 14, tzinfo=UTC)
+    SettingsFile().save(Settings(timezone="Europe/Copenhagen"))
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(date(2026, 3, 10), template=template)
+    day.starts_at = datetime(2026, 3, 10, 8, tzinfo=UTC)  # 09:00 in Copenhagen
+    day.alarms = [
+        Alarm(
+            name=name,
+            time=time(20),
+            datetime=datetime(2026, 3, 10, 19, tzinfo=UTC),
+            status=status,
+        )
+        for name, status in (
+            ("Pills", AlarmStatus.ACTIVE),
+            ("Rang", AlarmStatus.CANCELLED),
+        )
+    ]
+    await DayRepository().put(day)
+
+    with freeze_time(now, real_asyncio=True):
+        await handlers.create(UpdateSettingsHandler).handle(
+            UpdateSettingsCommand(
+                update=SettingsUpdate.from_dict({"timezone": "America/Chicago"})
+            )
+        )
+
+    day = await DayRepository().get(day.id)
+    assert day.starts_at == datetime(2026, 3, 10, 14, tzinfo=UTC)
+    assert {alarm.name: alarm.datetime for alarm in day.alarms} == {
+        "Pills": datetime(2026, 3, 11, 1, tzinfo=UTC),
+        "Rang": datetime(2026, 3, 10, 19, tzinfo=UTC),
+    }
 
 
 def test_settings_can_be_written_by_hand(tmp_path) -> None:
