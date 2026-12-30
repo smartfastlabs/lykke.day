@@ -16,7 +16,6 @@ import {
   formatEventTime,
   formatRoutineTiming,
   getTaskTimeLabel,
-  isAllDayEvent,
   type KioskItem,
 } from "@/features/kiosk/kioskUtils";
 import { useDeployCheck } from "@/features/kiosk/useDeployCheck";
@@ -25,6 +24,7 @@ import Page from "@/components/shared/layout/Page";
 import { useStreamingData } from "@/providers/streamingData";
 import { useDayClock } from "@/providers/dayClock";
 import { findTimeBlocks } from "@/utils/timeBlocks";
+import { isAllDayEvent, sortEvents } from "@/utils/events";
 import { filterVisibleTasks } from "@/utils/tasks";
 import { buildRoutineGroups } from "@/components/routines/RoutineGroupsList";
 import type { DayTemplate, Task } from "@/types/api";
@@ -262,19 +262,11 @@ const KioskPage: Component = () => {
   });
 
   const eventItems = createMemo<KioskItem[]>(() => {
-    const items = eventsForSections()
-      .slice()
-      .sort(
-        (a, b) =>
-          new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
-      )
-      .map((event) => ({
-        label: event.name ?? "Event",
-        time: isAllDayEvent(event)
-          ? "all day"
-          : formatEventTime(event.starts_at),
-        meta: event.category?.toLowerCase().replace("_", " "),
-      }));
+    const items = sortEvents(eventsForSections()).map((event) => ({
+      label: event.name ?? "Event",
+      time: isAllDayEvent(event) ? "all day" : formatEventTime(event.starts_at),
+      meta: event.category?.toLowerCase().replace("_", " "),
+    }));
 
     return items;
   });

@@ -2,7 +2,8 @@ import { Component, For, Show } from "solid-js";
 import { Icon } from "@/components/shared/Icon";
 import type { Accessor } from "solid-js";
 import { getTypeIcon } from "@/utils/icons";
-import { Event } from "@/types/api";
+import type { Event } from "@/types/api";
+import { isAllDayEvent, sortEvents } from "@/utils/events";
 
 const formatDateTime = (dateTimeStr: string): string => {
   const date = new Date(dateTimeStr);
@@ -10,14 +11,6 @@ const formatDateTime = (dateTimeStr: string): string => {
     .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
     .toLowerCase()
     .replace(" ", "");
-};
-
-const isAllDayEvent = (event: Event): boolean => {
-  const start = new Date(event.starts_at);
-  const end = event.ends_at ? new Date(event.ends_at) : null;
-  if (!end) return false;
-  const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-  return diffHours >= 23;
 };
 
 const formatCategory = (category?: Event["category"]): string =>
@@ -99,14 +92,6 @@ const TimedEventItem: Component<{
       </div>
     </div>
   );
-};
-
-const sortEvents = (events: Event[]): Event[] => {
-  return [...events].sort((a, b) => {
-    const aTime = new Date(a.starts_at).getTime();
-    const bTime = new Date(b.starts_at).getTime();
-    return aTime - bTime;
-  });
 };
 
 interface EventListProps {

@@ -1,16 +1,10 @@
-import {
-  Component,
-  For,
-  Show,
-  createMemo,
-  createSignal,
-  onMount,
-  onCleanup,
-} from "solid-js";
+import { Component, For, Show, createMemo } from "solid-js";
 import { Icon } from "@/components/shared/Icon";
 import { faClock } from "@fortawesome/free-solid-svg-icons";
 import type { Event, Task } from "@/types/api";
+import { isAllDayEvent, sortEvents } from "@/utils/events";
 import { getTaskNextAvailableTime } from "@/utils/tasks";
+import { useStreamingData } from "@/providers/streamingData";
 import TaskList from "@/components/tasks/List";
 import { EventItem } from "@/components/events/EventItem";
 import { FuzzyCard, FuzzyLine } from "./FuzzyCard";
@@ -21,32 +15,13 @@ export interface UpcomingSectionProps {
   isLoading?: boolean;
 }
 
-const isAllDayEvent = (event: Event): boolean => {
-  const start = new Date(event.starts_at);
-  const end = event.ends_at ? new Date(event.ends_at) : null;
-  if (!end) return false;
-  const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-  return diffHours >= 23;
-};
-
 export const UpcomingSection: Component<UpcomingSectionProps> = (props) => {
-  const [now, setNow] = createSignal(new Date());
-
-  // Update time every 30 seconds to keep the section reactive
-  onMount(() => {
-    const interval = setInterval(() => {
-      setNow(new Date());
-    }, 30000); // Update every 30 seconds
-
-    onCleanup(() => {
-      clearInterval(interval);
-    });
-  });
+  const { now } = useStreamingData();
 
   const upcomingEvents = createMemo(() => {
     const currentTime = now();
-    return props.events
-      .filter((event) => {
+    return sortEvents(
+      props.events.filter((event) => {
         // Exclude all-day events
         if (isAllDayEvent(event)) {
           return false;
@@ -65,12 +40,8 @@ export const UpcomingSection: Component<UpcomingSectionProps> = (props) => {
           start >= currentTime &&
           start <= new Date(currentTime.getTime() + 1000 * 30 * 60)
         ); // 30 minutes
-      })
-      .sort((a, b) => {
-        const aTime = new Date(a.starts_at).getTime();
-        const bTime = new Date(b.starts_at).getTime();
-        return aTime - bTime;
-      });
+      }),
+    );
   });
 
   const upcomingTasks = createMemo(() => {

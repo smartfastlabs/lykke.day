@@ -75,15 +75,20 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
 
     def date_by(self, day_clock: DayClock) -> dt_date:
         """Get the date for this calendar entry according to a clock."""
+        if self.is_all_day(day_clock):
+            # That starts at midnight, which isn't late the evening before.
+            timezone = resolve_timezone(day_clock.timezone)
+            return self.starts_at.astimezone(timezone).date()
+        return day_clock.date_of(self.starts_at)
+
+    def is_all_day(self, day_clock: DayClock) -> bool:
+        """Check if this takes all day, instead of starting at a certain time."""
         starts_at = self.starts_at.astimezone(resolve_timezone(day_clock.timezone))
-        # What takes all day starts at midnight, and that isn't late the evening before.
-        if (
+        return (
             self.ends_at is not None
             and starts_at.time() == time.min
             and self.ends_at - self.starts_at >= _ALL_DAY
-        ):
-            return starts_at.date()
-        return day_clock.date_of(self.starts_at)
+        )
 
     def is_eligible_for_upcoming(
         self,

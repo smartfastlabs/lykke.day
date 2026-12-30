@@ -125,6 +125,8 @@ class ScheduleDayHandler(
                 consider_end(start_dt)
 
         for entry in calendar_entries:
+            if entry.is_all_day(day_clock):
+                continue
             consider_start(entry.starts_at)
             consider_end(entry.ends_at or entry.starts_at)
 

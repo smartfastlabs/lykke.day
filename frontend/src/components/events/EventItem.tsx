@@ -1,6 +1,7 @@
 import { Component, Show, createMemo, createSignal } from "solid-js";
 import { Icon } from "@/components/shared/Icon";
 import type { CalendarEntryAttendanceStatus, Event } from "@/types/api";
+import { isAllDayEvent } from "@/utils/events";
 import { getTypeIcon } from "@/utils/icons";
 import { formatByFrequency } from "@/components/recurring-events/recurrenceFormat";
 import AttendanceStatusModal, {
@@ -193,7 +194,9 @@ export const EventItem: Component<EventItemProps> = (props) => {
               </div>
               <div class="flex items-center gap-2 mt-1 flex-wrap">
                 <p class="text-xs text-stone-500">
-                  {formatDateTime(props.event.starts_at)}
+                  {isAllDayEvent(props.event)
+                    ? "All day"
+                    : formatDateTime(props.event.starts_at)}
                 </p>
                 <span class="text-[10px] font-medium uppercase tracking-wide text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">
                   {categoryLabel()}

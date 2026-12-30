@@ -2,25 +2,24 @@ import { Component, For, Show, createMemo } from "solid-js";
 import { Icon } from "@/components/shared/Icon";
 import { faBars, faCalendarDay } from "@fortawesome/free-solid-svg-icons";
 import type { Event } from "@/types/api";
+import { isAllDayEvent, sortEvents } from "@/utils/events";
 import { EventItem } from "@/components/events/EventItem";
 import { FuzzyCard, FuzzyLine } from "./FuzzyCard";
 
 export interface EventsSectionProps {
+  /** What is still to come or takes all day. */
   events: Event[];
   href: string;
   isLoading?: boolean;
 }
 
 export const EventsSection: Component<EventsSectionProps> = (props) => {
-  const upcomingEvents = createMemo(() => {
-    const now = new Date();
-    return props.events
-      .filter((e) => new Date(e.starts_at) >= now)
-      .sort(
-        (a, b) =>
-          new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
-      )
-      .slice(0, 3);
+  const nextEvents = createMemo(() => {
+    const events = sortEvents(props.events);
+    return [
+      ...events.filter(isAllDayEvent),
+      ...events.filter((event) => !isAllDayEvent(event)).slice(0, 3),
+    ];
   });
 
   return (
@@ -58,11 +57,7 @@ export const EventsSection: Component<EventsSectionProps> = (props) => {
             <Icon icon={faBars} class="w-4 h-4 fill-amber-600/80" />
           </a>
         </div>
-        <Show when={upcomingEvents().length > 0}>
-          <For each={upcomingEvents()}>
-            {(event) => <EventItem event={event} />}
-          </For>
-        </Show>
+        <For each={nextEvents()}>{(event) => <EventItem event={event} />}</For>
       </div>
     </Show>
   );

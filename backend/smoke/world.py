@@ -191,12 +191,23 @@ class World:
         self, name: str, at: str, *, day: int = 0, minutes: int = 60
     ) -> None:
         """Add a meeting to Lykke's own calendar, without notifying anybody."""
+        starts_at = self.at(at, day=day)
+        await self._event(name, starts_at, starts_at + timedelta(minutes=minutes))
+
+    async def all_day_event(self, name: str, *, day: int = 0) -> None:
+        """Add something that takes all day, from midnight to midnight."""
+        starts_at, ends_at = (
+            datetime.combine(self.date(day + days), time(), self.starts_at.tzinfo)
+            for days in (0, 1)
+        )
+        await self._event(name, starts_at, ends_at)
+
+    async def _event(self, name: str, starts_at: datetime, ends_at: datetime) -> None:
         calendar = (
             await self._handlers()
             .create(EnsureLykkeCalendarHandler)
             .handle(EnsureLykkeCalendarCommand())
         )
-        starts_at = self.at(at, day=day)
         await CalendarEntryRepository().put(
             CalendarEntryEntity(
                 calendar_id=calendar.id,
@@ -206,7 +217,7 @@ class World:
                 status="confirmed",
                 frequency=value_objects.TaskFrequency.ONCE,
                 starts_at=starts_at,
-                ends_at=starts_at + timedelta(minutes=minutes),
+                ends_at=ends_at,
                 day_clock=self.day_clock,
             )
         )

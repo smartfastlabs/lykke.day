@@ -112,6 +112,11 @@ class CalendarEntryNotificationHandler(
             )
             return
 
+        # Those would go off around midnight.
+        if entry.is_all_day(self.settings.day_clock):
+            logger.debug(f"Skipping calendar entry `{entry.name}`; it takes all day")
+            return
+
         for rule in rules:
             scheduled_for = entry.starts_at - timedelta(minutes=rule.minutes_before)
             if not self._within_window(now, scheduled_for):
