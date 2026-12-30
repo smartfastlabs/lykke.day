@@ -14,6 +14,7 @@ from lykke.core.exceptions import AuthorizationError
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain.entities import UserEntity
 from lykke.infrastructure.database.tables import users_tbl
+from lykke.infrastructure.database.transaction import TransactionManager
 from lykke.infrastructure.database.utils import get_engine
 
 
@@ -43,4 +44,12 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
         if updated.updated_at is None:
             updated = updated.clone(updated_at=updated_at)
         return updated
+
+    async def update_password(self, hashed_password: str) -> None:
+        async with TransactionManager() as conn:
+            await conn.execute(
+                update(users_tbl)
+                .where(users_tbl.c.id == self._user_id)
+                .values(hashed_password=hashed_password)
+            )
 

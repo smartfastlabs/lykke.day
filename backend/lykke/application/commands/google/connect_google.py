@@ -1,23 +1,26 @@
-"""Command to save a Google sign-in and import its calendars."""
+"""Command to sign in to Google and import the account's calendars."""
 
 from dataclasses import dataclass
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
+from lykke.application.gateways.google_sign_in_protocol import (
+    GoogleSignInGatewayProtocol,
+)
 from lykke.application.repositories import (
     AuthTokenRepositoryReadOnlyProtocol,
     CalendarRepositoryReadOnlyProtocol,
 )
-from lykke.domain.entities import AuthTokenEntity, CalendarEntity
-from lykke.domain.events.base import EntityUpdatedEvent
-from lykke.domain.value_objects.update import AuthTokenUpdateObject
+from lykke.domain.entities import CalendarEntity
 
 
 @dataclass(frozen=True)
 class ConnectGoogleCommand(Command):
     """Command to connect a Google account, or reconnect one."""
 
-    token: AuthTokenEntity
+    open_browser: bool
+    # Where on this machine Google's answer arrives.
+    port: int
 
 
 @dataclass(frozen=True)
@@ -32,15 +35,18 @@ class ConnectGoogleResult:
 class ConnectGoogleHandler(
     BaseCommandHandler[ConnectGoogleCommand, ConnectGoogleResult]
 ):
-    """Saves the sign-in, and adds calendars Lykke doesn't know yet."""
+    """Signs in, and adds calendars Lykke doesn't know yet."""
 
+    google_sign_in_gateway: GoogleSignInGatewayProtocol
     google_gateway: GoogleCalendarGatewayProtocol
     auth_token_ro_repo: AuthTokenRepositoryReadOnlyProtocol
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
 
     async def handle(self, command: ConnectGoogleCommand) -> ConnectGoogleResult:
         """Connect the account. Doing it again updates it instead of adding a copy."""
-        token = command.token
+        token = await self.google_sign_in_gateway.sign_in(
+            self.user.id, open_browser=command.open_browser, port=command.port
+        )
         found = await self.google_gateway.list_calendars(token)
         # Every account has one primary calendar, named after its address. Other calendars
         # can be shared between accounts, so they don't say which account this is.
@@ -56,13 +62,7 @@ class ConnectGoogleHandler(
             token_id = known_primary.auth_token_id if known_primary else None
             if token_id is not None:
                 existing = await self.auth_token_ro_repo.get(token_id)
-                token = token.clone(id=existing.id, created_at=existing.created_at)
-                token.add_event(
-                    EntityUpdatedEvent(
-                        user_id=self.user.id, update_object=AuthTokenUpdateObject()
-                    )
-                )
-                uow.add(token)
+                token = uow.add(existing.renew(token))
             else:
                 await uow.create(token)
 

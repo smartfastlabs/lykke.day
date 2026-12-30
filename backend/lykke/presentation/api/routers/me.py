@@ -16,6 +16,7 @@ from lykke.application.commands.brain_dump import (
     UpdateBrainDumpStatusCommand,
     UpdateBrainDumpStatusHandler,
 )
+from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.commands.day import (
     AddAlarmToDayCommand,
     AddAlarmToDayHandler,
@@ -38,6 +39,7 @@ from lykke.application.commands.user import UpdateUserCommand, UpdateUserHandler
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.application.llm import render_general_system_prompt
 from lykke.application.queries import GetDayContextHandler, GetDayContextQuery
+from lykke.application.queries.auth import GetDeviceHandler
 from lykke.application.queries.list_base_personalities import (
     ListBasePersonalitiesHandler,
     ListBasePersonalitiesQuery,
@@ -51,7 +53,6 @@ from lykke.core.utils.dates import (
 from lykke.domain import value_objects
 from lykke.domain.entities import UserEntity
 from lykke.domain.value_objects import UserUpdateObject
-from lykke.infrastructure.auth import AuthenticatedDevice
 from lykke.presentation.api.schemas import (
     AlarmSchema,
     BasePersonalitySchema,
@@ -78,7 +79,11 @@ from lykke.presentation.api.schemas.mappers import (
     map_task_to_schema,
     map_user_to_schema,
 )
-from .dependencies.factories import create_command_handler, create_query_handler
+from .dependencies.factories import (
+    create_command_handler,
+    create_query_handler,
+    create_query_handler_websocket,
+)
 from .dependencies.services import get_pubsub_gateway
 from .dependencies.user import (
     authenticate_device,
@@ -129,10 +134,15 @@ async def domain_events_stream(
     websocket: WebSocket,
     device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
+    device_handler: Annotated[
+        GetDeviceHandler, Depends(create_query_handler_websocket(GetDeviceHandler))
+    ],
 ) -> None:
     """WebSocket endpoint for real-time domain events for the current user."""
     await websocket.accept()
-    signed_out = asyncio.create_task(close_when_signed_out(websocket, device.session_id))
+    signed_out = asyncio.create_task(
+        close_when_signed_out(websocket, device.session_id, device_handler)
+    )
     try:
         async with pubsub_gateway.subscribe_to_user_channel(
             user_id=device.user.id, channel_type="domain-events"

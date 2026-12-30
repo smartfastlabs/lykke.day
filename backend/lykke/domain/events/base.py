@@ -28,6 +28,11 @@ class DomainEvent:
     what happened.
     """
 
+    # Whether apps hear about it. Set to False for bookkeeping that happens all the time:
+    # apps would reload everything the next time they connect. Not annotated, so that it
+    # isn't a field of the event.
+    is_broadcast = True
+
     user_id: UUID
     occurred_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     entity_id: UUID | None = None

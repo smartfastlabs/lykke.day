@@ -1,4 +1,4 @@
-"""Google command handlers. Only the `lykke` command uses these, never the API."""
+"""Google command handlers. Only the command line uses these, never the API."""
 
 from .connect_google import (
     ConnectGoogleCommand,
@@ -6,6 +6,7 @@ from .connect_google import (
     ConnectGoogleResult,
 )
 from .disconnect_google import DisconnectGoogleCommand, DisconnectGoogleHandler
+from .save_google_client import SaveGoogleClientCommand, SaveGoogleClientHandler
 
 __all__ = [
     "ConnectGoogleCommand",
@@ -13,4 +14,6 @@ __all__ = [
     "ConnectGoogleResult",
     "DisconnectGoogleCommand",
     "DisconnectGoogleHandler",
+    "SaveGoogleClientCommand",
+    "SaveGoogleClientHandler",
 ]

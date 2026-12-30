@@ -7,6 +7,7 @@ from .calendar_entry import CalendarEntryEntity
 from .calendar_entry_series import CalendarEntrySeriesEntity
 from .day import DayEntity
 from .day_template import DayTemplateEntity
+from .device_session import DeviceSessionEntity
 from .factoid import FactoidEntity
 from .has_date import HasDateMixin
 from .message import MessageEntity
@@ -34,6 +35,7 @@ __all__ = [
     "CalendarEntrySeriesEntity",
     "DayEntity",
     "DayTemplateEntity",
+    "DeviceSessionEntity",
     "FactoidEntity",
     "HasDateMixin",
     "MessageEntity",

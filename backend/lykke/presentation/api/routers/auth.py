@@ -1,4 +1,4 @@
-"""Sign in and out. Everything else about accounts happens in the `lykke` CLI."""
+"""Sign in and out. Everything else about accounts happens on the machine itself."""
 
 import asyncio
 import re
@@ -9,21 +9,27 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from loguru import logger
 
-from lykke.core.config import settings
-from lykke.infrastructure.auth import (
-    COOKIE_MAX_AGE_SECONDS,
-    COOKIE_NAME,
+from lykke.application.commands.auth import (
     AuthenticatedDevice,
-    create_device_session,
-    remove_device,
-    verify_owner_password,
+    LogInCommand,
+    LogInHandler,
+    RemoveDeviceCommand,
+    RemoveDeviceHandler,
 )
+from lykke.application.unit_of_work import UnitOfWorkFactory
+from lykke.core.config import settings
+from lykke.core.exceptions import AuthenticationError
+from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.presentation.api.schemas.auth import LoginSchema
 
-from .dependencies.user import authenticate_device
+from .dependencies.factories import create_command_handler
+from .dependencies.services import get_unit_of_work_factory
+from .dependencies.user import COOKIE_NAME, authenticate_device
 
 public_router = APIRouter()
 router = APIRouter()
+
+_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 3600  # the longest browsers allow
 
 
 class FailedLoginDelay:
@@ -77,23 +83,39 @@ def _cookie_is_secure() -> bool:
     return urlsplit(settings.WEB_DOMAIN).scheme == "https"
 
 
+def get_log_in_handler(
+    uow_factory: Annotated[UnitOfWorkFactory, Depends(get_unit_of_work_factory)],
+) -> LogInHandler:
+    """Get the login handler. Nobody is signed in yet, so it isn't user-scoped."""
+    return LogInHandler(
+        identity_access=UnauthenticatedIdentityAccess(), uow_factory=uow_factory
+    )
+
+
 @public_router.post("/login", status_code=204)
-async def login(data: LoginSchema, request: Request, response: Response) -> None:
+async def login(
+    data: LoginSchema,
+    request: Request,
+    response: Response,
+    handler: Annotated[LogInHandler, Depends(get_log_in_handler)],
+) -> None:
     """Sign this device in with the owner's password."""
-    owner_id = await verify_owner_password(data.password)
-    if owner_id is None:
+    try:
+        token = await handler.handle(
+            LogInCommand(
+                password=data.password,
+                device_name=describe_device(request.headers.get("user-agent", "")),
+            )
+        )
+    except AuthenticationError as error:
         logger.warning("Failed login attempt")
         await asyncio.sleep(_failed_login_delay.next_delay())
-        raise HTTPException(status_code=401, detail="Wrong password")
+        raise HTTPException(status_code=401, detail=error.message) from error
 
-    token = await create_device_session(
-        user_id=owner_id,
-        name=describe_device(request.headers.get("user-agent", "")),
-    )
     response.set_cookie(
         COOKIE_NAME,
         token,
-        max_age=COOKIE_MAX_AGE_SECONDS,
+        max_age=_COOKIE_MAX_AGE_SECONDS,
         httponly=True,
         secure=_cookie_is_secure(),
         samesite="lax",
@@ -104,9 +126,12 @@ async def login(data: LoginSchema, request: Request, response: Response) -> None
 async def logout(
     response: Response,
     device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
+    handler: Annotated[
+        RemoveDeviceHandler, Depends(create_command_handler(RemoveDeviceHandler))
+    ],
 ) -> None:
     """Sign this device out."""
-    await remove_device(device.session_id)
+    await handler.handle(RemoveDeviceCommand(device_session_id=device.session_id))
     response.delete_cookie(
         COOKIE_NAME, httponly=True, secure=_cookie_is_secure(), samesite="lax"
     )

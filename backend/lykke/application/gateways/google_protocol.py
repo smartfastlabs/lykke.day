@@ -63,7 +63,12 @@ class GoogleCalendarGatewayProtocol(Protocol):
         ...
 
     async def list_calendars(self, token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
-        """List every calendar the account can see."""
+        """List every calendar the account can see.
+
+        Raises:
+            GoogleApiDisabledError: If the owner's Google client can't read calendars.
+            GoogleConnectionError: If anything else went wrong.
+        """
         ...
 
     async def revoke(self, token: AuthTokenEntity) -> bool:

@@ -124,6 +124,13 @@ class AuthTokenUpdateObject(BaseUpdateObject):
 
 
 @dataclass(kw_only=True)
+class DeviceSessionUpdateObject(BaseUpdateObject):
+    """Update object for DeviceSession entity."""
+
+    last_seen_at: datetime | None = None
+
+
+@dataclass(kw_only=True)
 class DayTemplateUpdateObject(BaseUpdateObject):
     """Update object for DayTemplate entity."""
 

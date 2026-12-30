@@ -13,6 +13,7 @@ from lykke.application.commands.calendar import (
     SyncCalendarCommand,
     SyncCalendarHandler,
 )
+from lykke.core.exceptions import ConflictError
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
 from lykke.domain.value_objects import CalendarSyncError
 from lykke.infrastructure.database.tables import (
@@ -21,7 +22,7 @@ from lykke.infrastructure.database.tables import (
     calendars_tbl,
 )
 from lykke.infrastructure.database.utils import get_engine
-from lykke.infrastructure.gateways import StubPubSubGateway, google
+from lykke.infrastructure.gateways import RedisLockGateway, StubPubSubGateway, google
 from lykke.infrastructure.repositories import CalendarEntrySeriesRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
@@ -286,3 +287,19 @@ async def test_leaves_disabled_calendars_alone(setup) -> None:
     await setup.poll(max_age=timedelta(0))
 
     assert setup.google.list_calls == []
+
+
+@pytest.mark.asyncio
+async def test_syncs_do_not_overlap(setup, test_user) -> None:
+    setup.google.add("dentist", "Dentist", TOMORROW)
+
+    async with RedisLockGateway().hold(f"calendar-sync:{test_user.id}") as acquired:
+        assert acquired
+        for start in (setup.sync, setup.poll):
+            with pytest.raises(ConflictError):
+                await start()
+    assert await setup.entries() == {}
+
+    # Free again once the first one is done.
+    await setup.poll()
+    assert await setup.entries() == {"dentist": TOMORROW}

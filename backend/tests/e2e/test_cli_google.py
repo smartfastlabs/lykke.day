@@ -10,9 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from sqlalchemy import text
 
-from lykke import cli
-from lykke.infrastructure import google_sign_in
-from lykke.infrastructure.gateways import google
+from lykke.infrastructure.gateways import google, google_sign_in
+from lykke.presentation.cli import __main__ as cli
 from tests.e2e.test_cli import database  # noqa: F401
 from tests.support.fake_google_calendar import FakeGoogleCalendar, http_error
 

@@ -31,9 +31,13 @@ from lykke.application.commands.task import (
     RecordTaskActionHandler,
 )
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
+from lykke.application.gateways.google_sign_in_protocol import (
+    GoogleSignInGatewayProtocol,
+)
 from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
+from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.application.identity import CurrentUserAccessProtocol
 from lykke.application.queries import (
@@ -46,7 +50,8 @@ from lykke.application.queries import (
 from lykke.application.queries.base import BaseQueryHandler
 from lykke.infrastructure.gateways import (
     GoogleCalendarGateway,
-    RedisPubSubGateway,
+    GoogleSignInGateway,
+    RedisLockGateway,
     WebPushGateway,
 )
 from lykke.infrastructure.user_scoped import CurrentUserAccess
@@ -533,6 +538,8 @@ class CommandHandlerFactory:
     ) -> Callable[[], object] | None:
         return {
             GoogleCalendarGatewayProtocol: lambda: self.google_gateway,
+            GoogleSignInGatewayProtocol: GoogleSignInGateway,
+            LockGatewayProtocol: RedisLockGateway,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,
             CurrentUserAccessProtocol: lambda: CurrentUserAccess(user=self.user),

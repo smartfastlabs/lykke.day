@@ -24,6 +24,7 @@ from lykke.application.repositories import (
     CalendarRepositoryReadOnlyProtocol,
     DayRepositoryReadOnlyProtocol,
     DayTemplateRepositoryReadOnlyProtocol,
+    DeviceSessionRepositoryReadOnlyProtocol,
     FactoidRepositoryReadOnlyProtocol,
     MessageRepositoryReadOnlyProtocol,
     PushNotificationRepositoryReadOnlyProtocol,
@@ -160,6 +161,11 @@ def create_push_subscription_repo_double() -> InstanceDouble:
     return create_repo_double(PushSubscriptionRepositoryReadOnlyProtocol)
 
 
+def create_device_session_repo_double() -> InstanceDouble:
+    """Create a dobles double for DeviceSessionRepositoryReadOnlyProtocol."""
+    return create_repo_double(DeviceSessionRepositoryReadOnlyProtocol)
+
+
 def create_google_gateway_double() -> InstanceDouble:
     """Create a dobles double for GoogleCalendarGatewayProtocol."""
     return create_gateway_double(GoogleCalendarGatewayProtocol)
@@ -192,6 +198,7 @@ def create_read_only_repos_double(
     calendar_repo: InstanceDouble | None = None,
     day_repo: InstanceDouble | None = None,
     day_template_repo: InstanceDouble | None = None,
+    device_session_repo: InstanceDouble | None = None,
     factoid_repo: InstanceDouble | None = None,
     message_repo: InstanceDouble | None = None,
     push_notification_repo: InstanceDouble | None = None,
@@ -242,6 +249,9 @@ def create_read_only_repos_double(
     )
     repos_double.day_template_ro_repo = day_template_repo or create_repo_double(
         DayTemplateRepositoryReadOnlyProtocol
+    )
+    repos_double.device_session_ro_repo = device_session_repo or create_repo_double(
+        DeviceSessionRepositoryReadOnlyProtocol
     )
     repos_double.factoid_ro_repo = factoid_repo or create_repo_double(
         FactoidRepositoryReadOnlyProtocol
@@ -299,6 +309,7 @@ def create_uow_double(
     calendar_repo: InstanceDouble | None = None,
     day_repo: InstanceDouble | None = None,
     day_template_repo: InstanceDouble | None = None,
+    device_session_repo: InstanceDouble | None = None,
     factoid_repo: InstanceDouble | None = None,
     message_repo: InstanceDouble | None = None,
     push_notification_repo: InstanceDouble | None = None,
@@ -349,6 +360,9 @@ def create_uow_double(
     )
     uow_double.day_template_ro_repo = day_template_repo or create_repo_double(
         DayTemplateRepositoryReadOnlyProtocol
+    )
+    uow_double.device_session_ro_repo = device_session_repo or create_repo_double(
+        DeviceSessionRepositoryReadOnlyProtocol
     )
     uow_double.factoid_ro_repo = factoid_repo or create_repo_double(
         FactoidRepositoryReadOnlyProtocol

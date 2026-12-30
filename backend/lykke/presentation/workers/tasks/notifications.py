@@ -66,7 +66,7 @@ async def evaluate_smart_notifications_for_all_users_task(
     """
     logger.info("Starting smart notification evaluation for all users")
 
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     users_with_llm = [
         user for user in users if user.settings and user.settings.llm_provider
     ]
@@ -89,7 +89,7 @@ async def evaluate_calendar_entry_notifications_for_all_users_task(
 ) -> None:
     """Evaluate calendar entry reminders for all eligible users."""
     logger.info("Starting calendar entry notification evaluation for all users")
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     eligible_users = [
         user
         for user in users
@@ -226,7 +226,7 @@ async def evaluate_morning_overviews_for_all_users_task(
     """
     logger.info("Starting morning overview evaluation for all users")
 
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     eligible_users = [
         user
         for user in users

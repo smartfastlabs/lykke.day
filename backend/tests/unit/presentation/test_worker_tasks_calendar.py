@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from lykke.application.commands.calendar import SyncAllCalendarsCommand
-from lykke.infrastructure.calendar_sync_lock import calendar_sync_lock
+from lykke.core.exceptions import ConflictError
 from lykke.presentation.workers.tasks import calendar as calendar_tasks
 from tests.unit.presentation.worker_task_helpers import (
     create_gateway_recorder,
@@ -34,18 +34,15 @@ async def test_sync_calendars_task_calls_handler(only_if_stale, max_age) -> None
 
 
 @pytest.mark.asyncio
-async def test_syncs_do_not_overlap() -> None:
-    user_id = uuid4()
-    gateway, _ = create_gateway_recorder()
-    handler, handler_calls = create_handler_recorder()
+async def test_sync_calendars_task_leaves_a_running_sync_alone() -> None:
+    class BusyHandler:
+        async def handle(self, command: SyncAllCalendarsCommand) -> None:
+            raise ConflictError
 
-    async with calendar_sync_lock(user_id) as acquired:
-        assert acquired
-        await calendar_tasks.sync_calendars_task(
-            user_id=user_id, handler=handler, pubsub_gateway=gateway
-        )
-        assert not handler_calls
+    gateway, gateway_state = create_gateway_recorder()
 
-    # Free again once the first one is done.
-    async with calendar_sync_lock(user_id) as acquired:
-        assert acquired
+    await calendar_tasks.sync_calendars_task(
+        user_id=uuid4(), handler=BusyHandler(), pubsub_gateway=gateway
+    )
+
+    assert gateway_state["closed"] is True

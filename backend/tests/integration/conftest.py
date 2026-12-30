@@ -23,6 +23,7 @@ from lykke.infrastructure.repositories import (
     CalendarRepository,
     DayRepository,
     DayTemplateRepository,
+    DeviceSessionRepository,
     FactoidRepository,
     MessageRepository,
     PushSubscriptionRepository,
@@ -199,6 +200,12 @@ async def create_auth_token(auth_token_repo):
 async def push_subscription_repo(test_user):
     """PushSubscriptionRepository scoped to test_user."""
     return PushSubscriptionRepository(user=test_user)
+
+
+@pytest_asyncio.fixture
+async def device_session_repo(test_user):
+    """DeviceSessionRepository scoped to test_user."""
+    return DeviceSessionRepository(user=test_user)
 
 
 @pytest_asyncio.fixture

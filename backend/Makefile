@@ -90,8 +90,9 @@ worker-prod: docker-up
 		$(COMPOSE) run --rm --no-deps -e DATABASE_URL=$$DATABASE_URL -e REDIS_URL=redis://redis:6379 $(API_SERVICE) bash -c "poetry run taskiq scheduler lykke.presentation.workers.tasks:scheduler & SCHEDULER_PID=\$$!; trap \"kill \$$SCHEDULER_PID 2>/dev/null; exit\" EXIT INT TERM; poetry run taskiq worker lykke.presentation.workers.config:broker lykke.presentation.workers.tasks"'
 
 # Your password, devices and Google Calendar. These run on this machine rather than in
-# Docker: Google sends its answer to 127.0.0.1, which a container can't receive.
-LYKKE := poetry run python -m lykke.cli
+# Docker: Google sends its answer to 127.0.0.1, which a container can't receive. Libraries
+# warn about each other here; none of that is for the person at the terminal.
+LYKKE := poetry run python -W ignore -m lykke.presentation.cli
 
 setup: docker-up
 	@poetry install --quiet

@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, fields
 from datetime import time
 from enum import Enum
 from typing import Any, cast
+from uuid import UUID
 
 from .ai_chat import LLMProvider
 from .base import BaseRequestObject, BaseValueObject
@@ -298,6 +299,14 @@ class UserSetting(BaseValueObject):
                 seen.add(key)
                 normalized_signals.append(candidate)
             self.status_signals = normalized_signals or _default_status_signals()
+
+
+@dataclass(kw_only=True)
+class UserCredentials(BaseValueObject):
+    """What a password is checked against. Kept apart from UserEntity on purpose."""
+
+    user_id: UUID
+    hashed_password: str = field(repr=False)
 
 
 @dataclass(kw_only=True)

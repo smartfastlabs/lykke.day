@@ -88,6 +88,11 @@ class BrainDumpQuery(DateQuery):
 
 
 @dataclass(kw_only=True)
+class DeviceSessionQuery(BaseQuery):
+    """Query class for DeviceSession entities."""
+
+
+@dataclass(kw_only=True)
 class PushSubscriptionQuery(BaseQuery):
     """Query class for PushSubscription entities."""
 

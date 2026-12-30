@@ -58,7 +58,7 @@ async def emit_new_day_event_for_all_users_task(
     """Enqueue NewDayEvent publishes when users reach local 03:05."""
     logger.info("Starting new-day event eligibility check for all users")
 
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     logger.info(f"Found {len(users)} users to evaluate for new-day events")
 
     task = enqueue_task or emit_new_day_event_for_user_task

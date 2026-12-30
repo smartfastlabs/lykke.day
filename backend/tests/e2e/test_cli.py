@@ -1,13 +1,14 @@
-"""The `lykke` command."""
+"""The commands behind `make setup`, `make reset-password` and `make devices`."""
 
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, text
 
-from lykke import cli
 from lykke.core.config import settings
 from lykke.infrastructure.database import utils as database_utils
+from lykke.infrastructure.database.migrations import migrate_to
+from lykke.presentation.cli import __main__ as cli
 
 
 @pytest.fixture
@@ -57,12 +58,7 @@ def test_setup_creates_one_owner_once(database, capsys):
 
 
 def test_setup_adopts_a_user_from_the_hosted_version(database, monkeypatch, capsys):
-    from alembic import command
-    from alembic.config import Config
-
-    config = Config()
-    config.set_main_option("script_location", str(cli._BACKEND_DIR / "alembic"))
-    command.upgrade(config, "eb7bd5ab25eb")
+    migrate_to("eb7bd5ab25eb")
     keep, other = uuid4(), uuid4()
     with database.begin() as conn:
         for user_id, email, phone in (

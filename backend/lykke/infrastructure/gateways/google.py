@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from google.auth.exceptions import RefreshError, TransportError
+from google.auth.exceptions import GoogleAuthError, RefreshError, TransportError
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -17,7 +17,11 @@ from lykke.application.gateways.google_protocol import (
     GoogleCalendarGatewayProtocol,
     GoogleCalendarInfo,
 )
-from lykke.core.exceptions import TokenExpiredError
+from lykke.core.exceptions import (
+    GoogleApiDisabledError,
+    GoogleConnectionError,
+    TokenExpiredError,
+)
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     AuthTokenEntity,
@@ -573,7 +577,18 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
 
     async def list_calendars(self, token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
         """List every calendar the account can see."""
-        return await asyncio.to_thread(self._list_calendars_sync, token)
+        try:
+            return await asyncio.to_thread(self._list_calendars_sync, token)
+        except HttpError as error:
+            if error.resp.status == 403:
+                raise GoogleApiDisabledError from error
+            raise GoogleConnectionError(
+                f"Google answered with an error: {error.reason}"
+            ) from error
+        except (GoogleAuthError, OSError) as error:
+            raise GoogleConnectionError(
+                f"Couldn't connect to Google: {error}"
+            ) from error
 
     @staticmethod
     def _list_calendars_sync(token: AuthTokenEntity) -> list[GoogleCalendarInfo]:

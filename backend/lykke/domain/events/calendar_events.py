@@ -18,6 +18,7 @@ class CalendarUpdatedEvent(EntityUpdatedEvent[CalendarUpdateObject]):
 class CalendarSyncedEvent(EntityUpdatedEvent[CalendarUpdateObject]):
     """Saves when a calendar was last checked.
 
-    Raised every few minutes, usually without anything having changed, so it is never sent
-    to apps: they would reload everything the next time they connect.
+    Raised every few minutes, usually without anything having changed.
     """
+
+    is_broadcast = False

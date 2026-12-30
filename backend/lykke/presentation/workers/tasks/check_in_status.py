@@ -47,7 +47,7 @@ async def run_user_status_use_case_for_all_users_task(
     Runs at 08:00, 12:00, and 18:00 UTC. Each user gets a per-user task.
     """
     logger.info("Starting user_status_use_case check-in run for all users")
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     users_with_llm = [
         u for u in users if u.settings and u.settings.llm_provider
     ]

@@ -36,6 +36,10 @@ from .day_template_repository import (
     DayTemplateRepositoryReadOnlyProtocol,
     DayTemplateRepositoryReadWriteProtocol,
 )
+from .device_session_repository import (
+    DeviceSessionRepositoryReadOnlyProtocol,
+    DeviceSessionRepositoryReadWriteProtocol,
+)
 from .factoid_repository import (
     FactoidRepositoryReadOnlyProtocol,
     FactoidRepositoryReadWriteProtocol,

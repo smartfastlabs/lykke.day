@@ -12,6 +12,7 @@ from lykke.application.commands.calendar.sync_calendar import (
     SyncCalendarHandler,
 )
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
+from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -40,6 +41,7 @@ from tests.support.dobles import (
     create_uow_double,
     create_uow_factory_double,
 )
+from tests.support.gateways import FakeLockGateway, GatewayFactory
 
 
 class _RepositoryFactory:
@@ -51,16 +53,13 @@ class _RepositoryFactory:
         return self._ro_repos
 
 
-class _GatewayFactory:
-    def __init__(self, google_gateway: GoogleCalendarGatewayProtocol) -> None:
-        self._google_gateway = google_gateway
-
-    def can_create(self, dependency_type: type[object]) -> bool:
-        return dependency_type is GoogleCalendarGatewayProtocol
-
-    def create(self, dependency_type: type[object]) -> object:
-        _ = dependency_type
-        return self._google_gateway
+def _create_gateway_factory(google_gateway: GoogleCalendarGatewayProtocol) -> GatewayFactory:
+    return GatewayFactory(
+        {
+            GoogleCalendarGatewayProtocol: google_gateway,
+            LockGatewayProtocol: FakeLockGateway(),
+        }
+    )
 
 
 @pytest.fixture
@@ -305,7 +304,7 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -423,7 +422,7 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -519,7 +518,7 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -602,7 +601,7 @@ async def test_sync_calendar_series_creation_emits_single_notification(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -688,7 +687,7 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -780,7 +779,7 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -869,7 +868,7 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
@@ -937,7 +936,7 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
         user=test_user,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
-        gateway_factory=_GatewayFactory(mock_google_gateway),
+        gateway_factory=_create_gateway_factory(mock_google_gateway),
     )
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))

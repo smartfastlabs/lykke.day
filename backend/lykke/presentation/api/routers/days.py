@@ -19,6 +19,7 @@ from lykke.application.commands import (
     UpdateDayHandler,
 )
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
+from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.queries import (
     EntityLoadResult,
     GetDayBrainDumpsHandler,
@@ -39,6 +40,7 @@ from lykke.application.queries import (
     GetIncrementalChangesHandler,
 )
 from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
+from lykke.application.queries.auth import GetDeviceHandler
 from lykke.core.exceptions import NotFoundError
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.core.utils.domain_event_serialization import (
@@ -58,7 +60,6 @@ from lykke.domain.entities import (
 )
 from lykke.domain.events.day_events import NewDayEvent
 from lykke.domain.value_objects import DayUpdateObject
-from lykke.infrastructure.auth import AuthenticatedDevice
 from lykke.presentation.api.schemas import DayContextSchema, DaySchema, DayUpdateSchema
 from lykke.presentation.api.schemas.mappers import (
     map_brain_dump_to_schema,
@@ -592,6 +593,9 @@ async def days_context_websocket(
         GetDayContextHandler,
         Depends(create_query_handler_websocket(GetDayContextHandler)),
     ],
+    device_handler: Annotated[
+        GetDeviceHandler, Depends(create_query_handler_websocket(GetDeviceHandler))
+    ],
     day_context_part_handlers: Annotated[
         DayContextPartHandlers, Depends(day_context_part_handlers_websocket)
     ],
@@ -684,7 +688,7 @@ async def days_context_websocket(
             )
 
             signed_out_task = asyncio.create_task(
-                close_when_signed_out(websocket, device.session_id)
+                close_when_signed_out(websocket, device.session_id, device_handler)
             )
 
             done, pending = await asyncio.wait(

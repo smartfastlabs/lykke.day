@@ -9,22 +9,20 @@ from fastapi.testclient import TestClient
 from sqlalchemy import update
 
 from lykke.app import app
+from lykke.application.commands.auth import SetUpOwnerCommand, SetUpOwnerHandler
 from lykke.application.commands.day import ScheduleDayCommand, ScheduleDayHandler
-from lykke.domain.entities import UserEntity
+from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
+from lykke.domain.entities import DeviceSessionEntity, UserEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.domain.value_objects.user import UserSetting
-from lykke.infrastructure.auth import (
-    COOKIE_NAME,
-    create_device_session,
-    set_up_owner,
-)
 from lykke.infrastructure.database.tables import users_tbl
 from lykke.infrastructure.database.utils import get_engine, reset_engine
 from lykke.infrastructure.gateways import RedisPubSubGateway, StubPubSubGateway
-from lykke.infrastructure.repositories import DayTemplateRepository
+from lykke.infrastructure.repositories import DayTemplateRepository, DeviceSessionRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
+from lykke.presentation.api.routers.dependencies.user import COOKIE_NAME
 from lykke.presentation.handler_factory import CommandHandlerFactory
 
 
@@ -62,9 +60,28 @@ def owner_password():
         await reset_engine()
         async with get_engine().begin() as conn:
             await conn.execute(update(users_tbl).values(hashed_password=None))
-        return await set_up_owner(name="Owner")
+        handler = SetUpOwnerHandler(
+            identity_access=UnauthenticatedIdentityAccess(),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway()),
+        )
+        return await handler.handle(SetUpOwnerCommand(name="Owner"))
 
     return _owner_password
+
+
+@pytest.fixture
+def owner_handlers():
+    """The owner's handlers, as the command line would use them."""
+
+    async def _owner_handlers() -> CommandHandlerFactory:
+        [owner] = await UnauthenticatedIdentityAccess().list_active_users()
+        return CommandHandlerFactory(
+            user=owner,
+            ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway()),
+        )
+
+    return _owner_handlers
 
 
 @pytest.fixture
@@ -102,7 +119,12 @@ def authenticated_client(test_client, setup_test_user_day_template):
         """Return authenticated test client and user."""
         await reset_engine()
         user = await setup_test_user_day_template()
-        token = await create_device_session(user_id=user.id, name="Test device")
+        token = generate_device_token()
+        await DeviceSessionRepository(user=user).insert(
+            DeviceSessionEntity(
+                user_id=user.id, token_hash=hash_device_token(token), name="Test device"
+            )
+        )
         test_client.cookies.set(COOKIE_NAME, token)
         return test_client, user
 

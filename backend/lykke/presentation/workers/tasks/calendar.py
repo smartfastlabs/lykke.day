@@ -12,7 +12,7 @@ from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProt
 from lykke.application.identity import UnauthenticatedIdentityAccessProtocol
 from lykke.application.unit_of_work import ReadOnlyRepositoryFactory, UnitOfWorkFactory
 from lykke.core.constants import CALENDAR_STALE_AFTER
-from lykke.infrastructure.calendar_sync_lock import calendar_sync_lock
+from lykke.core.exceptions import ConflictError
 from lykke.infrastructure.gateways import RedisPubSubGateway
 from lykke.infrastructure.workers.config import broker
 
@@ -41,7 +41,7 @@ async def poll_calendars_task(
     Each calendar knows when its turn is, so this catches up by itself after the machine
     was asleep or off.
     """
-    for user in await identity_access.list_all_users():
+    for user in await identity_access.list_active_users():
         await sync_calendars_task(user_id=user.id)
 
 
@@ -63,22 +63,18 @@ async def sync_calendars_task(
         only_if_stale: Also sync calendars that aren't due yet but were last checked more
             than a moment ago, for when the app is opened.
     """
-    async with calendar_sync_lock(user_id) as acquired:
-        if not acquired:
-            logger.info("Calendars are already syncing")
-            return
-
-        pubsub_gateway = pubsub_gateway or RedisPubSubGateway()
-        try:
-            if handler is None:
-                handler = get_sync_all_calendars_handler(
-                    user=await load_user(user_id),
-                    uow_factory=uow_factory or get_unit_of_work_factory(pubsub_gateway),
-                    ro_repo_factory=ro_repo_factory
-                    or get_read_only_repository_factory(),
-                    google_gateway=google_gateway or get_google_gateway(),
-                )
-            max_age: timedelta | None = CALENDAR_STALE_AFTER if only_if_stale else None
-            await handler.handle(SyncAllCalendarsCommand(max_age=max_age))
-        finally:
-            await pubsub_gateway.close()
+    pubsub_gateway = pubsub_gateway or RedisPubSubGateway()
+    try:
+        if handler is None:
+            handler = get_sync_all_calendars_handler(
+                user=await load_user(user_id),
+                uow_factory=uow_factory or get_unit_of_work_factory(pubsub_gateway),
+                ro_repo_factory=ro_repo_factory or get_read_only_repository_factory(),
+                google_gateway=google_gateway or get_google_gateway(),
+            )
+        max_age: timedelta | None = CALENDAR_STALE_AFTER if only_if_stale else None
+        await handler.handle(SyncAllCalendarsCommand(max_age=max_age))
+    except ConflictError:
+        logger.info("Calendars are already syncing")
+    finally:
+        await pubsub_gateway.close()

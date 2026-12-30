@@ -33,6 +33,7 @@ from lykke.domain.entities import (
     CalendarEntrySeriesEntity,
     DayEntity,
     DayTemplateEntity,
+    DeviceSessionEntity,
     FactoidEntity,
     MessageEntity,
     PushNotificationEntity,
@@ -55,7 +56,6 @@ from lykke.domain.events.base import (
     EntityDeletedEvent,
     EntityUpdatedEvent,
 )
-from lykke.domain.events.calendar_events import CalendarSyncedEvent
 from lykke.infrastructure.database import get_engine
 from lykke.infrastructure.database.transaction import (
     get_transaction_connection,
@@ -71,6 +71,7 @@ from lykke.infrastructure.repositories import (
     CalendarRepository,
     DayRepository,
     DayTemplateRepository,
+    DeviceSessionRepository,
     FactoidRepository,
     MessageRepository,
     PushNotificationRepository,
@@ -103,6 +104,7 @@ if TYPE_CHECKING:
         CalendarRepositoryReadWriteProtocol,
         DayRepositoryReadWriteProtocol,
         DayTemplateRepositoryReadWriteProtocol,
+        DeviceSessionRepositoryReadWriteProtocol,
         FactoidRepositoryReadWriteProtocol,
         MessageRepositoryReadWriteProtocol,
         PushNotificationRepositoryReadWriteProtocol,
@@ -146,6 +148,7 @@ class SqlAlchemyUnitOfWork:
         CalendarEntryEntity: "_calendar_entry_rw_repo",
         CalendarEntrySeriesEntity: "_calendar_entry_series_rw_repo",
         CalendarEntity: "_calendar_rw_repo",
+        DeviceSessionEntity: "_device_session_rw_repo",
         FactoidEntity: "_factoid_rw_repo",
         MessageEntity: "_message_rw_repo",
         PushNotificationEntity: "_push_notification_rw_repo",
@@ -208,6 +211,9 @@ class SqlAlchemyUnitOfWork:
         self._calendar_rw_repo: CalendarRepositoryReadWriteProtocol | None = None
         self._day_rw_repo: DayRepositoryReadWriteProtocol | None = None
         self._day_template_rw_repo: DayTemplateRepositoryReadWriteProtocol | None = None
+        self._device_session_rw_repo: (
+            DeviceSessionRepositoryReadWriteProtocol | None
+        ) = None
         self._factoid_rw_repo: FactoidRepositoryReadWriteProtocol | None = None
         self._message_rw_repo: MessageRepositoryReadWriteProtocol | None = None
         self._push_notification_rw_repo: (
@@ -279,6 +285,12 @@ class SqlAlchemyUnitOfWork:
             DayTemplateRepository(user=self.user),
         )
         self._day_template_rw_repo = day_template_repo
+
+        device_session_repo = cast(
+            "DeviceSessionRepositoryReadWriteProtocol",
+            DeviceSessionRepository(user=self.user),
+        )
+        self._device_session_rw_repo = device_session_repo
 
         calendar_entry_repo = cast(
             "CalendarEntryRepositoryReadWriteProtocol",
@@ -790,7 +802,7 @@ class SqlAlchemyUnitOfWork:
             return
 
         for event in events:
-            if isinstance(event, CalendarSyncedEvent):
+            if not event.is_broadcast:
                 continue
             try:
                 # Serialize domain event to JSON-compatible dict

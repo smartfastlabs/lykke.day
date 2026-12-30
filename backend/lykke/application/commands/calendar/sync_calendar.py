@@ -1,6 +1,8 @@
 """Command to sync calendar entries from external calendar providers."""
 
 from collections import defaultdict
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -11,6 +13,7 @@ from loguru import logger
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
+from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.application.repositories import (
     AuthTokenRepositoryReadOnlyProtocol,
     CalendarEntryRepositoryReadOnlyProtocol,
@@ -24,7 +27,7 @@ from lykke.core.constants import (
     CALENDAR_FULL_SYNC_INTERVAL,
     CALENDAR_SYNC_LOOKBACK,
 )
-from lykke.core.exceptions import NotFoundError, TokenExpiredError
+from lykke.core.exceptions import ConflictError, NotFoundError, TokenExpiredError
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     AuthTokenEntity,
@@ -48,6 +51,19 @@ def _interval() -> timedelta:
     return timedelta(minutes=settings.CALENDAR_SYNC_INTERVAL_MINUTES)
 
 
+@asynccontextmanager
+async def _only_sync(
+    lock_gateway: LockGatewayProtocol, user_id: UUID, wait_seconds: float
+) -> AsyncIterator[None]:
+    """Keep two syncs from reading and writing the same calendars at once."""
+    async with lock_gateway.hold(
+        f"calendar-sync:{user_id}", wait_seconds=wait_seconds
+    ) as acquired:
+        if not acquired:
+            raise ConflictError("Your calendars are still syncing. Try again soon.")
+        yield
+
+
 @dataclass(frozen=True)
 class SyncCalendarCommand(Command):
     """Command to sync a calendar."""
@@ -55,12 +71,15 @@ class SyncCalendarCommand(Command):
     calendar_id: UUID
     # Read everything again instead of only what changed.
     full: bool = False
+    # How long to wait for a sync that is already running.
+    wait_seconds: float = 0
 
 
 class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity]):
     """Syncs calendar entries from external provider."""
 
     google_gateway: GoogleCalendarGatewayProtocol
+    lock_gateway: LockGatewayProtocol
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
     auth_token_ro_repo: AuthTokenRepositoryReadOnlyProtocol
     calendar_entry_series_ro_repo: CalendarEntrySeriesRepositoryReadOnlyProtocol
@@ -69,16 +88,25 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
     async def handle(self, command: SyncCalendarCommand) -> CalendarEntity:
         """Sync one calendar.
 
+        Raises:
+            ConflictError: If another sync is running
+        """
+        async with _only_sync(self.lock_gateway, self.user.id, command.wait_seconds):
+            return await self.sync(command.calendar_id, full=command.full)
+
+    async def sync(self, calendar_id: UUID, *, full: bool) -> CalendarEntity:
+        """Sync one calendar, for callers that already keep other syncs away.
+
         Failures are saved on the calendar rather than raised: they are shown next to it,
         and decide when to try again.
         """
-        calendar = await self.calendar_ro_repo.get(command.calendar_id)
+        calendar = await self.calendar_ro_repo.get(calendar_id)
         if not calendar.can_sync or calendar.auth_token_id is None:
             return calendar
 
         now = datetime.now(UTC)
         full = (
-            command.full
+            full
             or calendar.sync_token is None
             or calendar.last_full_sync_at is None
             or now - calendar.last_full_sync_at >= CALENDAR_FULL_SYNC_INTERVAL
@@ -599,6 +627,8 @@ class SyncAllCalendarsCommand(Command):
     max_age: timedelta | None = None
     # Read everything again instead of only what changed.
     full: bool = False
+    # How long to wait for a sync that is already running.
+    wait_seconds: float = 0
 
 
 class SyncAllCalendarsHandler(
@@ -607,10 +637,19 @@ class SyncAllCalendarsHandler(
     """Syncs the user's calendars, each on its own so one failing doesn't stop others."""
 
     sync_calendar_handler: SyncCalendarHandler
+    lock_gateway: LockGatewayProtocol
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
 
     async def handle(self, command: SyncAllCalendarsCommand) -> list[CalendarEntity]:
-        """Sync what is due, and return every calendar."""
+        """Sync what is due, and return every calendar.
+
+        Raises:
+            ConflictError: If another sync is running
+        """
+        async with _only_sync(self.lock_gateway, self.user.id, command.wait_seconds):
+            return await self._sync_due(command)
+
+    async def _sync_due(self, command: SyncAllCalendarsCommand) -> list[CalendarEntity]:
         now = datetime.now(UTC)
         # Asked for right now, so don't wait for a retry either.
         force = command.full or command.max_age == timedelta(0)
@@ -619,8 +658,8 @@ class SyncAllCalendarsHandler(
             if calendar.can_sync and (
                 force or calendar.is_sync_due(now, command.max_age)
             ):
-                calendar = await self.sync_calendar_handler.handle(
-                    SyncCalendarCommand(calendar_id=calendar.id, full=command.full)
+                calendar = await self.sync_calendar_handler.sync(
+                    calendar.id, full=command.full
                 )
             calendars.append(calendar)
         return calendars
