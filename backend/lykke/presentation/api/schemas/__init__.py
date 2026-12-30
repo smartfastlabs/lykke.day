@@ -2,7 +2,12 @@
 
 from .action import ActionSchema
 from .alarm import AlarmPresetSchema, AlarmSchema
-from .auth import DeviceSessionSchema, LoginCodeSchema, LoginSchema
+from .auth import (
+    DeviceSessionSchema,
+    DeviceSessionUpdateSchema,
+    LoginCodeSchema,
+    LoginSchema,
+)
 from .base_personality import BasePersonalitySchema
 from .brain_dump import BrainDumpCreateSchema, BrainDumpSchema, BrainDumpUpdateSchema
 from .calendar import (

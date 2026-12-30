@@ -184,6 +184,22 @@ async def test_one_device_adds_another_and_signs_it_out(
 
 
 @pytest.mark.asyncio
+async def test_devices_can_be_renamed(test_client: TestClient, set_up):
+    test_client.post("/auth/login", json={"code": await set_up()})
+    [device] = test_client.get("/auth/devices").json()
+    url = f"/auth/devices/{device['id']}"
+
+    renamed = test_client.patch(url, json={"name": " Kitchen tablet "})
+    assert renamed.json() == {**device, "name": "Kitchen tablet"}
+    assert test_client.get("/auth/devices").json() == [renamed.json()]
+
+    for name in ("", "  ", "x" * 101, None):
+        assert test_client.patch(url, json={"name": name}).status_code == 422
+    unknown = test_client.patch(f"/auth/devices/{uuid4()}", json={"name": "Mac"})
+    assert unknown.status_code == 404
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("address", "has_qr_code"),
     [("https://lykke.example", True), ("http://localhost:8888", False)],

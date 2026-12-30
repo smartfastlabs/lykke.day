@@ -17,6 +17,8 @@ from lykke.application.commands.auth import (
     LogInHandler,
     RemoveDeviceCommand,
     RemoveDeviceHandler,
+    RenameDeviceCommand,
+    RenameDeviceHandler,
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
 from lykke.core.config import app_config
@@ -24,6 +26,7 @@ from lykke.core.exceptions import AuthenticationError
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.presentation.api.schemas import (
     DeviceSessionSchema,
+    DeviceSessionUpdateSchema,
     LoginCodeSchema,
     LoginSchema,
 )
@@ -164,6 +167,22 @@ async def list_devices(
         map_device_session_to_schema(device, is_current=device.id == current.id)
         for device in devices
     ]
+
+
+@router.patch("/devices/{device_id}", response_model=DeviceSessionSchema)
+async def rename_device(
+    device_id: UUID,
+    update_data: DeviceSessionUpdateSchema,
+    current: Annotated[DeviceSessionEntity, Depends(authenticate_device)],
+    handler: Annotated[
+        RenameDeviceHandler, Depends(create_command_handler(RenameDeviceHandler))
+    ],
+) -> DeviceSessionSchema:
+    """Change what a device is called, also the one that asks."""
+    renamed = await handler.handle(
+        RenameDeviceCommand(device_session_id=device_id, name=update_data.name)
+    )
+    return map_device_session_to_schema(renamed, is_current=renamed.id == current.id)
 
 
 @router.delete("/devices/{device_id}", status_code=204)

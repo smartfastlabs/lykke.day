@@ -105,6 +105,58 @@
       }
     },
     "/auth/devices/{device_id}": {
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Rename Device",
+        "description": "Change what a device is called, also the one that asks.",
+        "operationId": "rename_device_auth_devices__device_id__patch",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSessionUpdateSchema"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSessionSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "auth"
@@ -7099,6 +7151,22 @@
         ],
         "title": "DeviceSessionSchema",
         "description": "A signed-in device."
+      },
+      "DeviceSessionUpdateSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DeviceSessionUpdateSchema",
+        "description": "What to call a signed-in device."
       },
       "EventCategory": {
         "type": "string",

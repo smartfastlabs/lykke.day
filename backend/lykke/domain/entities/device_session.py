@@ -4,7 +4,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from lykke.domain.events.device_session_events import DeviceSessionSeenEvent
+from lykke.core.exceptions import DomainError
+from lykke.domain.events.device_session_events import (
+    DeviceSessionRenamedEvent,
+    DeviceSessionSeenEvent,
+)
 from lykke.domain.value_objects.update import DeviceSessionUpdateObject
 
 from .base import BaseEntityObject
@@ -42,4 +46,13 @@ class DeviceSessionEntity(
         """Remember that the device was used just now."""
         return self.apply_update(
             DeviceSessionUpdateObject(last_seen_at=now), DeviceSessionSeenEvent
+        )
+
+    def rename(self, name: str) -> DeviceSessionEntity:
+        """Call the device something that its owner recognises."""
+        name = name.strip()
+        if not name:
+            raise DomainError("A device needs a name")
+        return self.apply_update(
+            DeviceSessionUpdateObject(name=name), DeviceSessionRenamedEvent
         )

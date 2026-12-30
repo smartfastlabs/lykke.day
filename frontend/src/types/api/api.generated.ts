@@ -101,7 +101,11 @@ export interface paths {
         delete: operations["remove_device_auth_devices__device_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename Device
+         * @description Change what a device is called, also the one that asks.
+         */
+        patch: operations["rename_device_auth_devices__device_id__patch"];
         trace?: never;
     };
     "/settings": {
@@ -2566,6 +2570,14 @@ export interface components {
             is_current: boolean;
         };
         /**
+         * DeviceSessionUpdateSchema
+         * @description What to call a signed-in device.
+         */
+        DeviceSessionUpdateSchema: {
+            /** Name */
+            name: string;
+        };
+        /**
          * EventCategory
          * @enum {string}
          */
@@ -4080,6 +4092,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_device_auth_devices__device_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceSessionUpdateSchema"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSessionSchema"];
+                };
             };
             /** @description Validation Error */
             422: {

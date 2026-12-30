@@ -121,7 +121,8 @@ else. Keep the copy private: `keys.json` in it decrypts your brain dumps.
 ### Signing in on another device
 
 On a device that is signed in, go to Settings → Devices → Add device. Scan the QR code with
-your phone's camera, or open Lykke on the other device and type the code. A device stays
+your phone's camera, or open Lykke on the other device and type the code. Once it's signed in,
+you can give it a name, such as "Kitchen tablet", and change that at any time. A device stays
 signed in until you don't use it for 90 days, and you can sign it out on the same page.
 
 On an iPhone, sign in with Safari first and then add Lykke to the Home Screen. If it's there
