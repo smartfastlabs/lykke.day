@@ -78,6 +78,8 @@ interesting moment.
 - `check(world)`: asserts what has to be saved in the end. Cover what the page can't show,
   such as reminders that must not be sent.
 - Any other public async function becomes a `do` event: `move_meeting` is `do move-meeting`.
+- `REFUSED`: requests that have to fail, such as `("POST /api/me/today/alarms answered
+  400",)`. Any other failed request fails the flow.
 
 `backend/smoke/world.py` has everything a flow can set up and look at. Add to it rather
 than using repositories in a flow.

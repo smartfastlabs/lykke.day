@@ -299,10 +299,18 @@ class Harness:
                 f"{len(sent)} notifications were saved as sent, {self.delivered} arrived"
             )
         # The same thing often goes wrong every minute.
+        refused: tuple[str, ...] = getattr(self.code, "REFUSED", ())
+        happened = {error for browser in self.devices.values() for error in browser.errors}
+        problems += [
+            f"This should be refused: {request}"
+            for request in refused
+            if request not in happened
+        ]
         errors = [
             f"On the {name}: {error}"
             for name, device in self.devices.items()
             for error in device.errors
+            if error not in refused
         ]
         problems += dict.fromkeys(errors + self.app_errors)
         return self._report(problems, checked)
