@@ -44,6 +44,8 @@ class Device:
 # Browsers subscribe to notifications with their maker's servers. This stands in for them,
 # and is as strict about the key.
 _PUSH_SERVICE = """(endpoint) => {
+  // Not in frames of other sites.
+  if (!navigator.serviceWorker) return;
   const decode = (text) =>
     Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   const curve = { name: "ECDH", namedCurve: "P-256" };

@@ -43,8 +43,17 @@ type TimeBlock = NonNullable<DayTemplate["time_blocks"]>[number];
 
 const KioskPage: Component = () => {
   const navigate = useNavigate();
-  const { day, tasks, events, reminders, routines, alarms, isConnected, sync } =
-    useStreamingData();
+  const {
+    day,
+    tasks,
+    events,
+    reminders,
+    routines,
+    alarms,
+    isConnected,
+    sync,
+    cancelAlarm,
+  } = useStreamingData();
   const dayClock = useDayClock();
   const [now, setNow] = createSignal(new Date());
   const [isMenuOpen, setIsMenuOpen] = createSignal(false);
@@ -325,6 +334,13 @@ const KioskPage: Component = () => {
                 allow="autoplay; fullscreen"
                 allowfullscreen
               />
+              <button
+                type="button"
+                onClick={() => void cancelAlarm(activeAlarm()!)}
+                class="absolute right-6 top-6 rounded-full bg-rose-500/90 px-6 py-3 text-base font-semibold text-white shadow-lg transition hover:bg-rose-400"
+              >
+                Stop video
+              </button>
             </div>
           </Portal>
         ) : null}

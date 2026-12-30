@@ -136,7 +136,7 @@ class World:
 
     # Setting up
 
-    async def alarm(self, name: str, at: str) -> None:
+    async def alarm(self, name: str, at: str, *, url: str = "") -> None:
         """Add an alarm to every day."""
         repo = DayTemplateRepository()
         template_id = DayTemplateEntity.id_from_slug("default")
@@ -144,7 +144,10 @@ class World:
         alarm = value_objects.Alarm(
             name=name,
             time=time.fromisoformat(at),
-            type=value_objects.AlarmType.GENERIC,
+            type=(
+                value_objects.AlarmType.URL if url else value_objects.AlarmType.GENERIC
+            ),
+            url=url,
         )
         await repo.put(template.clone(alarms=[*template.alarms, alarm]))
 
