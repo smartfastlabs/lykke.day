@@ -24,8 +24,8 @@ const SettingsPage: Component<SettingsPageProps> = (props) => {
 
   return (
     <div class="w-full flex-1 flex flex-col gap-6">
-      {/* Heading */}
-      <div class="flex flex-row items-center justify-between gap-3">
+      {/* Heading, which leaves room for the menu button on narrow screens */}
+      <div class="flex flex-row items-center justify-between gap-3 pr-10 lg:pr-0">
         <h1 class="text-2xl md:text-3xl font-semibold text-stone-800">
           {props.heading}
         </h1>

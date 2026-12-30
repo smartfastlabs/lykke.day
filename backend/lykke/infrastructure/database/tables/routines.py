@@ -1,6 +1,6 @@
 """Routines table definition."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Index, String, Uuid
+from sqlalchemy import JSON, Column, Index, String, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -14,9 +14,8 @@ class Routine(HasDateMixin, Base):
     __tablename__ = "routines"
 
     id = Column(Uuid, primary_key=True)
-    routine_definition_id = Column(
-        Uuid, ForeignKey("routine_definitions.id"), nullable=False
-    )
+    # Not a foreign key: what happened stays when its definition is deleted.
+    routine_definition_id = Column(Uuid, nullable=False)
     name = Column(String, nullable=False)
     category = Column(String, nullable=False)  # TaskCategory enum as string
     description = Column(String, nullable=False)

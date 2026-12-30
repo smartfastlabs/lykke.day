@@ -10,6 +10,7 @@ import { Icon } from "@/components/shared/Icon";
 import AddActionModal from "@/components/shared/AddActionModal";
 import AddEventModal from "@/components/events/AddEventModal";
 import ModalOverlay from "@/components/shared/ModalOverlay";
+import { useDayClock } from "@/providers/dayClock";
 import { useStreamingData } from "@/providers/streamingData";
 import {
   faHouse,
@@ -45,6 +46,7 @@ const BrainDumpButton: Component = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { addBrainDump, isLoading, sync } = useStreamingData();
+  const dayClock = useDayClock();
   const [isModalOpen, setIsModalOpen] = createSignal(false);
   const [isAddModalOpen, setIsAddModalOpen] = createSignal(false);
   const [showAddEventModal, setShowAddEventModal] = createSignal(false);
@@ -281,7 +283,7 @@ const BrainDumpButton: Component = () => {
       <AddEventModal
         isOpen={showAddEventModal()}
         onClose={() => setShowAddEventModal(false)}
-        defaultDate={new Date().toISOString().slice(0, 10)}
+        defaultDate={dayClock().today()}
         onCreated={() => {
           sync();
           setShowAddEventModal(false);

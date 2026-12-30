@@ -1,6 +1,7 @@
 """Text helpers."""
 
 _ENTITY_TYPE_OVERRIDES: dict[str, str] = {
+    "BrainDumpEntity": "brain_dump",
     "RoutineDefinitionEntity": "routine_definition",
 }
 

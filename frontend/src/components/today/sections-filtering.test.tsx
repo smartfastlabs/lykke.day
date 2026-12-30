@@ -9,6 +9,7 @@ vi.mock("@/providers/streamingData", () => ({
   useStreamingData: () => ({
     setTaskStatus: vi.fn(),
     snoozeTask: vi.fn(),
+    now: () => new Date(),
   }),
 }));
 

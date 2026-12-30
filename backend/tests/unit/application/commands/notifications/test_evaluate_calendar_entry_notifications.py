@@ -342,7 +342,7 @@ async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
 
 @pytest.mark.asyncio
 @freeze_time("2026-02-01 10:00:00")
-async def test_calendar_entry_kiosk_alarm_emits_event_without_persisting() -> None:
+async def test_calendar_entry_alarm_rings_as_one_of_the_days_own() -> None:
     now = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
     entry = _build_entry(now)
     rules = [
@@ -377,20 +377,28 @@ async def test_calendar_entry_kiosk_alarm_emits_event_without_persisting() -> No
 
     await handler.handle(CalendarEntryNotificationCommand())
 
-    assert uow.added
-    updated_day = uow.added[0]
-    assert updated_day.alarms == []
-
-    events = updated_day.collect_events()
-    assert len(events) == 1
-    event = events[0]
-    assert isinstance(event, AlarmTriggeredEvent)
-    assert event.alarm_type == value_objects.AlarmType.KIOSK
-    assert event.alarm_name == "Calendar reminder: Team Sync"
+    [alarm] = day.alarms
+    assert alarm.name == "Calendar reminder: Team Sync"
+    assert alarm.type == value_objects.AlarmType.KIOSK
+    assert alarm.status == value_objects.AlarmStatus.TRIGGERED
+    assert alarm.datetime == now
+    [event] = [
+        event
+        for event in uow.added[0].collect_events()
+        if isinstance(event, AlarmTriggeredEvent)
+    ]
 
     expected_alarm_id = uuid5(
         NAMESPACE_DNS,
         f"{entry.id}:{entry.starts_at.isoformat()}:0:"
         f"{value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM.value}",
     )
-    assert event.alarm_id == expected_alarm_id
+    assert event.alarm_id == alarm.id == expected_alarm_id
+
+    # Dealt with, and still within the minute.
+    day.update_alarm_status(alarm.id, value_objects.AlarmStatus.CANCELLED)
+    await handler.handle(CalendarEntryNotificationCommand())
+
+    assert [alarm.status for alarm in day.alarms] == [
+        value_objects.AlarmStatus.CANCELLED
+    ]

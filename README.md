@@ -113,7 +113,7 @@ While changing the code, use `make serve-dev` and `make serve-frontend-dev`. Bot
 themselves.
 
 To back Lykke up, stop it and copy `~/.lykke`. `DATA_DIR` in `backend/.env` puts it somewhere
-else.
+else. Keep the copy private: `keys.json` in it decrypts your brain dumps.
 
 ### Your password and Google Calendar
 
@@ -152,6 +152,12 @@ make check-frontend    # types, imports, lint and tests
 make test              # only the backend's tests
 make install           # after pulling changes
 ```
+
+### Smoke tests
+
+An agent can act out whole days in the real app, such as an alarm that is snoozed and rings
+again, on a clock that it controls. Ask your agent to "run the smoke tests". How that works
+and how to add one is in [the skill](.claude/skills/smoke-test/SKILL.md).
 
 ## Contributing
 

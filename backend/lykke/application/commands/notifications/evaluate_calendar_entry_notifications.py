@@ -28,12 +28,8 @@ from lykke.application.repositories import (
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
 from lykke.application.utils.filters import filter_upcoming_calendar_entries
-from lykke.core.utils.dates import (
-    get_current_date,
-    get_current_datetime,
-    get_tomorrows_date,
-    resolve_timezone,
-)
+from lykke.core.exceptions import NotFoundError
+from lykke.core.utils.dates import get_current_datetime, resolve_timezone
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -41,7 +37,6 @@ from lykke.domain.entities import (
     DayEntity,
     PushNotificationEntity,
 )
-from lykke.domain.events.day_events import AlarmTriggeredEvent
 
 EVALUATION_WINDOW = timedelta(minutes=1)
 
@@ -81,7 +76,7 @@ class CalendarEntryNotificationHandler(
 
         max_minutes = max(rule.minutes_before for rule in rules)
         look_ahead = timedelta(minutes=max_minutes) + EVALUATION_WINDOW
-        entries = await self._load_calendar_entries()
+        entries = await self._load_calendar_entries(look_ahead)
         upcoming = filter_upcoming_calendar_entries(entries, look_ahead)
         now = get_current_datetime()
         logger.debug(
@@ -91,11 +86,16 @@ class CalendarEntryNotificationHandler(
         for entry in upcoming:
             await self._maybe_send_for_entry(entry, rules, now)
 
-    async def _load_calendar_entries(self) -> list[CalendarEntryEntity]:
-        timezone = self.settings.timezone
-        dates = {get_current_date(timezone), get_tomorrows_date(timezone)}
+    async def _load_calendar_entries(
+        self, look_ahead: timedelta
+    ) -> list[CalendarEntryEntity]:
+        """Get what's on every day from today until as far ahead as rules go."""
+        day_clock = self.settings.day_clock
+        today = day_clock.today()
+        last_day = day_clock.date_of(get_current_datetime() + look_ahead)
         entries: list[CalendarEntryEntity] = []
-        for day_date in dates:
+        for days in range((last_day - today).days + 1):
+            day_date = today + timedelta(days=days)
             entries.extend(
                 await self.calendar_entry_ro_repo.search(
                     value_objects.CalendarEntryQuery(date=day_date)
@@ -115,6 +115,11 @@ class CalendarEntryNotificationHandler(
             logger.debug(
                 f"Skipping calendar entry `{entry.name}` due to attendance_status={entry.attendance_status}"
             )
+            return
+
+        # Those would go off around midnight.
+        if entry.is_all_day(self.settings.day_clock):
+            logger.debug(f"Skipping calendar entry `{entry.name}`; it takes all day")
             return
 
         for rule in rules:
@@ -141,7 +146,7 @@ class CalendarEntryNotificationHandler(
             await self._send_push(entry, rule, scheduled_for, triggered_by)
             return
         if rule.channel == value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM:
-            await self._send_kiosk_alarm(entry, rule, scheduled_for, triggered_by)
+            await self._ring_alarm(entry, rule, scheduled_for)
 
     async def _send_push(
         self,
@@ -204,6 +209,7 @@ class CalendarEntryNotificationHandler(
         content_str = json.dumps(filtered_content)
         async with self.new_uow() as uow:
             notification = PushNotificationEntity(
+                date=self.settings.day_clock.today(),
                 push_subscription_ids=[],
                 content=content_str,
                 status="skipped",
@@ -215,41 +221,41 @@ class CalendarEntryNotificationHandler(
             )
             await uow.create(notification)
 
-    async def _send_kiosk_alarm(
+    async def _ring_alarm(
         self,
         entry: CalendarEntryEntity,
         rule: value_objects.CalendarEntryNotificationRule,
         scheduled_for: datetime,
-        triggered_by: str,
     ) -> None:
-        timezone = resolve_timezone(self.settings.timezone)
-        local_dt = scheduled_for.astimezone(timezone)
+        """Ring an alarm on every device where Lykke is open."""
         alarm_id = uuid5(
             NAMESPACE_DNS,
             f"{entry.id}:{entry.starts_at.isoformat()}:{rule.minutes_before}:{rule.channel.value}",
         )
-
-        day_id = DayEntity.id_from_date(local_dt.date())
+        day_id = DayEntity.id_from_date(self.settings.day_clock.date_of(scheduled_for))
         try:
             day = await self.day_ro_repo.get(day_id)
-        except Exception:  # pylint: disable=broad-except
-            logger.debug(f"Skipping kiosk alarm; day not found for {local_dt.date()}")
+        except NotFoundError:
+            logger.debug(f"Skipping alarm; day {day_id} not found")
             return
 
         if any(alarm.id == alarm_id for alarm in day.alarms):
             return
 
-        day.add_event(
-            AlarmTriggeredEvent(
-                day_id=day_id,
-                date=local_dt.date(),
-                alarm_id=alarm_id,
-                alarm_name=f"Calendar reminder: {entry.name}",
-                alarm_time=local_dt.time(),
-                alarm_type=value_objects.AlarmType.KIOSK,
-                alarm_url="",
+        # As one of the day's own alarms, it can be snoozed and cancelled like the others,
+        # and a device that opens the app a bit later still sees it.
+        day.add_alarm(
+            value_objects.Alarm(
+                id=alarm_id,
+                name=f"Calendar reminder: {entry.name}",
+                time=scheduled_for.astimezone(
+                    resolve_timezone(self.settings.timezone)
+                ).time(),
+                datetime=scheduled_for,
+                type=value_objects.AlarmType.KIOSK,
             )
         )
+        day.update_alarm_status(alarm_id, value_objects.AlarmStatus.TRIGGERED)
         async with self.new_uow() as uow:
             uow.add(day)
 

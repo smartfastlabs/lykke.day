@@ -54,7 +54,7 @@ import {
   type DomainEventEnvelope,
   type WsClient,
 } from "@/utils/wsClient";
-import { getDateString } from "@/utils/dates";
+import { useDayClock } from "@/providers/dayClock";
 
 interface StreamingDataContextValue {
   // The main data - provides loading/error states
@@ -221,6 +221,8 @@ export function StreamingDataProvider(props: ParentProps) {
   >(null);
   const [debugEvents, setDebugEvents] = createSignal<StreamingDebugEvent[]>([]);
 
+  const dayClock = useDayClock();
+
   let debugEventSeq = 0;
 
   const routines = createMemo(() => {
@@ -237,7 +239,7 @@ export function StreamingDataProvider(props: ParentProps) {
     string | null
   >(null);
   const [lastSeenLocalDate, setLastSeenLocalDate] = createSignal(
-    getDateString(new Date()),
+    dayClock().today(),
   );
 
   type BrainDumpWithOptionalId = Omit<BrainDump, "id"> & {
@@ -396,7 +398,7 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const forceReconnectForNewDay = (reason: string) => {
-    const localDate = getDateString(new Date());
+    const localDate = dayClock().today();
     const contextDate = dayContextStore.data?.day?.date ?? null;
 
     // Avoid reconnect loops if the backend keeps sending an unexpected day date.
@@ -425,7 +427,7 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const maybeHandleDayRollover = (reason: string) => {
-    const localDate = getDateString(new Date());
+    const localDate = dayClock().today();
     const contextDate = dayContextStore.data?.day?.date;
     const lastSeen = lastSeenLocalDate();
 
@@ -497,7 +499,7 @@ export function StreamingDataProvider(props: ParentProps) {
 
       // Fall back to combining the day date with the alarm time (local time).
       if (dayDate && alarm.time) {
-        const d = new Date(`${dayDate}T${alarm.time}`);
+        const d = dayClock().at(dayDate, alarm.time);
         const t = d.getTime();
         return Number.isFinite(t) ? t : null;
       }
@@ -984,12 +986,14 @@ export function StreamingDataProvider(props: ParentProps) {
     routineDefinitionId: string,
     action: TaskActionPayload,
   ): Promise<void> => {
-    // Optimistic update: update all tasks with this routine_definition_id
+    // Optimistic update: update what's left to do in this routine
     const previousTasks = tasks();
     const snoozedUntil =
       action.type === "SNOOZE" ? action.data?.snoozed_until : undefined;
     const updatedTasks = previousTasks.map((t: Task) =>
-      t.routine_definition_id === routineDefinitionId
+      t.routine_definition_id === routineDefinitionId &&
+      t.status !== "COMPLETE" &&
+      t.status !== "PUNT"
         ? {
             ...t,
             status: action.type as TaskStatus,
@@ -1047,8 +1051,11 @@ export function StreamingDataProvider(props: ParentProps) {
     });
   };
 
+  // The page only shows alarms that still matter, but the day keeps all of them.
+  const allAlarms = (): Alarm[] => dayContextStore.data?.day?.alarms ?? [];
+
   const updateAlarmLocally = (updatedAlarm: Alarm) => {
-    const next = (alarms() ?? []).map((existing) =>
+    const next = allAlarms().map((existing) =>
       isSameAlarm(existing, updatedAlarm) ? updatedAlarm : existing,
     );
     updateAlarmsLocally(next);
@@ -1127,7 +1134,7 @@ export function StreamingDataProvider(props: ParentProps) {
       alarm_type: payload.alarmType,
       url: payload.url,
     });
-    const existing = alarms() ?? [];
+    const existing = allAlarms();
     if (existing.some((alarm) => isSameAlarm(alarm, created))) {
       updateAlarmLocally(created);
       return;
@@ -1143,7 +1150,7 @@ export function StreamingDataProvider(props: ParentProps) {
     if (!alarm.id) {
       throw new Error("Alarm id is missing");
     }
-    const previousAlarms = alarms();
+    const previousAlarms = allAlarms();
     const optimisticAlarm: Alarm = {
       ...alarm,
       status,
@@ -1176,7 +1183,7 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const removeAlarm = async (alarm: Alarm): Promise<void> => {
-    const previousAlarms = alarms();
+    const previousAlarms = allAlarms();
     const updatedAlarms = previousAlarms.filter(
       (existing) => !isSameAlarm(existing, alarm),
     );
@@ -1201,7 +1208,9 @@ export function StreamingDataProvider(props: ParentProps) {
 
   const addBrainDump = async (text: string): Promise<void> => {
     const item = await brainDumpAPI.addItem(text);
-    updateBrainDumpsLocally([...(brainDumps() ?? []), item]);
+    // The live update may have been faster.
+    const others = brainDumps().filter((existing) => existing.id !== item.id);
+    updateBrainDumpsLocally([...others, item]);
   };
 
   const updateBrainDumpStatus = async (
@@ -1219,7 +1228,7 @@ export function StreamingDataProvider(props: ParentProps) {
 
     try {
       const updatedItem = await brainDumpAPI.updateItemStatus(item.id, status);
-      const nextItems = previousItems.map((existing) =>
+      const nextItems = brainDumps().map((existing) =>
         existing.id === updatedItem.id ? updatedItem : existing,
       );
       updateBrainDumpsLocally(nextItems);
@@ -1236,7 +1245,7 @@ export function StreamingDataProvider(props: ParentProps) {
 
     try {
       const removedItem = await brainDumpAPI.removeItem(itemId);
-      const nextItems = previousItems.filter(
+      const nextItems = brainDumps().filter(
         (item) => item.id !== removedItem.id,
       );
       updateBrainDumpsLocally(nextItems);

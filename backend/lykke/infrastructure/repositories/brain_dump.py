@@ -9,6 +9,7 @@ from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import BrainDumpEntity, DayEntity
 from lykke.infrastructure.database.tables import brain_dumps_tbl
+from lykke.infrastructure.gateways.settings_files import KeysFile
 from lykke.infrastructure.repositories.base.utils import (
     ensure_datetimes_utc,
     filter_init_false_fields,
@@ -32,7 +33,7 @@ class BrainDumpRepository(
             "date": item.date,
             "day_id": item.day_id
             or DayEntity.id_from_date(item.date),
-            "text": encrypt_text(item.text),
+            "text": encrypt_text(item.text, KeysFile().get().brain_dump_key),
             "status": item.status.value,
             "type": item.type.value,
             "llm_run_result": dataclass_to_json_dict(item.llm_run_result)
@@ -56,7 +57,7 @@ class BrainDumpRepository(
 
         text = data.get("text")
         if isinstance(text, str):
-            data["text"] = decrypt_text(text)
+            data["text"] = decrypt_text(text, KeysFile().get().brain_dump_key)
 
         llm_run_result = data.get("llm_run_result")
         if isinstance(llm_run_result, dict):

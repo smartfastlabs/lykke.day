@@ -68,6 +68,12 @@ def _relative_duration_label(delta_seconds: float) -> str:
     return f"in {label}" if is_future else f"{label} ago"
 
 
+def _today(context: dict[str, Any], current_time: datetime) -> date:
+    """Get which day it is, which late at night isn't the date on the calendar."""
+    today: date = context.get("today") or current_time.date()
+    return today
+
+
 @pass_context
 def fmt_date(context: dict[str, Any], value: Any) -> str:
     current_time = context.get("current_time")
@@ -77,7 +83,7 @@ def fmt_date(context: dict[str, Any], value: Any) -> str:
     if isinstance(value, datetime) and current_time.tzinfo and value.tzinfo:
         value = value.astimezone(current_time.tzinfo)
         target_date = value.date()
-    delta_days = (target_date - current_time.date()).days
+    delta_days = (target_date - _today(context, current_time)).days
     label = _relative_days_label(delta_days)
     return f"{target_date.isoformat()} ({label})"
 
@@ -91,9 +97,9 @@ def fmt_date_no_today(context: dict[str, Any], value: Any) -> str:
     if isinstance(value, datetime) and current_time.tzinfo and value.tzinfo:
         value = value.astimezone(current_time.tzinfo)
         target_date = value.date()
-    if target_date == current_time.date():
+    if target_date == _today(context, current_time):
         return target_date.isoformat()
-    delta_days = (target_date - current_time.date()).days
+    delta_days = (target_date - _today(context, current_time)).days
     label = _relative_days_label(delta_days)
     return f"{target_date.isoformat()} ({label})"
 
@@ -111,7 +117,7 @@ def is_today(context: dict[str, Any], value: Any) -> bool:
         target_date = value
     else:
         return False
-    return bool(target_date == current_time.date())
+    return bool(target_date == _today(context, current_time))
 
 
 @pass_context

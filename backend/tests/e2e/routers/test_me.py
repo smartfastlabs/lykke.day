@@ -1,24 +1,27 @@
 """E2E tests for the /me endpoints."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
 
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities.day import DayEntity
 from lykke.infrastructure.repositories import (
     DayRepository,
     DayTemplateRepository,
+    RoutineRepository,
+    TaskRepository,
 )
 
 
 @pytest.mark.asyncio
-async def test_update_today_high_level_plan_persists(authenticated_client):
+async def test_update_day_basics_persists(authenticated_client):
     client = await authenticated_client()
 
     # Create today's day so reschedule can run
-    today = get_current_date()
+    today = DayClock().today()
     template_repo = DayTemplateRepository()
     template = await template_repo.search_one(
         value_objects.DayTemplateQuery(slug="default")
@@ -39,7 +42,11 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     }
     response = client.patch(
         f"/days/{day_id}",
-        json={"high_level_plan": payload},
+        json={
+            "high_level_plan": payload,
+            "starts_at": "2026-03-10T10:00:00Z",
+            "ends_at": "2026-03-11T06:00:00Z",
+        },
     )
 
     assert response.status_code == 200
@@ -56,6 +63,43 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     assert updated_day.high_level_plan.text == payload["text"]
     assert updated_day.high_level_plan.intentions == payload["intentions"]
     assert updated_day.status.value == "STARTED"
+    assert updated_day.starts_at == datetime(2026, 3, 10, 10, tzinfo=UTC)
+    assert updated_day.ends_at == datetime(2026, 3, 11, 6, tzinfo=UTC)
+
+
+@pytest.mark.asyncio
+async def test_rescheduling_a_day_keeps_one_of_every_routine(authenticated_client):
+    client = await authenticated_client()
+    task_definition = client.post(
+        "/task-definitions/create",
+        json={"name": "Stretch", "description": "", "type": "CHORE"},
+    ).json()
+    created = client.post(
+        "/routine-definitions/create",
+        json={
+            "name": "Morning",
+            "category": "HYGIENE",
+            "routine_definition_schedule": {"frequency": "DAILY"},
+            "tasks": [
+                {"task_definition_id": task_definition["id"], "name": "Stretch"},
+            ],
+        },
+    )
+    assert created.status_code == 201, created.json()
+    today = DayClock().today()
+    template = await DayTemplateRepository().search_one(
+        value_objects.DayTemplateQuery(slug="default")
+    )
+    await DayRepository().put(DayEntity.create_for_date(today, template=template))
+
+    for _ in range(2):
+        response = client.put("/days/today/reschedule")
+        assert response.status_code == 200
+
+    routines = await RoutineRepository().search(value_objects.RoutineQuery(date=today))
+    tasks = await TaskRepository().search(value_objects.TaskQuery(date=today))
+    assert [routine.name for routine in routines] == ["Morning"]
+    assert [task.name for task in tasks] == ["Stretch"]
 
 
 @pytest.mark.asyncio

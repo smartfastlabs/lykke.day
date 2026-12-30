@@ -1,4 +1,5 @@
 import { createSignal, For, type ParentProps } from "solid-js";
+import { createId } from "@/utils/ids";
 
 export type NotificationType = "error" | "success" | "warning" | "info";
 
@@ -26,7 +27,7 @@ export const globalNotifications = {
     options: NotificationOptions = {}
   ): string => {
     const { duration = 5000, persistent = false } = options;
-    const id = crypto.randomUUID();
+    const id = createId();
 
     const notification: Notification = {
       id,

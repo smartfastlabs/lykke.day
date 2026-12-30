@@ -11,6 +11,7 @@ from lykke.application.repositories import (
 )
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, TaskEntity
+from lykke.domain.services.timing_status import TimingStatusService
 
 
 @dataclass(frozen=True)
@@ -48,37 +49,45 @@ class RecordRoutineActionHandler(
             day_id = DayEntity.id_from_date(routine.date)
             day = await self.day_ro_repo.get(day_id)
 
-            tasks = await self.task_ro_repo.search(
+            all_tasks = await self.task_ro_repo.search(
                 value_objects.TaskQuery(
                     date=routine.date,
                     routine_definition_ids=[routine.routine_definition_id],
                 )
             )
 
-            # Only apply "punt" / "complete" to tasks that haven't already been
-            # punted or completed.
-            if command.action.type in (
-                value_objects.ActionType.PUNT,
-                value_objects.ActionType.COMPLETE,
-            ):
-                tasks = [
-                    task
-                    for task in tasks
-                    if task.status
-                    not in (
-                        value_objects.TaskStatus.PUNT,
-                        value_objects.TaskStatus.COMPLETE,
-                    )
-                ]
+            day_clock = self.settings.day_clock
+            now = day_clock.now()
+            previous_status = TimingStatusService.routine_status(
+                routine, all_tasks, now, day_clock=day_clock
+            )
+
+            # An action is about what's left to do, so what was punted or completed
+            # stays that way.
+            tasks = [
+                task
+                for task in all_tasks
+                if task.status
+                not in (
+                    value_objects.TaskStatus.PUNT,
+                    value_objects.TaskStatus.COMPLETE,
+                )
+            ]
 
             updated_tasks: list[TaskEntity] = []
             for task in tasks:
                 updated_task = day.record_task_action(task, command.action)
                 updated_tasks.append(updated_task)
 
-            uow.add(day)
-            for task in updated_tasks:
-                if task.has_events():
-                    uow.add(task)
+            routine.change_timing_status(
+                previous_status,
+                TimingStatusService.routine_status(
+                    routine, all_tasks, now, day_clock=day_clock
+                ),
+            )
+
+            for entity in (day, *updated_tasks, routine):
+                if entity.has_events():
+                    uow.add(entity)
 
             return updated_tasks

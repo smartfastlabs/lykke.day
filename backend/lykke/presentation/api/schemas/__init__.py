@@ -36,6 +36,7 @@ from .message import MessageSchema, SendMessageRequestSchema, SendMessageRespons
 from .pagination import PagedResponseSchema
 from .push_notification import PushNotificationSchema
 from .push_subscription import (
+    ApplicationServerKeySchema,
     PushSubscriptionCreateSchema,
     PushSubscriptionKeysSchema,
     PushSubscriptionSchema,
@@ -156,6 +157,7 @@ WebSocketSyncRequestSchema.model_rebuild()
 WebSocketSyncResponseSchema.model_rebuild()
 
 __all__ = [
+    "ApplicationServerKeySchema",
     "ActionSchema",
     "AdhocTaskCreateSchema",
     "AlarmPresetSchema",

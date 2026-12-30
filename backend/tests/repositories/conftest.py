@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest_asyncio
 
+from lykke.core.utils.dates import DayClock
 from lykke.domain.entities import (
     AuthTokenEntity,
     CalendarEntity,
@@ -61,7 +62,7 @@ async def test_calendar_entry(test_date, test_calendar):
         platform="testing",
         status="status",
         starts_at=starts_at,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
 
 

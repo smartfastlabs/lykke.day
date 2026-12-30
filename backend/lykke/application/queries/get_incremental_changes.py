@@ -17,6 +17,7 @@ from lykke.application.repositories import (
 )
 from lykke.domain import value_objects
 from lykke.domain.entities import (
+    BrainDumpEntity,
     CalendarEntryEntity,
     DayEntity,
     MessageEntity,
@@ -34,7 +35,12 @@ class EntityLoadResult:
 
     entity_type: str
     entity: Union[
-        TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity, MessageEntity
+        TaskEntity,
+        CalendarEntryEntity,
+        RoutineEntity,
+        DayEntity,
+        MessageEntity,
+        BrainDumpEntity,
     ]
     tasks: list[TaskEntity] | None = None  # Only set for entity_type == "routine"
 
@@ -85,8 +91,6 @@ class GetIncrementalChangesHandler(
         self,
         entity_type: str,
         entity_id: UUID,
-        *,
-        user_timezone: str | None = None,
     ) -> EntityLoadResult | None:
         """Load entity (and related data for routine) for incremental sync.
 
@@ -129,6 +133,10 @@ class GetIncrementalChangesHandler(
             if entity_type == "message":
                 message = await self.message_ro_repo.get(entity_id)
                 return EntityLoadResult(entity_type=entity_type, entity=message)
+
+            if entity_type == "brain_dump":
+                brain_dump = await self.brain_dump_ro_repo.get(entity_id)
+                return EntityLoadResult(entity_type=entity_type, entity=brain_dump)
 
             return None
         except Exception:

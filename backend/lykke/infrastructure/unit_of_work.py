@@ -7,15 +7,14 @@ from contextvars import Token
 from dataclasses import replace
 from datetime import UTC, date as dt_date, datetime
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypeVar, cast
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from loguru import logger
 
 from lykke.application.background import collect_commands
 from lykke.application.events import send_domain_events
 from lykke.core.exceptions import BadRequestError
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.domain_event_serialization import serialize_domain_event
-from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.core.utils.strings import entity_type_from_class_name
 from lykke.domain.entities import (
     AuthTokenEntity,
@@ -178,7 +177,7 @@ class SqlAlchemyUnitOfWork:
         # PubSub gateway for broadcasting domain events
         self._pubsub_gateway = pubsub_gateway
         # Set when committing
-        self._user_timezone: str | None = None
+        self._day_clock = DayClock()
         # Internal read-write repositories (not exposed to commands)
         self._auth_token_rw_repo: AuthTokenRepositoryReadWriteProtocol | None = None
         self._brain_dump_rw_repo: BrainDumpRepositoryReadWriteProtocol | None = None
@@ -589,8 +588,7 @@ class SqlAlchemyUnitOfWork:
         Note: Events are not collected here - they remain on entities
         to be collected after processing.
         """
-        self._user_timezone = SettingsFile().get().timezone
-        user_timezone = self._user_timezone
+        self._day_clock = SettingsFile().get().day_clock
 
         for entity in self._added_entities:
             repo = self._get_repository_for_entity(entity)
@@ -605,12 +603,9 @@ class SqlAlchemyUnitOfWork:
                     f"Entity {type(entity).__name__} ({entity.id}) added to UoW without domain events"
                 )
 
-            # Check for EntityCreatedEvent, EntityDeletedEvent, EntityUpdatedEvent
+            # Check for EntityCreatedEvent, EntityDeletedEvent
             has_created_event = any(isinstance(e, EntityCreatedEvent) for e in events)
             has_deleted_event = any(isinstance(e, EntityDeletedEvent) for e in events)
-            update_event = next(
-                (e for e in events if isinstance(e, EntityUpdatedEvent)), None
-            )
 
             # Put events back so they can be collected later for dispatching
             for event in events:
@@ -623,9 +618,9 @@ class SqlAlchemyUnitOfWork:
                     if event_timestamp is not None:
                         occurred_at = event_timestamp
                 if isinstance(entity, CalendarEntryEntity):
-                    entity.user_timezone = user_timezone
+                    entity.day_clock = self._day_clock
                 entity_date = _extract_entity_date(
-                    entity, occurred_at, user_timezone=user_timezone
+                    entity, occurred_at, self._day_clock
                 )
                 change_type: Literal["created", "updated", "deleted"]
                 if has_deleted_event:
@@ -634,10 +629,6 @@ class SqlAlchemyUnitOfWork:
                     change_type = "created"
                 else:
                     change_type = "updated"
-                entity_patch = None
-                if change_type == "updated" and update_event is not None:
-                    patch = _build_update_patch(update_event.update_object)
-                    entity_patch = patch if patch else None
                 self._pending_entity_changes.append(
                     {
                         "change_type": change_type,
@@ -647,7 +638,6 @@ class SqlAlchemyUnitOfWork:
                         "entity_id": str(entity.id),
                         "entity_date": entity_date.isoformat(),
                         "occurred_at": occurred_at.isoformat(),
-                        "entity_patch": entity_patch,
                     }
                 )
 
@@ -683,7 +673,7 @@ class SqlAlchemyUnitOfWork:
                     ):
                         occurred_at = getattr(event, "occurred_at", datetime.now(UTC))
                         entity_date = _extract_entity_date(
-                            entity, occurred_at, user_timezone=self._user_timezone
+                            entity, occurred_at, self._day_clock
                         )
                         event_entity_id = (
                             event.entity_id
@@ -798,80 +788,49 @@ class SqlAlchemyUnitOfWork:
 def _extract_entity_date(
     entity: BaseEntityObject,
     occurred_at: datetime,
-    *,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> dt_date:
     """Extract the user-facing date from an entity.
 
     For entities with date fields (like TaskEntity with scheduled_date),
-    use that date directly. For entities with datetime fields (like
-    CalendarEntryEntity with starts_at), convert to user timezone.
-    Otherwise, convert occurred_at to user timezone.
+    use that date directly. Otherwise, use the day the event occurred on.
 
     Args:
         entity: The entity to extract date from
         occurred_at: The datetime when the event occurred (UTC)
+        day_clock: What tells which day a moment belongs to
 
     Returns:
-        The date in the user's timezone
+        The date for the user
     """
     # For TaskEntity, use scheduled_date directly (already user-facing date)
     if isinstance(entity, TaskEntity):
         return entity.scheduled_date
 
-    # For CalendarEntryEntity, convert starts_at to user timezone
     if isinstance(entity, CalendarEntryEntity):
-        timezone_name = user_timezone or entity.timezone
-        try:
-            tz = ZoneInfo(timezone_name) if timezone_name else UTC
-        except ZoneInfoNotFoundError, ValueError:
-            tz = UTC
-        return entity.starts_at.astimezone(tz).date()
+        return entity.date_by(day_clock)
 
     # For entities with a date attribute, use it directly
     entity_date = getattr(entity, "date", None)
     if isinstance(entity_date, dt_date):
         return entity_date
 
-    # For other entities, convert occurred_at to user timezone
-    try:
-        tz = ZoneInfo(user_timezone) if user_timezone else UTC
-    except ZoneInfoNotFoundError, ValueError:
-        # Fallback to UTC if timezone is invalid
-        return occurred_at.date()
-    return occurred_at.astimezone(tz).date()
+    return day_clock.date_of(occurred_at)
 
 
 def _should_emit_entity_change(entity: BaseEntityObject) -> bool:
     """Return True if entity should emit change stream events."""
     return isinstance(
         entity,
-        (TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity, MessageEntity),
+        (
+            BrainDumpEntity,
+            CalendarEntryEntity,
+            DayEntity,
+            MessageEntity,
+            RoutineEntity,
+            TaskEntity,
+        ),
     )
-
-
-def _escape_json_pointer(token: str) -> str:
-    return token.replace("~", "~0").replace("/", "~1")
-
-
-def _build_update_patch(update_object: Any) -> list[dict[str, Any]]:
-    """Build a JSON Patch list from a domain update object."""
-    update_dict = dataclass_to_json_dict(update_object)
-    if not isinstance(update_dict, dict):
-        return []
-
-    patch: list[dict[str, Any]] = []
-    for key, value in update_dict.items():
-        if value is None:
-            continue
-        patch.append(
-            {
-                "op": "replace",
-                "path": f"/{_escape_json_pointer(key)}",
-                "value": value,
-            }
-        )
-    return patch
 
 
 class SqlAlchemyUnitOfWorkFactory:

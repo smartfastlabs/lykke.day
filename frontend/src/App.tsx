@@ -268,14 +268,12 @@ export default function App() {
                 <Route path="/tomorrow" component={TomorrowLayout}>
                   <Route path="/" component={TomorrowPreviewView} />
                   <Route path="/routines" component={TomorrowRoutinesView} />
-                </Route>
-                <Route path="/tommorrow" component={TomorrowLayout}>
-                  <Route
-                    path="/"
-                    component={() => <Navigate href="/me/tomorrow" />}
-                  />
                   <Route path="/edit" component={TomorrowEditPage} />
                 </Route>
+                <Route
+                  path="/tommorrow"
+                  component={() => <Navigate href="/me/tomorrow" />}
+                />
                 <Route
                   path="/tomorrow/add-reminder"
                   component={TomorrowAddReminderPage}

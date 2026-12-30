@@ -8,6 +8,7 @@ from lykke.application.repositories import (
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
 from lykke.domain.entities import PushSubscriptionEntity
+from lykke.domain.events.push_subscription_events import PushSubscriptionUpdatedEvent
 from lykke.domain.value_objects import PushSubscriptionUpdateObject
 
 
@@ -38,21 +39,11 @@ class UpdatePushSubscriptionHandler(
             The updated push subscription entity.
         """
         async with self.new_uow() as uow:
-            # Get the existing push subscription
             subscription = await self.push_subscription_ro_repo.get(
                 command.subscription_id
             )
-
-            # Update fields if provided
-            if command.update_data.device_name is not None:
-                subscription = PushSubscriptionEntity(
-                    id=subscription.id,
-                    device_name=command.update_data.device_name,
-                    endpoint=subscription.endpoint,
-                    p256dh=subscription.p256dh,
-                    auth=subscription.auth,
-                    created_at=subscription.created_at,
+            return uow.add(
+                subscription.apply_update(
+                    command.update_data, PushSubscriptionUpdatedEvent
                 )
-
-            # Add to UoW for saving
-            return uow.add(subscription)
+            )

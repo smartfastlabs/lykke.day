@@ -1,18 +1,29 @@
 """Work that starts after a commit, with a new day or after a restart."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 
 from lykke.application.background import run_after_commit
-from lykke.application.commands.day import StartNewDayCommand, StartNewDayHandler
+from lykke.application.commands.day import (
+    ScheduleDayCommand,
+    ScheduleDayHandler,
+    StartNewDayCommand,
+    StartNewDayHandler,
+)
 from lykke.application.queries import (
     GetUnfinishedWorkHandler,
     GetUnfinishedWorkQuery,
 )
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
-from lykke.domain.entities import BrainDumpEntity, MessageEntity
+from lykke.domain.entities import (
+    BrainDumpEntity,
+    DayEntity,
+    MessageEntity,
+    RoutineDefinitionEntity,
+    TaskEntity,
+)
 
 
 @pytest.mark.asyncio
@@ -51,14 +62,73 @@ async def test_a_new_day_is_announced_even_if_it_was_already_scheduled(
             assert names.count("NewDayEvent") == 1
 
     [day] = await day_repo.all()
-    assert day.date == get_current_date()
+    assert day.date == DayClock().today()
+
+
+@pytest.mark.asyncio
+async def test_a_new_day_takes_over_what_was_snoozed_until_then(
+    handlers, setup_day_templates, day_repo, task_repo, routine_definition_repo
+) -> None:
+    await setup_day_templates
+    clock = DayClock()
+    yesterday, today = clock.today() - timedelta(days=1), clock.today()
+    tonight = clock.at(yesterday, time(1))
+    this_morning = clock.at(today, time(6, 30))
+    await handlers.create(ScheduleDayHandler).handle(ScheduleDayCommand(date=yesterday))
+    day = await day_repo.get(DayEntity.id_from_date(yesterday))
+    day.alarms = [
+        value_objects.Alarm(
+            name=name,
+            time=time(6),
+            datetime=clock.at(yesterday, time(6)),
+            status=value_objects.AlarmStatus.SNOOZED,
+            snoozed_until=snoozed_until,
+        )
+        for name, snoozed_until in (("Early", this_morning), ("Missed", tonight))
+    ]
+    await day_repo.put(day)
+    routine = await routine_definition_repo.put(
+        RoutineDefinitionEntity(
+            name="Not today",
+            category=value_objects.TaskCategory.HOUSE,
+            routine_definition_schedule=value_objects.RecurrenceSchedule(
+                frequency=value_objects.TaskFrequency.ONCE
+            ),
+        )
+    )
+    for name, snoozed_until, routine_definition_id in (
+        ("Call mom", this_morning, None),
+        ("Missed", tonight, None),
+        ("From a routine", this_morning, routine.id),
+    ):
+        await task_repo.put(
+            TaskEntity(
+                scheduled_date=yesterday,
+                name=name,
+                status=value_objects.TaskStatus.SNOOZE,
+                type=value_objects.TaskType.REMINDER,
+                category=value_objects.TaskCategory.PLANNING,
+                frequency=value_objects.TaskFrequency.ONCE,
+                snoozed_until=snoozed_until,
+                routine_definition_id=routine_definition_id,
+            )
+        )
+
+    for _ in range(2):
+        await handlers.create(StartNewDayHandler).handle(StartNewDayCommand())
+
+    [alarm] = (await day_repo.get(DayEntity.id_from_date(today))).alarms
+    assert (alarm.name, alarm.status) == ("Early", value_objects.AlarmStatus.SNOOZED)
+    assert alarm.snoozed_until == this_morning
+    [task] = await task_repo.search(value_objects.TaskQuery(date=today))
+    assert (task.name, task.snoozed_until) == ("Call mom", this_morning)
 
 
 @pytest.mark.asyncio
 async def test_finds_messages_and_brain_dumps_that_were_cut_short(
     handlers, message_repo, brain_dump_repo
 ) -> None:
-    today = get_current_date()
+    today = DayClock().today()
 
     def message(role: str, **fields) -> MessageEntity:
         return MessageEntity(

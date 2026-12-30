@@ -6,7 +6,7 @@ from uuid import UUID
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import RoutineDefinitionRepositoryReadOnlyProtocol
 from lykke.domain.entities import RoutineDefinitionEntity
-from lykke.domain.value_objects import RoutineDefinitionTask
+from lykke.domain.value_objects import RoutineDefinitionTaskUpdateObject
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class UpdateRoutineDefinitionTaskCommand(Command):
 
     routine_definition_id: UUID
     routine_definition_task_id: UUID
-    routine_definition_task: RoutineDefinitionTask
+    update_data: RoutineDefinitionTaskUpdateObject
 
 
 class UpdateRoutineDefinitionTaskHandler(
@@ -41,6 +41,6 @@ class UpdateRoutineDefinitionTaskHandler(
                 command.routine_definition_id
             )
             updated_routine_definition = routine_definition.update_task(
-                command.routine_definition_task
+                command.routine_definition_task_id, command.update_data
             )
             return uow.add(updated_routine_definition)

@@ -22,6 +22,14 @@ def test_fmt_date_relative_labels(value: date, expected: str) -> None:
     assert result == expected
 
 
+def test_fmt_date_late_at_night_follows_the_day() -> None:
+    context = {
+        "current_time": datetime(2026, 2, 3, 1, 0, tzinfo=UTC),
+        "today": date(2026, 2, 2),
+    }
+    assert fmt_date(context, date(2026, 2, 2)) == "2026-02-02 (today)"
+
+
 def test_fmt_date_without_current_time() -> None:
     result = fmt_date({}, date(2026, 2, 2))
     assert result == "2026-02-02"

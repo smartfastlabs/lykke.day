@@ -2443,6 +2443,10 @@ export interface components {
             status?: components["schemas"]["DayStatus"] | null;
             /** Scheduled At */
             scheduled_at?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /** Tags */
             tags?: components["schemas"]["DayTag"][] | null;
             /** Template Id */
@@ -3339,6 +3343,11 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
             /**
+             * Day Starts At
+             * Format: time
+             */
+            day_starts_at: string;
+            /**
              * Base Personality Slug
              * @default default
              */
@@ -3365,6 +3374,8 @@ export interface components {
             llm_provider?: components["schemas"]["LLMProvider"] | null;
             /** Timezone */
             timezone?: string | null;
+            /** Day Starts At */
+            day_starts_at?: string | null;
             /** Base Personality Slug */
             base_personality_slug?: string | null;
             /** Llm Personality Amendments */

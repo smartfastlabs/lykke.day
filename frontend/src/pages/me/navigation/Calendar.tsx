@@ -1,5 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { Component, For } from "solid-js";
+import { useDayClock } from "@/providers/dayClock";
+import type { DayClock } from "@/utils/dates";
 
 interface DayItem {
   label: string;
@@ -8,9 +10,9 @@ interface DayItem {
   isToday: boolean;
 }
 
-function getNextSevenDays(): DayItem[] {
+function getNextDays(clock: DayClock): DayItem[] {
   const days: DayItem[] = [];
-  const today = new Date();
+  const today = clock.at(clock.today(), "12:00");
 
   for (let i = 0; i < 20; i++) {
     const date = new Date(today);
@@ -29,7 +31,7 @@ function getNextSevenDays(): DayItem[] {
 
 const CalendarPage: Component = () => {
   const navigate = useNavigate();
-  const days = getNextSevenDays();
+  const days = getNextDays(useDayClock()());
 
   function onClick(_item: DayItem) {
     navigate("/me/today");

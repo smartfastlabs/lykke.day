@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 from lykke.application.background import run_after_commit
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.core.utils.dates import get_current_date
 from lykke.domain import value_objects
 from lykke.domain.entities import MessageEntity
 from lykke.domain.events.ai_chat_events import MessageReceivedEvent
@@ -32,7 +31,7 @@ class ReceiveChatMessageHandler(
                 type=value_objects.MessageType.CHAT_INBOUND,
                 content=command.content,
                 triggered_by="chat",
-                date=get_current_date(self.settings.timezone),
+                date=self.settings.day_clock.today(),
             )
             message.create()
             message.add_event(

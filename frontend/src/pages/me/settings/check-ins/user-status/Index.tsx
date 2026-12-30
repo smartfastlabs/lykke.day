@@ -1,6 +1,6 @@
 import {
   Component,
-  For,
+  Index,
   Show,
   createEffect,
   createResource,
@@ -368,7 +368,7 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
         </div>
 
         <div class="space-y-3">
-          <For each={statusSignals()}>
+          <Index each={statusSignals()}>
             {(signal, index) => (
               <div class="rounded-md border border-gray-200 p-3 bg-gray-50/40">
                 <div class="grid grid-cols-1 md:grid-cols-[180px_160px_1fr_1fr_120px_auto] gap-3 items-start">
@@ -378,9 +378,9 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                     </label>
                     <input
                       type="text"
-                      value={signal.name}
+                      value={signal().name}
                       onInput={(event) =>
-                        updateStatusSignal(index(), "name", event.currentTarget.value)
+                        updateStatusSignal(index, "name", event.currentTarget.value)
                       }
                       placeholder="e.g. Anxiety"
                       disabled={isSaving() || config.loading}
@@ -393,9 +393,9 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                     </label>
                     <input
                       type="text"
-                      value={signal.slug}
+                      value={signal().slug}
                       onInput={(event) =>
-                        updateStatusSignal(index(), "slug", event.currentTarget.value)
+                        updateStatusSignal(index, "slug", event.currentTarget.value)
                       }
                       placeholder="e.g. anxiety"
                       disabled={isSaving() || config.loading}
@@ -408,10 +408,10 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                     </label>
                     <input
                       type="text"
-                      value={signal.description}
+                      value={signal().description}
                       onInput={(event) =>
                         updateStatusSignal(
-                          index(),
+                          index,
                           "description",
                           event.currentTarget.value,
                         )
@@ -427,10 +427,10 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                     </label>
                     <input
                       type="text"
-                      value={signal.goal_text}
+                      value={signal().goal_text}
                       onInput={(event) =>
                         updateStatusSignal(
-                          index(),
+                          index,
                           "goal_text",
                           event.currentTarget.value,
                         )
@@ -447,14 +447,14 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                     <input
                       type="number"
                       step="any"
-                      value={signal.goal_value}
-                      onInput={(event) =>
-                        updateStatusSignal(
-                          index(),
-                          "goal_value",
-                          event.currentTarget.value,
-                        )
-                      }
+                      value={signal().goal_value}
+                      onInput={(event) => {
+                        // It says "3" when it shows "3.". Writing that back would remove
+                        // the point.
+                        const { value } = event.currentTarget;
+                        if (value === signal().goal_value) return;
+                        updateStatusSignal(index, "goal_value", value);
+                      }}
                       placeholder="0-100"
                       disabled={isSaving() || config.loading}
                       class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
@@ -463,7 +463,7 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                   <div class="pt-6">
                     <button
                       type="button"
-                      onClick={() => removeStatusSignal(index())}
+                      onClick={() => removeStatusSignal(index)}
                       disabled={
                         isSaving() || config.loading || statusSignals().length <= 1
                       }
@@ -475,7 +475,7 @@ const UserStatusUseCaseCheckInConfigPage: Component = () => {
                 </div>
               </div>
             )}
-          </For>
+          </Index>
         </div>
       </div>
 

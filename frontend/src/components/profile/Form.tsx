@@ -35,6 +35,9 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
   const [timezone, setTimezone] = createSignal(
     props.initialData.timezone ?? ""
   );
+  const [dayStartsAt, setDayStartsAt] = createSignal(
+    props.initialData.day_starts_at.slice(0, 5)
+  );
   const [templateDefaults, setTemplateDefaults] = createSignal<string[]>(
     Array.from(
       { length: 7 },
@@ -65,6 +68,7 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
     name: name().trim() || null,
     template_defaults: templateDefaults().map((value) => value.trim() || "default"),
     timezone: timezone().trim() || null,
+    day_starts_at: dayStartsAt(),
   });
 
   createEffect(() => {
@@ -110,6 +114,24 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
             />
           </div>
 
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-neutral-600" for="profile-day-starts-at">
+              A new day starts at
+            </label>
+            <Input
+              id="profile-day-starts-at"
+              type="time"
+              placeholder="A new day starts at"
+              value={dayStartsAt}
+              onChange={setDayStartsAt}
+              max="12:00"
+              required
+            />
+            <p class="text-xs text-stone-500">
+              Before this time it's still the day before, so staying up late
+              doesn't start a new day.
+            </p>
+          </div>
         </div>
       </div>
 

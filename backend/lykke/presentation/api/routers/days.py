@@ -32,7 +32,7 @@ from lykke.application.queries import (
 )
 from lykke.application.queries.auth import GetDeviceHandler
 from lykke.core.exceptions import NotFoundError
-from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
+from lykke.core.utils.dates import DayClock, ensure_utc
 from lykke.core.utils.domain_event_serialization import (
     deserialize_domain_event,
     serialize_domain_event,
@@ -84,6 +84,7 @@ from .dependencies.services import (
     get_day_context_part_handlers,
     get_pubsub_gateway,
 )
+from .utils import get_cleared_fields
 
 router = APIRouter()
 
@@ -117,9 +118,9 @@ async def reschedule_today(
     ],
 ) -> DayContextSchema:
     """Reschedule today by cleaning up and recreating all tasks."""
-    today = get_current_date(settings.timezone)
+    today = settings.day_clock.today()
     context = await handler.handle(RescheduleDayCommand(date=today))
-    return map_day_context_to_schema(context, user_timezone=settings.timezone)
+    return map_day_context_to_schema(context, day_clock=settings.day_clock)
 
 
 @router.patch("/{day_id}", response_model=DaySchema)
@@ -135,6 +136,8 @@ async def update_day(
     update_object = DayUpdateObject(
         status=update_data.status,
         scheduled_at=update_data.scheduled_at,
+        starts_at=ensure_utc(update_data.starts_at),
+        ends_at=ensure_utc(update_data.ends_at),
         tags=update_data.tags,
         template_id=update_data.template_id,
         high_level_plan=(
@@ -146,6 +149,7 @@ async def update_day(
             if update_data.high_level_plan
             else None
         ),
+        cleared=get_cleared_fields(update_data, DayUpdateObject),
     )
     updated = await handler.handle(
         UpdateDayCommand(day_id=day_id, update_data=update_object)
@@ -248,9 +252,9 @@ def _build_partial_context(
     brain_dumps: list[BrainDumpEntity] | None = None,
     push_notifications: list[PushNotificationEntity] | None = None,
     messages: list[MessageEntity] | None = None,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> DayContextPartialSchema:
-    current_time = get_current_datetime_in_timezone(user_timezone)
+    current_time = day_clock.now()
 
     if part_key == "day":
         if day is None:
@@ -262,7 +266,7 @@ def _build_partial_context(
         return DayContextPartialSchema(
             tasks=[
                 map_task_to_schema(
-                    task, current_time=current_time, user_timezone=user_timezone
+                    task, current_time=current_time, day_clock=day_clock
                 )
                 for task in (tasks or [])
             ],
@@ -270,7 +274,7 @@ def _build_partial_context(
     if part_key == "calendar_entries":
         return DayContextPartialSchema(
             calendar_entries=[
-                map_calendar_entry_to_schema(entry, user_timezone=user_timezone)
+                map_calendar_entry_to_schema(entry, day_clock=day_clock)
                 for entry in (calendar_entries or [])
             ],
         )
@@ -281,7 +285,7 @@ def _build_partial_context(
                     routine,
                     tasks=list(tasks) if tasks is not None else None,
                     current_time=current_time,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 )
                 for routine in (routines or [])
             ],
@@ -325,7 +329,7 @@ async def _load_day_context_part(
     *,
     part_key: DayContextPartKey,
     date_value: date,
-    user_timezone: str | None,
+    day_clock: DayClock,
     part_handlers: DayContextPartHandlers,
     context_cache: value_objects.DayContext | None,
     day_entity: DayEntity,
@@ -338,7 +342,7 @@ async def _load_day_context_part(
                     part_key=part_key,
                     day=context_cache.day,
                     brain_dumps=context_cache.brain_dumps,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -348,7 +352,7 @@ async def _load_day_context_part(
                 _build_partial_context(
                     part_key=part_key,
                     tasks=tasks_cache,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -357,7 +361,7 @@ async def _load_day_context_part(
                 _build_partial_context(
                     part_key=part_key,
                     calendar_entries=context_cache.calendar_entries,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -367,7 +371,7 @@ async def _load_day_context_part(
                     part_key=part_key,
                     routines=context_cache.routines,
                     tasks=tasks_cache or list(context_cache.tasks),
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -376,7 +380,7 @@ async def _load_day_context_part(
                 _build_partial_context(
                     part_key=part_key,
                     brain_dumps=context_cache.brain_dumps,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -385,7 +389,7 @@ async def _load_day_context_part(
                 _build_partial_context(
                     part_key=part_key,
                     push_notifications=context_cache.push_notifications,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -394,7 +398,7 @@ async def _load_day_context_part(
                 _build_partial_context(
                     part_key=part_key,
                     messages=context_cache.messages,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 ),
                 tasks_cache,
             )
@@ -404,7 +408,7 @@ async def _load_day_context_part(
             _build_partial_context(
                 part_key=part_key,
                 day=day_entity,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -416,7 +420,7 @@ async def _load_day_context_part(
             _build_partial_context(
                 part_key=part_key,
                 tasks=tasks_cache,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -428,7 +432,7 @@ async def _load_day_context_part(
             _build_partial_context(
                 part_key=part_key,
                 calendar_entries=calendar_entries,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -445,7 +449,7 @@ async def _load_day_context_part(
                 part_key=part_key,
                 routines=routines,
                 tasks=tasks_cache,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -457,7 +461,7 @@ async def _load_day_context_part(
             _build_partial_context(
                 part_key=part_key,
                 brain_dumps=brain_dumps,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -469,7 +473,7 @@ async def _load_day_context_part(
             _build_partial_context(
                 part_key=part_key,
                 push_notifications=push_notifications,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -481,7 +485,7 @@ async def _load_day_context_part(
             _build_partial_context(
                 part_key=part_key,
                 messages=messages,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             ),
             tasks_cache,
         )
@@ -496,7 +500,7 @@ async def _send_day_context_parts(
     schedule_day_handler: ScheduleDayHandler,
     pubsub_gateway: PubSubGatewayProtocol,
     date_value: date,
-    user_timezone: str | None,
+    day_clock: DayClock,
     parts: list[DayContextPartKey],
 ) -> str | None:
     if not parts:
@@ -521,7 +525,7 @@ async def _send_day_context_parts(
         partial_context, tasks_cache = await _load_day_context_part(
             part_key=part_key,
             date_value=date_value,
-            user_timezone=user_timezone,
+            day_clock=day_clock,
             part_handlers=part_handlers,
             context_cache=context_cache,
             day_entity=day_entity,
@@ -586,8 +590,8 @@ async def days_context_websocket(
         ack = WebSocketConnectionAckSchema()
         await send_ws_message(websocket, ack.model_dump(mode="json"))
 
-        user_timezone = day_context_handler.settings.timezone
-        today_date = get_current_date(user_timezone)
+        day_clock = day_context_handler.settings.day_clock
+        today_date = day_clock.today()
         date_state = {"value": today_date}
         subscription_state: dict[str, set[str]] = {"topics": set()}
         stream_state: dict[str, str] = {"last_id": "0-0"}
@@ -607,7 +611,7 @@ async def days_context_websocket(
                     schedule_day_handler,
                     pubsub_gateway,
                     date_state,
-                    user_timezone,
+                    day_clock,
                     subscription_state,
                     stream_state,
                 )
@@ -621,7 +625,7 @@ async def days_context_websocket(
                     schedule_day_handler,
                     pubsub_gateway,
                     date_state,
-                    user_timezone,
+                    day_clock,
                     subscription_state,
                     stream_state,
                 )
@@ -632,7 +636,7 @@ async def days_context_websocket(
                     pubsub_gateway,
                     incremental_changes_handler_ws,
                     date_state,
-                    user_timezone,
+                    day_clock,
                     stream_state,
                 )
             )
@@ -688,7 +692,7 @@ async def _handle_client_messages(
     schedule_day_handler: ScheduleDayHandler,
     pubsub_gateway: PubSubGatewayProtocol,
     date_state: dict[str, date],
-    user_timezone: str | None,
+    day_clock: DayClock,
     subscription_state: dict[str, set[str]],
     stream_state: dict[str, str],
 ) -> None:
@@ -758,7 +762,7 @@ async def _handle_client_messages(
                     schedule_day_handler=schedule_day_handler,
                     pubsub_gateway=pubsub_gateway,
                     date_value=date_state["value"],
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                     parts=parts,
                 )
                 if last_stream_id:
@@ -794,7 +798,7 @@ async def _handle_client_messages(
                             schedule_day_handler=schedule_day_handler,
                             pubsub_gateway=pubsub_gateway,
                             date_value=date_state["value"],
-                            user_timezone=user_timezone,
+                            day_clock=day_clock,
                             parts=parts,
                         )
                         if last_stream_id:
@@ -809,7 +813,7 @@ async def _handle_client_messages(
                         pubsub_gateway=pubsub_gateway,
                         get_incremental_changes_handler=get_incremental_changes_handler,
                         date_value=date_state["value"],
-                        user_timezone=user_timezone,
+                        day_clock=day_clock,
                         since_stream_id=since_stream_id,
                     )
                     if last_stream_id:
@@ -848,7 +852,7 @@ async def _handle_client_messages(
                         schedule_day_handler=schedule_day_handler,
                         pubsub_gateway=pubsub_gateway,
                         date_value=date_state["value"],
-                        user_timezone=user_timezone,
+                        day_clock=day_clock,
                         parts=parts,
                     )
                     if last_stream_id:
@@ -878,7 +882,7 @@ async def _handle_client_messages(
                         schedule_day_handler=schedule_day_handler,
                         pubsub_gateway=pubsub_gateway,
                         date_value=date_state["value"],
-                        user_timezone=user_timezone,
+                        day_clock=day_clock,
                         parts=parts,
                     )
                     if last_stream_id:
@@ -918,7 +922,7 @@ async def _handle_realtime_domain_events(
     schedule_day_handler: ScheduleDayHandler,
     pubsub_gateway: PubSubGatewayProtocol,
     date_state: dict[str, date],
-    user_timezone: str | None,
+    day_clock: DayClock,
     subscription_state: dict[str, set[str]],
     stream_state: dict[str, str],
 ) -> None:
@@ -948,7 +952,7 @@ async def _handle_realtime_domain_events(
                         schedule_day_handler=schedule_day_handler,
                         pubsub_gateway=pubsub_gateway,
                         date_value=next_date,
-                        user_timezone=user_timezone,
+                        day_clock=day_clock,
                         parts=list(DAY_CONTEXT_PART_ORDER),
                     )
                     if last_stream_id:
@@ -974,7 +978,7 @@ async def _read_change_stream_since(
     pubsub_gateway: PubSubGatewayProtocol,
     get_incremental_changes_handler: GetIncrementalChangesHandler,
     date_value: date,
-    user_timezone: str | None,
+    day_clock: DayClock,
     since_stream_id: str,
 ) -> tuple[list[EntityChangeSchema], str | None, str | None]:
     """Read change stream entries since a stream id."""
@@ -993,19 +997,11 @@ async def _read_change_stream_since(
         for stream_id, payload in entries:
             current_id = stream_id
             last_stream_id = stream_id
-            entity_date = payload.get("entity_date")
-            if isinstance(entity_date, str):
-                try:
-                    parsed_date = date.fromisoformat(entity_date)
-                except ValueError:
-                    parsed_date = None
-                if parsed_date is not None and parsed_date != date_value:
-                    continue
-
             change = await _build_change_from_stream_payload(
                 payload=payload,
+                date_value=date_value,
                 get_incremental_changes_handler=get_incremental_changes_handler,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             )
             if change is None:
                 continue
@@ -1020,23 +1016,23 @@ async def _read_change_stream_since(
 
 
 def _entity_load_result_to_data(
-    result: EntityLoadResult, user_timezone: str | None
+    result: EntityLoadResult, day_clock: DayClock
 ) -> dict[str, Any]:
     """Convert application EntityLoadResult to wire-format dict via presentation mappers."""
     if result.entity_type == "task":
         return map_task_to_schema(
-            cast(TaskEntity, result.entity), user_timezone=user_timezone
+            cast(TaskEntity, result.entity), day_clock=day_clock
         ).model_dump(mode="json")
     if result.entity_type == "calendarentry":
         return map_calendar_entry_to_schema(
             cast(CalendarEntryEntity, result.entity),
-            user_timezone=user_timezone,
+            day_clock=day_clock,
         ).model_dump(mode="json")
     if result.entity_type == "routine":
         return map_routine_to_schema(
             cast(RoutineEntity, result.entity),
             tasks=result.tasks or [],
-            user_timezone=user_timezone,
+            day_clock=day_clock,
         ).model_dump(mode="json")
     if result.entity_type == "day":
         return map_day_to_schema(cast(DayEntity, result.entity)).model_dump(mode="json")
@@ -1044,6 +1040,10 @@ def _entity_load_result_to_data(
         return map_message_to_schema(cast(MessageEntity, result.entity)).model_dump(
             mode="json"
         )
+    if result.entity_type == "brain_dump":
+        return map_brain_dump_to_schema(
+            cast(BrainDumpEntity, result.entity)
+        ).model_dump(mode="json")
     return {}
 
 
@@ -1051,8 +1051,10 @@ async def _build_change_from_stream_payload(
     *,
     payload: dict[str, Any],
     get_incremental_changes_handler: GetIncrementalChangesHandler,
-    user_timezone: str | None,
+    date_value: date,
+    day_clock: DayClock,
 ) -> EntityChangeSchema | None:
+    """Describe a change for an app that shows `date_value`, if it matters there."""
     change_type = payload.get("change_type")
     entity_type = payload.get("entity_type")
     entity_id = payload.get("entity_id")
@@ -1065,20 +1067,26 @@ async def _build_change_from_stream_payload(
     except ValueError:
         return None
 
-    entity_patch = payload.get("entity_patch")
-    if not isinstance(entity_patch, list) or len(entity_patch) == 0:
-        entity_patch = None
+    if payload.get("entity_date") != date_value.isoformat():
+        if change_type == "created":
+            return None
+        # It may just have moved away from this day.
+        return EntityChangeSchema(
+            change_type="deleted",
+            entity_type=entity_type,
+            entity_id=entity_uuid,
+            entity_data=None,
+        )
 
     entity_data: dict[str, Any] | None = None
-    if change_type in ("created", "updated") and entity_patch is None:
+    if change_type in ("created", "updated"):
         try:
             result = await get_incremental_changes_handler.load_entity_for_sync(
                 entity_type,
                 entity_uuid,
-                user_timezone=user_timezone,
             )
             if result is not None:
-                entity_data = _entity_load_result_to_data(result, user_timezone)
+                entity_data = _entity_load_result_to_data(result, day_clock)
         except Exception as e:
             logger.error(
                 f"Failed to load entity data for {entity_type} {entity_uuid}: {e}"
@@ -1090,7 +1098,6 @@ async def _build_change_from_stream_payload(
         entity_type=entity_type,
         entity_id=entity_uuid,
         entity_data=entity_data,
-        entity_patch=entity_patch,
     )
 
 
@@ -1099,7 +1106,7 @@ async def _handle_change_stream_events(
     pubsub_gateway: PubSubGatewayProtocol,
     get_incremental_changes_handler: GetIncrementalChangesHandler,
     date_state: dict[str, date],
-    user_timezone: str | None,
+    day_clock: DayClock,
     stream_state: dict[str, str],
 ) -> None:
     """Handle real-time entity change stream events."""
@@ -1113,19 +1120,11 @@ async def _handle_change_stream_events(
 
             for stream_id, payload in entries:
                 stream_state["last_id"] = stream_id
-                entity_date = payload.get("entity_date")
-                if isinstance(entity_date, str):
-                    try:
-                        parsed_date = date.fromisoformat(entity_date)
-                    except ValueError:
-                        parsed_date = None
-                    if parsed_date is not None and parsed_date != date_state["value"]:
-                        continue
-
                 change = await _build_change_from_stream_payload(
                     payload=payload,
+                    date_value=date_state["value"],
                     get_incremental_changes_handler=get_incremental_changes_handler,
-                    user_timezone=user_timezone,
+                    day_clock=day_clock,
                 )
                 if change is None:
                     continue

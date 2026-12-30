@@ -3,7 +3,7 @@
 import pytest
 
 from lykke.core.config import settings
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.infrastructure.repositories import UseCaseConfigRepository
 from tests.e2e.conftest import schedule_day
 
@@ -65,7 +65,7 @@ async def test_llm_preview_shows_what_would_be_sent(
 ) -> None:
     client = await authenticated_client()
     monkeypatch.setattr(settings, f"{provider.upper()}_API_KEY", "test-key")
-    await schedule_day(get_current_date())
+    await schedule_day(DayClock().today())
     saved = client.put("/settings", json={"llm_provider": provider})
     assert saved.status_code == 200
 

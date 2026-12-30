@@ -8,6 +8,7 @@ import { useAuth } from "@/providers/auth";
 import { settingsAPI } from "@/utils/api";
 import { globalNotifications } from "@/providers/notifications";
 import type { AlarmPreset, AlarmType } from "@/types/api";
+import { createId } from "@/utils/ids";
 
 const AlarmPresetsPage: Component = () => {
   const navigate = useNavigate();
@@ -24,7 +25,7 @@ const AlarmPresetsPage: Component = () => {
     const existing = current.alarm_presets ?? [];
     const normalized = existing.map((preset) => ({
       ...preset,
-      id: preset.id ?? crypto.randomUUID(),
+      id: preset.id ?? createId(),
     }));
     setPresets(reconcile(normalized));
   });
@@ -35,7 +36,7 @@ const AlarmPresetsPage: Component = () => {
 
   const addPreset = () => {
     setPresets(presets.length, {
-      id: crypto.randomUUID(),
+      id: createId(),
       name: "",
       time: "",
       type: "URL" as AlarmType,

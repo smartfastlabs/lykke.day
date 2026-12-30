@@ -34,7 +34,6 @@ from lykke.application.queries.get_llm_prompt_context import (
     GetLLMPromptContextQuery,
 )
 from lykke.application.repositories import MessageRepositoryReadOnlyProtocol
-from lykke.core.utils.dates import get_current_date
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.domain import value_objects
 from lykke.domain.entities import MessageEntity
@@ -117,7 +116,7 @@ class ProcessChatMessageHandler(
             content=body,
             meta={"in_reply_to_message_id": str(self._inbound_message.id)},
             triggered_by=self.name,
-            date=get_current_date(self.settings.timezone),
+            date=self.settings.day_clock.today(),
         )
         reply.create()
         reply.add_event(

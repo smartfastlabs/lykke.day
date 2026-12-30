@@ -3,7 +3,9 @@ import type { Accessor } from "solid-js";
 import { getCategoryIcon, getTypeIcon } from "@/utils/icons";
 import { TaskStatus, Task, TimeWindow } from "@/types/api";
 import { Icon } from "@/components/shared/Icon";
+import { useDayClock } from "@/providers/dayClock";
 import { useStreamingData } from "@/providers/streamingData";
+import type { DayClock } from "@/utils/dates";
 import { SwipeableItem } from "@/components/shared/SwipeableItem";
 import SnoozeActionModal from "@/components/shared/SnoozeActionModal";
 
@@ -234,34 +236,13 @@ const getSortableTime = (timeWindow: TimeWindow): string | null => {
   );
 };
 
-const parseDateTimeToTimestamp = (dateStr: string, timeStr: string): number => {
-  const [yearStr, monthStr, dayStr] = dateStr.split("-");
-  const [hourStr, minuteStr] = timeStr.split(":");
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-  const hour = Number(hourStr);
-  const minute = Number(minuteStr);
-
-  const date = new Date(year, month - 1, day, hour, minute);
-  const timestamp = date.getTime();
-  return Number.isNaN(timestamp) ? Number.POSITIVE_INFINITY : timestamp;
-};
-
-const getTaskSortTimestamp = (task: Task): number => {
-  const timeWindow = task.time_window;
-  if (!timeWindow) return Number.POSITIVE_INFINITY;
-
-  const timeStr = getSortableTime(timeWindow);
-  if (!timeStr) return Number.POSITIVE_INFINITY;
-
-  return parseDateTimeToTimestamp(task.scheduled_date, timeStr);
-};
-
-const sortTasks = (tasks: Task[]): Task[] => {
-  return [...tasks].sort(
-    (a, b) => getTaskSortTimestamp(a) - getTaskSortTimestamp(b)
-  );
+const sortTasks = (tasks: Task[], clock: DayClock): Task[] => {
+  const getTimestamp = (task: Task): number => {
+    const time = task.time_window && getSortableTime(task.time_window);
+    if (!time) return Number.POSITIVE_INFINITY;
+    return clock.at(task.scheduled_date, time).getTime();
+  };
+  return [...tasks].sort((a, b) => getTimestamp(a) - getTimestamp(b));
 };
 
 interface TaskListProps {
@@ -270,7 +251,8 @@ interface TaskListProps {
 }
 
 const TaskList: Component<TaskListProps> = (props) => {
-  const tasks = () => sortTasks(props.tasks() ?? []);
+  const dayClock = useDayClock();
+  const tasks = () => sortTasks(props.tasks() ?? [], dayClock());
   const interactive = () => props.interactive ?? true;
 
   return (

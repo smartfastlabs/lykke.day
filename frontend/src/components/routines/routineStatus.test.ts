@@ -29,6 +29,22 @@ describe("routine status pill logic", () => {
 
     expect(
       getRoutineCompletionState({
+        totalCount: 3,
+        completedCount: 1,
+        puntedCount: 2,
+      }),
+    ).toBe("complete");
+
+    expect(
+      getRoutineCompletionState({
+        totalCount: 3,
+        completedCount: 1,
+        puntedCount: 1,
+      }),
+    ).toBe("normal");
+
+    expect(
+      getRoutineCompletionState({
         totalCount: 0,
         completedCount: 0,
         puntedCount: 0,

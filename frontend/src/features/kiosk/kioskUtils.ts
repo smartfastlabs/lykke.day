@@ -1,4 +1,4 @@
-import type { Alarm, Event, Task } from "@/types/api";
+import type { Alarm, Task } from "@/types/api";
 import type { RoutineGroup } from "@/components/routines/RoutineGroupsList";
 
 export interface KioskItem {
@@ -142,12 +142,4 @@ export const getTaskTimeLabel = (task: Task): string | null => {
   }
 
   return null;
-};
-
-export const isAllDayEvent = (event: Event): boolean => {
-  const start = new Date(event.starts_at);
-  const end = event.ends_at ? new Date(event.ends_at) : null;
-  if (!end) return false;
-  const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-  return diffHours >= 23;
 };

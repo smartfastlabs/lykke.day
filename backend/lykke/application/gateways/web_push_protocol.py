@@ -9,6 +9,10 @@ from lykke.domain.entities import PushSubscriptionEntity
 class WebPushGatewayProtocol(Protocol):
     """Protocol defining the interface for web push notification gateways."""
 
+    def get_application_server_key(self) -> str:
+        """Get the public key that a browser needs to subscribe to notifications."""
+        ...
+
     async def send_notification(
         self,
         subscription: PushSubscriptionEntity,

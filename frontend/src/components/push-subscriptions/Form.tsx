@@ -54,7 +54,7 @@ const PushSubscriptionForm: Component<FormProps> = (props) => {
             type="text"
             value={deviceName}
             onChange={setDeviceName}
-            placeholder="e.g. Todd's iPhone"
+            placeholder="e.g. My iPhone"
           />
         </div>
       </div>

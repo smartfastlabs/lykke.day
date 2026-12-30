@@ -100,7 +100,7 @@ async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> Non
     assert result.platform == "lykke"
     assert result.status == "confirmed"
     assert result.frequency == value_objects.TaskFrequency.ONCE
-    assert result.user_timezone == "America/Los_Angeles"
+    assert result.day_clock.timezone == "America/Los_Angeles"
     assert isinstance(result.platform_id, str)
     assert len(result.platform_id) == 32  # uuid4 hex
 

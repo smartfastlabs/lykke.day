@@ -78,6 +78,13 @@ async function fetchJSON<T>(
     ...fetchOptions,
     headers: mergedHeaders,
     credentials: "include",
+  }).catch(() => {
+    // Without this, whatever was just done is undone without a word.
+    const message = "Can't reach Lykke. Try again in a moment.";
+    if (!suppressError) {
+      globalNotifications.addError(message);
+    }
+    throw new ApiRequestError(message, 0);
   });
 
   // Handle 401 Unauthorized
@@ -103,10 +110,9 @@ async function fetchJSON<T>(
     };
   }
 
-  const body = await response.json();
-
   if (!response.ok) {
-    const errorBody = body as ApiError;
+    // When the server itself fails, this isn't JSON.
+    const errorBody = (await response.json().catch(() => ({}))) as ApiError;
     const errorMessage = errorBody.detail || "Unknown error";
 
     if (!suppressError) {
@@ -116,6 +122,7 @@ async function fetchJSON<T>(
     throw new ApiRequestError(errorMessage, response.status, errorBody.detail);
   }
 
+  const body = await response.json();
   return {
     data: body as T,
     status: response.status,
@@ -341,37 +348,13 @@ export const checkInAPI = {
     scores?: Record<string, number>;
     checkin_at?: string;
   }): Promise<void> =>
-    fetchData<void>("/api/me/check-ins", {
+    fetchData<void>("/api/me/check-ins/", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 };
 
 export const brainDumpAPI = {
-  getToday: async (): Promise<BrainDump[]> => {
-    const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-      2,
-      "0",
-    )}-${String(now.getDate()).padStart(2, "0")}`;
-
-    const data = await fetchData<PaginatedResponse<BrainDump>>(
-      "/api/brain-dump/",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          limit: 1000,
-          offset: 0,
-          filters: {
-            date,
-            order_by: "created_at",
-            order_by_desc: true,
-          },
-        }),
-      },
-    );
-    return data.items;
-  },
   get: (id: string): Promise<BrainDump> =>
     fetchData<BrainDump>(`/api/brain-dump/${id}`),
   addItem: (text: string): Promise<BrainDump> => {
@@ -501,6 +484,23 @@ export const pushAPI = {
 
   get: (id: string): Promise<PushSubscription> =>
     fetchData<PushSubscription>(`/api/push/subscriptions/${id}`),
+
+  getApplicationServerKey: async (): Promise<string> => {
+    const { key } = await fetchData<{ key: string }>(
+      "/api/push/application-server-key/",
+    );
+    return key;
+  },
+
+  subscribe: (subscription: {
+    device_name: string;
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }): Promise<PushSubscription> =>
+    fetchData<PushSubscription>("/api/push/subscribe/", {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    }),
 
   update: (subscription: PushSubscription): Promise<PushSubscription> =>
     fetchData<PushSubscription>(`/api/push/subscriptions/${subscription.id}`, {
@@ -661,15 +661,6 @@ export const usecaseConfigAPI = {
     fetchData<UseCaseConfig | null>(
       `/api/usecase-configs/${encodeURIComponent(usecase)}`,
     ),
-
-  createOrUpdate: (payload: {
-    usecase: string;
-    config: Record<string, unknown>;
-  }): Promise<UseCaseConfig> =>
-    fetchData<UseCaseConfig>("/api/usecase-configs", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
 
   delete: (id: string): Promise<void> =>
     fetchData<void>(`/api/usecase-configs/${id}`, { method: "DELETE" }),
@@ -865,35 +856,6 @@ export const triggerAPI = {
 };
 
 export const notificationAPI = {
-  getToday: async (): Promise<PushNotification[]> => {
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setDate(startOfDay.getDate() + 1);
-    const startInclusive = new Date(startOfDay.getTime() - 1);
-
-    const data = await fetchData<PaginatedResponse<PushNotification>>(
-      "/api/push-notifications/",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          limit: 1000,
-          offset: 0,
-          filters: {
-            sent_after: startInclusive.toISOString(),
-            sent_before: endOfDay.toISOString(),
-            order_by: "sent_at",
-            order_by_desc: true,
-          },
-        }),
-      },
-    );
-    return data.items;
-  },
   get: (id: string): Promise<PushNotification> =>
     fetchData<PushNotification>(`/api/push-notifications/${id}`),
 };

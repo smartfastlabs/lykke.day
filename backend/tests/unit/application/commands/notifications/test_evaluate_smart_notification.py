@@ -13,13 +13,13 @@ from dobles import allow
 from lykke.application.commands.notifications import (
     SmartNotificationCommand,
     SmartNotificationHandler,
-    evaluate_smart_notification as smart_module,
 )
 from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
 from lykke.application.llm.prompt_rendering import render_context_prompt
 from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
 from lykke.core.config import settings
+from lykke.core.utils.dates import DayClock
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -239,7 +239,7 @@ async def test_smart_build_prompt_input_filters_far_future_items(
 
     # Now = 09:00 UTC, lookahead = 60 minutes
     now = datetime(2025, 11, 27, 9, 0, tzinfo=UTC)
-    monkeypatch.setattr(smart_module, "get_current_datetime_in_timezone", lambda _: now)
+    monkeypatch.setattr(DayClock, "now", lambda _: now)
 
     due_soon = TaskEntity(
         scheduled_date=day.date,
@@ -332,7 +332,7 @@ async def test_smart_build_prompt_input_includes_ongoing_event_availability_line
     day = DayEntity.create_for_date(dt_date(2025, 11, 27), template)
 
     now = datetime(2025, 11, 27, 9, 0, tzinfo=UTC)
-    monkeypatch.setattr(smart_module, "get_current_datetime_in_timezone", lambda _: now)
+    monkeypatch.setattr(DayClock, "now", lambda _: now)
 
     entry = CalendarEntryEntity(
         name="Flight UA 1743",
@@ -372,6 +372,7 @@ async def test_smart_build_prompt_input_includes_ongoing_event_availability_line
         usecase="notification",
         prompt_context=result.prompt_context,
         current_time=now,
+        day_clock=DayClock(),
         extra_template_vars={"tools_prompt": ""},
     )
     assert "# Availability right now" in rendered
@@ -390,7 +391,7 @@ async def test_smart_build_prompt_input_includes_no_window_tasks_near_end_of_day
     )
 
     now = ends_at - timedelta(hours=1)
-    monkeypatch.setattr(smart_module, "get_current_datetime_in_timezone", lambda _: now)
+    monkeypatch.setattr(DayClock, "now", lambda _: now)
 
     floating = TaskEntity(
         scheduled_date=day.date,

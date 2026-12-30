@@ -59,28 +59,25 @@ const PushSubscriptionsPage: Component = () => {
       // Get service worker registration
       const registration = await navigator.serviceWorker.ready;
 
-      // Subscribe to push notifications
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey:
-          "BNWaFxSOKFUzGfVP5DOYhDSS8Nf2W9ifg4_3pNsfEzDih5CfspqP7-Ncr_9jAuwkd8jaHZPHdc0zIqHE-IPDoF8",
-      });
+      // A subscription made with another install's key would be in the way.
+      const applicationServerKey = await pushAPI.getApplicationServerKey();
+      const options = { userVisibleOnly: true, applicationServerKey };
+      const subscription = await registration.pushManager
+        .subscribe(options)
+        .catch(async (err: unknown) => {
+          const existing = await registration.pushManager.getSubscription();
+          if (!existing) throw err;
+          await existing.unsubscribe();
+          return registration.pushManager.subscribe(options);
+        });
 
-      // Send subscription to backend
-      await fetch("/api/push/subscribe/", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      await pushAPI.subscribe({
+        device_name: deviceName().trim(),
+        endpoint: subscription.endpoint,
+        keys: {
+          p256dh: arrayBufferToBase64(subscription.getKey("p256dh")!),
+          auth: arrayBufferToBase64(subscription.getKey("auth")!),
         },
-        credentials: "include",
-        body: JSON.stringify({
-          device_name: deviceName().trim(),
-          endpoint: subscription.endpoint,
-          keys: {
-            p256dh: arrayBufferToBase64(subscription.getKey("p256dh")!),
-            auth: arrayBufferToBase64(subscription.getKey("auth")!),
-          },
-        }),
       });
 
       // Reset form and close modal

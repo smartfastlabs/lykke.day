@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from lykke.application.repositories import UseCaseConfigRepositoryReadOnlyProtocol
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.day_context_serialization import serialize_day_context
 from lykke.core.utils.templates import (
     render,
@@ -69,16 +70,20 @@ def render_context_prompt(
     usecase: str,
     prompt_context: value_objects.LLMPromptContext,
     current_time: datetime,
+    day_clock: DayClock,
     extra_template_vars: dict[str, Any],
 ) -> str:
     """Render the context prompt for a usecase."""
-    context_json = serialize_day_context(prompt_context, current_time=current_time)
+    context_json = serialize_day_context(
+        prompt_context, current_time=current_time, day_clock=day_clock
+    )
     return render_usecase(
         usecase,
         "context",
         context=prompt_context,
         context_json=context_json,
         current_time=current_time,
+        today=day_clock.date_of(current_time),
         **extra_template_vars,
     )
 

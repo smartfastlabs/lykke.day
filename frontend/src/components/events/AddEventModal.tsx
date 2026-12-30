@@ -2,8 +2,10 @@ import { Component, createEffect, createSignal } from "solid-js";
 import { Icon } from "@/components/shared/Icon";
 import ModalOverlay from "@/components/shared/ModalOverlay";
 import { faCalendarPlus } from "@fortawesome/free-solid-svg-icons";
+import { useDayClock } from "@/providers/dayClock";
 import type { Event as ApiEvent } from "@/types/api";
 import { calendarEntryAPI } from "@/utils/api";
+import { addDays, getWeekday } from "@/utils/dates";
 
 const EVENT_CATEGORIES: Array<NonNullable<ApiEvent["category"]>> = [
   "WORK",
@@ -21,50 +23,17 @@ const DURATION_PRESETS = [
   { label: "2 hr", minutes: 120 },
 ] as const;
 
-function toDateString(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function todayDateString(): string {
-  return toDateString(new Date());
-}
-
-function tomorrowDateString(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return toDateString(d);
-}
-
 // Week runs Sunday (0) to Saturday (6)
-function getThisWeekDates(): Date[] {
-  const today = new Date();
-  const day = today.getDay();
-  const start = new Date(today);
-  start.setDate(today.getDate() - day);
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    return d;
-  });
+function getWeekDates(today: string, weeksAhead: number): string[] {
+  const sunday = addDays(today, weeksAhead * 7 - getWeekday(today));
+  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
 }
 
-function getNextWeekDates(): Date[] {
-  const thisWeek = getThisWeekDates();
-  return thisWeek.map((d) => {
-    const next = new Date(d);
-    next.setDate(d.getDate() + 7);
-    return next;
-  });
-}
-
-function dayLabel(date: Date): string {
-  const today = todayDateString();
-  const tomorrow = tomorrowDateString();
-  const ds = toDateString(date);
-  if (ds === today) return "Today";
-  if (ds === tomorrow) return "Tomorrow";
+function dayLabel(date: string, today: string): string {
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
   const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  return names[date.getDay()];
+  return names[getWeekday(date)];
 }
 
 type AddEventModalProps = {
@@ -76,15 +45,18 @@ type AddEventModalProps = {
 
 type WeekMode = "this" | "next" | null;
 
-function weekModeForDate(dateStr: string): WeekMode {
-  const thisWeek = getThisWeekDates().map(toDateString);
-  const nextWeek = getNextWeekDates().map(toDateString);
-  if (thisWeek.includes(dateStr)) return "this";
-  if (nextWeek.includes(dateStr)) return "next";
-  return null;
-}
-
 export const AddEventModal: Component<AddEventModalProps> = (props) => {
+  const dayClock = useDayClock();
+  const today = () => dayClock().today();
+  const thisWeekDates = () =>
+    getWeekDates(today(), 0).filter((date) => date >= today());
+  const nextWeekDates = () => getWeekDates(today(), 1);
+  const weekModeForDate = (date: string): WeekMode => {
+    if (getWeekDates(today(), 0).includes(date)) return "this";
+    if (nextWeekDates().includes(date)) return "next";
+    return null;
+  };
+
   const [name, setName] = createSignal("");
   const [dateStr, setDateStr] = createSignal(props.defaultDate);
   const [weekMode, setWeekMode] = createSignal<WeekMode>(
@@ -98,12 +70,6 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
   const [isSubmitting, setIsSubmitting] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
 
-  const thisWeekDates = () =>
-    getThisWeekDates().filter(
-      (d) => toDateString(d) >= todayDateString(),
-    );
-  const nextWeekDates = () => getNextWeekDates();
-
   createEffect(() => {
     if (props.isOpen) {
       setDateStr(props.defaultDate);
@@ -114,15 +80,9 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
     }
   });
 
-  const startsAtISO = (): string => {
-    return new Date(`${dateStr()}T${startTimeStr()}`).toISOString();
-  };
-
-  const endsAtISO = (): string => {
-    const start = new Date(`${dateStr()}T${startTimeStr()}`);
-    const end = new Date(start.getTime() + durationMinutes() * 60 * 1000);
-    return end.toISOString();
-  };
+  const startsAt = (): Date => dayClock().at(dateStr(), startTimeStr());
+  const endsAt = (): Date =>
+    new Date(startsAt().getTime() + durationMinutes() * 60 * 1000);
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
@@ -136,8 +96,8 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
     try {
       await calendarEntryAPI.create({
         name: nameVal,
-        starts_at: startsAtISO(),
-        ends_at: endsAtISO(),
+        starts_at: startsAt().toISOString(),
+        ends_at: endsAt().toISOString(),
         category: category() || undefined,
       });
       props.onCreated();
@@ -196,7 +156,7 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
                 type="button"
                 onClick={() => {
                   setWeekMode("this");
-                  setDateStr(todayDateString());
+                  setDateStr(today());
                 }}
                 classList={{
                   "rounded-lg border px-3 py-1.5 text-sm font-medium transition shrink-0": true,
@@ -212,7 +172,7 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
                 type="button"
                 onClick={() => {
                   setWeekMode("next");
-                  setDateStr(toDateString(getNextWeekDates()[0]));
+                  setDateStr(nextWeekDates()[0]);
                 }}
                 classList={{
                   "rounded-lg border px-3 py-1.5 text-sm font-medium transition shrink-0": true,
@@ -237,8 +197,7 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
             </div>
             {weekMode() === "this" && (
               <div class="flex w-full gap-1.5 mt-1.5">
-                {thisWeekDates().map((d) => {
-                  const ds = toDateString(d);
+                {thisWeekDates().map((ds) => {
                   return (
                     <button
                       type="button"
@@ -251,7 +210,7 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
                           dateStr() !== ds,
                       }}
                     >
-                      {dayLabel(d)}
+                      {dayLabel(ds, today())}
                     </button>
                   );
                 })}
@@ -259,8 +218,7 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
             )}
             {weekMode() === "next" && (
               <div class="flex w-full gap-1.5 mt-1.5">
-                {nextWeekDates().map((d) => {
-                  const ds = toDateString(d);
+                {nextWeekDates().map((ds) => {
                   return (
                     <button
                       type="button"
@@ -273,7 +231,7 @@ export const AddEventModal: Component<AddEventModalProps> = (props) => {
                           dateStr() !== ds,
                       }}
                     >
-                      {dayLabel(d)}
+                      {dayLabel(ds, today())}
                     </button>
                   );
                 })}

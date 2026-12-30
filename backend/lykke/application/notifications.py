@@ -123,9 +123,14 @@ def format_calendar_entry_when(minutes_before: int) -> str:
     """Format the relative time string for reminders."""
     if minutes_before <= 0:
         return "now"
-    if minutes_before == 1:
-        return "in 1 minute"
-    return f"in {minutes_before} minutes"
+    hours, minutes = divmod(minutes_before, 60)
+    days, hours = divmod(hours, 24)
+    parts = [
+        f"{count} {unit}" if count == 1 else f"{count} {unit}s"
+        for count, unit in ((days, "day"), (hours, "hour"), (minutes, "minute"))
+        if count
+    ]
+    return f"in {' '.join(parts)}"
 
 
 _PUSH_TEMPLATES = [

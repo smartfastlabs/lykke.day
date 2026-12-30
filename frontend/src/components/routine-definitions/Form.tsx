@@ -14,6 +14,7 @@ import {
   SubmitButton,
   TextArea,
 } from "@/components/forms";
+import { getScheduleProblem } from "@/utils/schedules";
 import RoutineScheduleForm from "./RoutineScheduleForm";
 
 interface FormProps {
@@ -73,6 +74,8 @@ const RoutineForm: Component<FormProps> = (props) => {
     toInputTime(props.initialData?.time_window?.cutoff_time),
   );
 
+  const [scheduleError, setScheduleError] = createSignal("");
+
   const buildTimeWindow = (): TimeWindow | null => {
     const timeWindow: TimeWindow = {
       available_time: timeWindowAvailable()
@@ -100,6 +103,9 @@ const RoutineForm: Component<FormProps> = (props) => {
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
+    const problem = getScheduleProblem(routineDefinitionSchedule());
+    setScheduleError(problem ?? "");
+    if (problem) return;
     await props.onSubmit(buildRoutineDefinition());
   };
 
@@ -230,7 +236,7 @@ const RoutineForm: Component<FormProps> = (props) => {
         </div>
       </div>
 
-      <FormError error={props.error} />
+      <FormError error={scheduleError() || props.error} />
 
       <Show when={props.beforeSubmit}>{props.beforeSubmit}</Show>
 

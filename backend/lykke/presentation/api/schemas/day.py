@@ -35,6 +35,8 @@ class DayUpdateSchema(BaseSchema):
 
     status: DayStatus | None = None
     scheduled_at: datetime | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
     tags: list[DayTag] | None = None
     template_id: UUID | None = None
     alarms: list["AlarmSchema"] | None = None

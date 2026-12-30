@@ -2,9 +2,8 @@
 
 import asyncio
 from dataclasses import dataclass
-from datetime import UTC, date as dt_date, datetime, time as dt_time, timedelta
+from datetime import UTC, date as dt_date, datetime, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.queries.preview_day import PreviewDayHandler
@@ -19,6 +18,7 @@ from lykke.application.repositories import (
 )
 from lykke.application.unit_of_work import UnitOfWorkProtocol
 from lykke.core.exceptions import NotFoundError
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntryEntity,
@@ -53,70 +53,34 @@ class ScheduleDayHandler(
     routine_definition_ro_repo: RoutineDefinitionRepositoryReadOnlyProtocol
 
     @staticmethod
-    def _time_to_local_datetime(
-        date: dt_date,
-        time_value: dt_time,
-        *,
-        timezone: ZoneInfo,
-        template_start: dt_time | None,
-        template_crosses_midnight: bool,
-    ) -> datetime:
-        dt_value = datetime.combine(date, time_value, tzinfo=timezone)
-        if (
-            template_crosses_midnight
-            and template_start is not None
-            and time_value < template_start
-        ):
-            dt_value += timedelta(days=1)
-        return dt_value
-
-    @classmethod
     def _calculate_day_bounds(
-        cls,
         *,
         date: dt_date,
         template: DayTemplateEntity,
         tasks: list[TaskEntity],
         calendar_entries: list[CalendarEntryEntity],
-        timezone: ZoneInfo,
+        day_clock: DayClock,
     ) -> tuple[datetime | None, datetime | None]:
         buffer = timedelta(minutes=30)
 
         template_start = template.start_time
         template_end = template.end_time
-        template_crosses_midnight = bool(
-            template_start and template_end and template_end < template_start
-        )
 
         template_start_dt = (
-            cls._time_to_local_datetime(
-                date,
-                template_start,
-                timezone=timezone,
-                template_start=template_start,
-                template_crosses_midnight=template_crosses_midnight,
-            )
-            if template_start
-            else None
+            day_clock.at(date, template_start) if template_start else None
         )
-        template_end_dt = (
-            cls._time_to_local_datetime(
-                date,
-                template_end,
-                timezone=timezone,
-                template_start=template_start,
-                template_crosses_midnight=template_crosses_midnight,
-            )
-            if template_end
-            else None
-        )
+        template_end_dt = day_clock.at(date, template_end) if template_end else None
 
         if (
             template_start_dt is not None
             and template_end_dt is not None
             and template_end_dt < template_start_dt
         ):
-            template_end_dt += timedelta(days=1)
+            if template_start_dt.date() > date:
+                # From 00:00 to 23:00 means the whole date, and not the end of it.
+                template_start_dt -= timedelta(days=1)
+            else:
+                template_end_dt += timedelta(days=1)
 
         day_start_dt = template_start_dt
         day_end_dt = template_end_dt
@@ -148,21 +112,9 @@ class ScheduleDayHandler(
             end_dt = None
             start_time = time_window.start_time or time_window.available_time
             if start_time is not None:
-                start_dt = cls._time_to_local_datetime(
-                    date,
-                    start_time,
-                    timezone=timezone,
-                    template_start=template_start,
-                    template_crosses_midnight=template_crosses_midnight,
-                )
+                start_dt = day_clock.at(date, start_time)
             if time_window.end_time is not None:
-                end_dt = cls._time_to_local_datetime(
-                    date,
-                    time_window.end_time,
-                    timezone=timezone,
-                    template_start=template_start,
-                    template_crosses_midnight=template_crosses_midnight,
-                )
+                end_dt = day_clock.at(date, time_window.end_time)
 
             if start_dt is not None and end_dt is not None and end_dt < start_dt:
                 end_dt += timedelta(days=1)
@@ -173,13 +125,10 @@ class ScheduleDayHandler(
                 consider_end(start_dt)
 
         for entry in calendar_entries:
-            start_local = entry.starts_at.astimezone(timezone)
-            consider_start(start_local)
-            if entry.ends_at:
-                end_local = entry.ends_at.astimezone(timezone)
-                consider_end(end_local)
-            else:
-                consider_end(start_local)
+            if entry.is_all_day(day_clock):
+                continue
+            consider_start(entry.starts_at)
+            consider_end(entry.ends_at or entry.starts_at)
 
         start_utc = day_start_dt.astimezone(UTC) if day_start_dt else None
         end_utc = day_end_dt.astimezone(UTC) if day_end_dt else None
@@ -204,7 +153,6 @@ class ScheduleDayHandler(
         *,
         existing_day: DayEntity | None = None,
         force: bool = False,
-        cleanup_existing_tasks: bool = True,
     ) -> value_objects.DayContext:
         """Schedule a day using an existing unit of work.
 
@@ -213,7 +161,6 @@ class ScheduleDayHandler(
             command: The command containing the date and optional template ID
             existing_day: Existing day entity to update instead of creating a new one
             force: If True, bypass the early return for existing days
-            cleanup_existing_tasks: If True, delete tasks for the date before scheduling
         """
         day_id = DayEntity.id_from_date(command.date)
         if existing_day is None:
@@ -245,15 +192,11 @@ class ScheduleDayHandler(
                 except NotFoundError:
                     existing_day = None
 
-        if cleanup_existing_tasks:
-            # Delete existing tasks for this date (defensive cleanup)
-            await uow.bulk_delete_tasks(
-                value_objects.TaskQuery(date=command.date, is_adhoc=False)
-            )
-            # Delete existing routines for this date (defensive cleanup)
-            await uow.bulk_delete_routines(
-                value_objects.RoutineQuery(date=command.date)
-            )
+        # Delete what an earlier plan left behind. Tasks added by hand stay.
+        await uow.bulk_delete_tasks(
+            value_objects.TaskQuery(date=command.date, is_adhoc=False)
+        )
+        await uow.bulk_delete_routines(value_objects.RoutineQuery(date=command.date))
 
         # Get preview of what the day would look like
         preview_result = await self.preview_day_handler.preview_day(
@@ -267,41 +210,23 @@ class ScheduleDayHandler(
         # Re-fetch template to ensure it's in the current UoW context
         template = await self.day_template_ro_repo.get(preview_result.day.template.id)
 
-        timezone = ZoneInfo("UTC")
-        if self.settings.timezone:
-            try:
-                timezone = ZoneInfo(self.settings.timezone)
-            except (ZoneInfoNotFoundError, ValueError):
-                timezone = ZoneInfo("UTC")
-
+        day_clock = self.settings.day_clock
         starts_at, ends_at = self._calculate_day_bounds(
             date=command.date,
             template=template,
             tasks=preview_result.tasks,
             calendar_entries=preview_result.calendar_entries,
-            timezone=timezone,
-        )
-
-        template_start = template.start_time
-        template_end = template.end_time
-        template_crosses_midnight = bool(
-            template_start and template_end and template_end < template_start
+            day_clock=day_clock,
         )
 
         day_alarms: list[value_objects.Alarm] = []
         for alarm in template.alarms:
-            alarm_local_dt = self._time_to_local_datetime(
-                command.date,
-                alarm.time,
-                timezone=timezone,
-                template_start=template_start,
-                template_crosses_midnight=template_crosses_midnight,
-            )
+            alarm_at = day_clock.at(command.date, alarm.time)
             day_alarms.append(
                 value_objects.Alarm(
                     name=alarm.name,
                     time=alarm.time,
-                    datetime=alarm_local_dt.astimezone(UTC),
+                    datetime=alarm_at.astimezone(UTC),
                     type=alarm.type,
                     url=alarm.url,
                 )

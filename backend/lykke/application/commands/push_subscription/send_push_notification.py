@@ -142,6 +142,7 @@ class SendPushNotificationHandler(
                     await uow.delete(invalid)
             notification = PushNotificationEntity(
                 id=notification_id,
+                date=self.settings.day_clock.today(),
                 push_subscription_ids=all_subscription_ids,
                 content=content_str,
                 status=status,

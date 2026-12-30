@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date as dt_date, datetime, time, timedelta, tzinfo
+from datetime import date as dt_date, datetime, time, timedelta
 
-from lykke.core.utils.dates import ensure_utc, resolve_timezone
+from lykke.core.utils.dates import DayClock, ensure_utc
 from lykke.domain.entities import RoutineEntity, TaskEntity
 from lykke.domain.value_objects import (
     TaskStatus,
@@ -34,7 +34,7 @@ class TimingStatusService:
         task: TaskEntity,
         now: datetime,
         *,
-        timezone: str | None = None,
+        day_clock: DayClock,
         routine_time_window: TimeWindow | None = None,
         routine_snoozed_until: datetime | None = None,
         upcoming_window: timedelta = UPCOMING_WINDOW_TASK,
@@ -43,12 +43,11 @@ class TimingStatusService:
         if task.status in (TaskStatus.COMPLETE, TaskStatus.PUNT):
             return TimingStatusInfo(status=TimingStatus.HIDDEN)
 
-        tzinfo = TimingStatusService._resolve_tzinfo(now, timezone)
         window = TimingStatusService._build_effective_window(
             task_date=task.scheduled_date,
             task_time_window=task.time_window,
             routine_time_window=routine_time_window,
-            tzinfo=tzinfo,
+            day_clock=day_clock,
         )
 
         snoozed_until = TimingStatusService._resolve_snoozed_until(
@@ -69,7 +68,7 @@ class TimingStatusService:
         tasks: Iterable[TaskEntity],
         now: datetime,
         *,
-        timezone: str | None = None,
+        day_clock: DayClock,
         upcoming_window: timedelta = UPCOMING_WINDOW_ROUTINE,
     ) -> TimingStatusInfo:
         relevant_tasks = [
@@ -84,7 +83,7 @@ class TimingStatusService:
             TimingStatusService.task_status(
                 task,
                 now,
-                timezone=timezone,
+                day_clock=day_clock,
                 routine_time_window=routine.time_window,
                 routine_snoozed_until=routine.snoozed_until,
                 upcoming_window=upcoming_window,
@@ -127,14 +126,6 @@ class TimingStatusService:
         )
 
     @staticmethod
-    def _resolve_tzinfo(now: datetime, timezone: str | None) -> tzinfo:
-        if timezone is not None:
-            return resolve_timezone(timezone)
-        if now.tzinfo is not None:
-            return now.tzinfo
-        return UTC
-
-    @staticmethod
     def _resolve_snoozed_until(
         task_snoozed_until: datetime | None,
         routine_snoozed_until: datetime | None,
@@ -151,13 +142,13 @@ class TimingStatusService:
         task_date: dt_date,
         task_time_window: TimeWindow | None,
         routine_time_window: TimeWindow | None,
-        tzinfo: tzinfo,
+        day_clock: DayClock,
     ) -> EffectiveWindow | None:
         task_window = TimingStatusService._window_from_time_window(
-            task_time_window, task_date, tzinfo
+            task_time_window, task_date, day_clock
         )
         routine_window = TimingStatusService._window_from_time_window(
-            routine_time_window, task_date, tzinfo
+            routine_time_window, task_date, day_clock
         )
         if task_window is None and routine_window is None:
             return None
@@ -203,7 +194,7 @@ class TimingStatusService:
 
     @staticmethod
     def _window_from_time_window(
-        time_window: TimeWindow | None, task_date: dt_date, tzinfo: tzinfo
+        time_window: TimeWindow | None, task_date: dt_date, day_clock: DayClock
     ) -> EffectiveWindow | None:
         if time_window is None:
             return None
@@ -211,7 +202,7 @@ class TimingStatusService:
         def combine_time(value: time | None) -> datetime | None:
             if value is None:
                 return None
-            return datetime.combine(task_date, value, tzinfo=tzinfo)
+            return day_clock.at(task_date, value)
 
         availability_start_time: time | None = (
             time_window.available_time or time_window.start_time

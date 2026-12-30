@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import pytest_asyncio
 
+from lykke.core.utils.dates import DayClock
 from lykke.domain.entities import CalendarEntity, CalendarEntryEntity
 from lykke.domain.value_objects.query import CalendarEntryQuery
 from lykke.domain.value_objects.task import TaskFrequency
@@ -45,7 +46,7 @@ async def calendar_entry_repo(test_date, test_calendar):
         platform="testing",
         status="status",
         starts_at=starts_at_today,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await repo.put(calendar_entry_today)
 
@@ -64,7 +65,7 @@ async def calendar_entry_repo(test_date, test_calendar):
         platform="testing",
         status="status",
         starts_at=starts_at_next,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await repo.put(calendar_entry_next)
 

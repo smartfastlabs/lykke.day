@@ -1,9 +1,10 @@
 """Map RoutineDefinition API schemas to domain value objects."""
 
-from uuid import UUID
-
 from lykke.domain.entities import RoutineDefinitionEntity
-from lykke.domain.value_objects import RoutineDefinitionUpdateObject
+from lykke.domain.value_objects import (
+    RoutineDefinitionTaskUpdateObject,
+    RoutineDefinitionUpdateObject,
+)
 from lykke.domain.value_objects.routine_definition import (
     RecurrenceSchedule,
     RoutineDefinitionTask,
@@ -18,6 +19,8 @@ from lykke.presentation.api.schemas.routine_definition import (
     RoutineDefinitionUpdateSchema,
     TimeWindowSchema,
 )
+
+from .utils import get_cleared_fields
 
 
 def _schema_to_recurrence_schedule(
@@ -77,19 +80,15 @@ def task_create_schema_to_vo(s: RoutineDefinitionTaskCreateSchema) -> RoutineDef
     )
 
 
-def task_update_schema_to_partial_vo(
+def task_update_schema_to_update_object(
     s: RoutineDefinitionTaskUpdateSchema,
-    task_id: UUID,
-) -> RoutineDefinitionTask:
-    """Build partial RoutineDefinitionTask for update; task_definition_id is preserved by handler."""
-    task_schedule = _schema_to_recurrence_schedule(s.task_schedule)
-    time_window = _schema_to_time_window(s.time_window)
-    return RoutineDefinitionTask(
-        id=task_id,
-        task_definition_id=UUID("00000000-0000-0000-0000-000000000000"),
+) -> RoutineDefinitionTaskUpdateObject:
+    """Convert RoutineDefinitionTaskUpdateSchema to RoutineDefinitionTaskUpdateObject."""
+    return RoutineDefinitionTaskUpdateObject(
         name=s.name,
-        task_schedule=task_schedule,
-        time_window=time_window,
+        task_schedule=_schema_to_recurrence_schedule(s.task_schedule),
+        time_window=_schema_to_time_window(s.time_window),
+        cleared=get_cleared_fields(s, RoutineDefinitionTaskUpdateObject),
     )
 
 
@@ -127,4 +126,5 @@ def update_schema_to_update_object(
         description=data.description,
         time_window=time_window,
         tasks=tasks,
+        cleared=get_cleared_fields(data, RoutineDefinitionUpdateObject),
     )

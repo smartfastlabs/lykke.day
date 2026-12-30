@@ -73,18 +73,10 @@ class UpdateDayHandler(BaseCommandHandler[UpdateDayCommand, DayEntity]):
             if update_data.high_level_plan is not None:
                 day.high_level_plan = update_data.high_level_plan
 
-            has_updates = any(
-                field is not None
-                for field in (
-                    update_data.status,
-                    update_data.template_id,
-                    update_data.scheduled_at,
-                    update_data.starts_at,
-                    update_data.ends_at,
-                    update_data.tags,
-                    update_data.high_level_plan,
-                )
-            )
+            for name in update_data.cleared:
+                setattr(day, name, None)
+
+            has_updates = bool(update_data.changes())
             if has_updates and not day.has_events():
                 day.add_event(
                     DayUpdatedEvent(update_object=update_data)

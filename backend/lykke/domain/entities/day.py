@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date as dt_date, datetime, time as dt_time
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from lykke.core.exceptions import DomainError
+from lykke.core.utils.dates import DayClock, resolve_timezone
 from lykke.domain import value_objects
 from lykke.domain.entities.day_template import DayTemplateEntity  # noqa: TC001
 from lykke.domain.events.day_events import (
@@ -17,6 +18,7 @@ from lykke.domain.events.day_events import (
     DayCompletedEvent,
     DayScheduledEvent,
     DayUnscheduledEvent,
+    DayUpdatedEvent,
     NewDayEvent,
 )
 from lykke.domain.events.task_events import (
@@ -30,13 +32,11 @@ from lykke.domain.value_objects.update import DayUpdateObject
 from .base import BaseEntityObject
 
 if TYPE_CHECKING:
-    from lykke.domain.events.day_events import DayUpdatedEvent
-
     from .task import TaskEntity
 
 
 @dataclass(kw_only=True)
-class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
+class DayEntity(BaseEntityObject[DayUpdateObject, DayUpdatedEvent]):
     date: dt_date
     status: value_objects.DayStatus = value_objects.DayStatus.UNSCHEDULED
     scheduled_at: datetime | None = None
@@ -299,6 +299,48 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
         )
 
         return alarm
+
+    def take_over_snoozed_alarms(self, previous: DayEntity, since: datetime) -> None:
+        """Take over the alarms of the day before that ring during this day.
+
+        Args:
+            previous: The day the alarms were snoozed on
+            since: When this day starts
+        """
+        for alarm in previous.alarms:
+            if alarm.snoozed_until is not None and alarm.snoozed_until >= since:
+                self.add_alarm(alarm)
+                previous.update_alarm_status(
+                    alarm.id, value_objects.AlarmStatus.CANCELLED
+                )
+
+    def move_to_clock(self, before: DayClock, after: DayClock) -> DayEntity:
+        """Keep the times of this day the same on the wall, after settings changed.
+
+        Alarms that already rang or were snoozed keep their moment.
+        """
+        old_zone = resolve_timezone(before.timezone)
+        new_zone = resolve_timezone(after.timezone)
+
+        def move(moment: datetime | None) -> datetime | None:
+            if moment is None:
+                return None
+            return moment.astimezone(old_zone).replace(tzinfo=new_zone).astimezone(UTC)
+
+        alarms = [
+            replace(alarm, datetime=after.at(self.date, alarm.time).astimezone(UTC))
+            if alarm.status == value_objects.AlarmStatus.ACTIVE
+            else alarm
+            for alarm in self.alarms
+        ]
+        return self.apply_update(
+            DayUpdateObject(
+                alarms=alarms,
+                starts_at=move(self.starts_at),
+                ends_at=move(self.ends_at),
+            ),
+            DayUpdatedEvent,
+        )
 
     def remove_alarm(
         self,

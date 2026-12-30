@@ -16,6 +16,7 @@ import type { RoutineDefinition } from "@/types/api";
 import RoutineGroupsList, {
   buildRoutineGroups,
 } from "@/components/routines/RoutineGroupsList";
+import { getRoutineCompletionState } from "@/components/routines/routineStatus";
 
 export const TodaysRoutinesView: Component = () => {
   const { tasks, routines, sync } = useStreamingData();
@@ -38,14 +39,10 @@ export const TodaysRoutinesView: Component = () => {
   const stats = createMemo(() => {
     const groups = routineGroups();
     const completed = groups.filter(
-      (group) =>
-        group.totalCount > 0 && group.completedCount === group.totalCount,
+      (group) => getRoutineCompletionState(group) === "complete",
     ).length;
     const punted = groups.filter(
-      (group) =>
-        group.totalCount > 0 &&
-        group.puntedCount === group.totalCount &&
-        group.puntedCount > 0,
+      (group) => getRoutineCompletionState(group) === "punted",
     ).length;
     const active = groups.filter((group) => group.pendingCount > 0).length;
     return { total: groups.length, completed, active, punted };
@@ -124,23 +121,22 @@ export const TodaysRoutinesView: Component = () => {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <For each={routineDefinitions() ?? []}>
                 {(routineDefinition) => {
-                  const isAdded = routineDefinitionIdsForToday().has(
-                    routineDefinition.id!,
-                  );
-                  const isAdding = addingId() === routineDefinition.id;
+                  const isAdded = () =>
+                    routineDefinitionIdsForToday().has(routineDefinition.id!);
+                  const isAdding = () => addingId() === routineDefinition.id;
                   return (
                     <button
                       type="button"
                       class="flex items-center justify-between rounded-md border border-neutral-200 px-3 py-2 text-left hover:border-neutral-300 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed"
                       onClick={() => handleAddRoutine(routineDefinition.id)}
-                      disabled={isAdded || isAdding}
+                      disabled={isAdded() || isAdding()}
                       aria-label={`Add ${routineDefinition.name}`}
                     >
                       <span class="text-sm text-neutral-800">
                         {routineDefinition.name}
                       </span>
                       <span class="text-xs text-neutral-500">
-                        {isAdded ? "Added" : isAdding ? "Adding..." : "Add"}
+                        {isAdded() ? "Added" : isAdding() ? "Adding..." : "Add"}
                       </span>
                     </button>
                   );

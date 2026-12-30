@@ -17,7 +17,6 @@ from lykke.application.repositories import (
     TaskRepositoryReadOnlyProtocol,
 )
 from lykke.core.constants import DEFAULT_END_OF_DAY_TIME
-from lykke.core.utils.dates import get_utc_day_bounds
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     BrainDumpEntity,
@@ -199,9 +198,7 @@ class GetDayPushNotificationsHandler(
         self, query: GetDayPushNotificationsQuery
     ) -> list[PushNotificationEntity]:
         """Handle push notifications lookup query."""
-        start_of_day, end_of_day = get_utc_day_bounds(
-            query.date, timezone=self.settings.timezone
-        )
+        start_of_day, end_of_day = self.settings.day_clock.bounds(query.date)
         notifications = await self.push_notification_ro_repo.search(
             value_objects.PushNotificationQuery(
                 sent_after=start_of_day,
@@ -229,9 +226,7 @@ class GetDayMessagesHandler(BaseQueryHandler[GetDayMessagesQuery, list[MessageEn
 
     async def handle(self, query: GetDayMessagesQuery) -> list[MessageEntity]:
         """Handle messages lookup query."""
-        start_of_day, end_of_day = get_utc_day_bounds(
-            query.date, timezone=self.settings.timezone
-        )
+        start_of_day, end_of_day = self.settings.day_clock.bounds(query.date)
         messages = await self.message_ro_repo.search(
             value_objects.MessageQuery(
                 created_after=start_of_day,

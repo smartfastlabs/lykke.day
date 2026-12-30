@@ -78,31 +78,6 @@ describe("applyEntityChanges", () => {
     expect(result.nextContext).toBe(original);
   });
 
-  it("applies JSON Patch updates for tasks", () => {
-    const original = {
-      day: { id: "day-1" },
-      tasks: [{ id: "t-1", status: "NOT_STARTED", name: "Same" }],
-      calendar_entries: [],
-      routines: [],
-    } as unknown as import("@/types/api").DayContextWithRoutines;
-
-    const changes: EntityChange[] = [
-      {
-        change_type: "updated",
-        entity_type: "task",
-        entity_id: "t-1",
-        entity_data: null,
-        entity_patch: [
-          { op: "replace", path: "/status", value: "COMPLETE" },
-        ],
-      },
-    ];
-
-    const result = applyEntityChanges(original, changes);
-    expect(result.didUpdate).toBe(true);
-    expect(result.nextContext.tasks?.[0]?.status).toBe("COMPLETE");
-  });
-
   it("adds new messages once", () => {
     const original = {
       messages: [{ id: "m-1", content: "Hi" }],
@@ -119,5 +94,32 @@ describe("applyEntityChanges", () => {
 
     expect(result.nextContext.messages?.map((m) => m.id)).toEqual(["m-1", "m-2"]);
     expect(original.messages).toHaveLength(1);
+  });
+
+  it("adds, changes and removes brain dumps", () => {
+    const original = {
+      brain_dumps: [
+        { id: "b-1", status: "ACTIVE" },
+        { id: "b-2", status: "ACTIVE" },
+      ],
+    } as unknown as import("@/types/api").DayContextWithRoutines;
+    const change = (change_type: string, id: string, status: string | null) =>
+      ({
+        change_type,
+        entity_type: "brain_dump",
+        entity_id: id,
+        entity_data: status && { id, status },
+      }) as unknown as EntityChange;
+
+    const result = applyEntityChanges(original, [
+      change("created", "b-3", "ACTIVE"),
+      change("updated", "b-1", "COMPLETE"),
+      change("deleted", "b-2", null),
+    ]);
+
+    expect(result.nextContext.brain_dumps).toEqual([
+      { id: "b-1", status: "COMPLETE" },
+      { id: "b-3", status: "ACTIVE" },
+    ]);
   });
 });

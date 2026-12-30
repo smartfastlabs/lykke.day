@@ -11,6 +11,7 @@ import {
   TaskDefinition,
   TimeWindow,
 } from "@/types/api";
+import { createId } from "@/utils/ids";
 
 export default function NewRoutineDefinition() {
   const navigate = useNavigate();
@@ -140,11 +141,6 @@ export default function NewRoutineDefinition() {
     }
   };
 
-  const generateTaskId = () =>
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : Math.random().toString(36).slice(2);
-
   const handleTaskSubmit = async (
     taskSchedule: RecurrenceSchedule | null,
     timeWindow: TimeWindow | null
@@ -162,7 +158,7 @@ export default function NewRoutineDefinition() {
 
       if (action === "add") {
         const newTask: RoutineDefinitionTask = {
-          id: generateTaskId(),
+          id: createId(),
           task_definition_id: taskDefinitionId,
           name: nameValue ?? undefined,
           task_schedule: taskSchedule ?? undefined,

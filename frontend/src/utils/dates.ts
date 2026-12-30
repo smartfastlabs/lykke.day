@@ -1,6 +1,19 @@
-import { DayOfWeek } from "@/types/api";
+const DAY_MINUTES = 24 * 60;
 
-export function getDateString(date: Date = new Date()): string {
+export const DEFAULT_DAY_STARTS_AT = "03:00";
+
+const toMinutes = (time: string): number => {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+};
+
+const parseDate = (date: string): Date => {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day);
+};
+
+/** Format the local calendar date of a moment as YYYY-MM-DD. */
+export function getDateString(date: Date): string {
   const year = date.getFullYear();
   const month = (date.getMonth() + 1).toString().padStart(2, "0"); // Months are 0-indexed
   const day = date.getDate().toString().padStart(2, "0");
@@ -8,27 +21,60 @@ export function getDateString(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getDayOfWeek(date: Date = new Date()): DayOfWeek {
-  return date.getDay() as DayOfWeek;
+export function addDays(date: string, days: number): string {
+  const moved = parseDate(date);
+  moved.setDate(moved.getDate() + days);
+  return getDateString(moved);
 }
 
-export function getTime(date: string, time: string): Date {
-  // Expected date format: YYYY-MM-DD (e.g., 2025-02-22)
-  // Expected time format: HH:mm (24-hour clock, e.g., 17:45)
-  // The resulting Date will be in the user's local timezone.
+/** Get the weekday of a date, where Sunday is 0. */
+export function getWeekday(date: string): number {
+  return parseDate(date).getDay();
+}
 
-  const [yearStr, monthStr, dayStr] = date.split("-");
-  const [hourStr, minuteStr] = time.split(":");
+/**
+ * Tells which day a moment belongs to, the same way as DayClock in the backend.
+ *
+ * A day starts at `dayStartsAt` rather than at midnight, so that staying up late still
+ * counts as the same day. Days are YYYY-MM-DD, times are HH:MM, both in local time.
+ */
+export class DayClock {
+  private readonly startMinutes: number;
 
-  const year = parseInt(yearStr, 10);
-  const month = parseInt(monthStr, 10) - 1; // JS months are 0-based
-  const day = parseInt(dayStr, 10);
-  const hour = parseInt(hourStr, 10);
-  const minute = parseInt(minuteStr, 10);
+  constructor(dayStartsAt: string = DEFAULT_DAY_STARTS_AT) {
+    this.startMinutes = toMinutes(dayStartsAt);
+  }
 
-  // Construct a Date in the user's local timezone
-  const localDate = new Date(year, month, day, hour, minute);
-  console.log("Creating date", date, time, localDate);
+  dateOf(moment: Date): string {
+    const minutes = moment.getHours() * 60 + moment.getMinutes();
+    const date = getDateString(moment);
+    return minutes < this.startMinutes ? addDays(date, -1) : date;
+  }
 
-  return localDate;
+  today(now: Date = new Date()): string {
+    return this.dateOf(now);
+  }
+
+  tomorrow(now: Date = new Date()): string {
+    return addDays(this.today(now), 1);
+  }
+
+  /** Get when a time comes by during a day. 01:00 is at the end of it. */
+  at(date: string, time: string): Date {
+    const minutes = toMinutes(time);
+    const moment = parseDate(
+      minutes < this.startMinutes ? addDays(date, 1) : date,
+    );
+    moment.setHours(Math.floor(minutes / 60), minutes % 60);
+    return moment;
+  }
+
+  /** Get how many minutes into the day a time is, for putting times in order. */
+  minutesInto(time: string | Date): number {
+    const minutes =
+      typeof time === "string"
+        ? toMinutes(time)
+        : time.getHours() * 60 + time.getMinutes();
+    return (minutes - this.startMinutes + DAY_MINUTES) % DAY_MINUTES;
+  }
 }

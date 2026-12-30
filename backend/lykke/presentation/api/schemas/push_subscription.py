@@ -22,6 +22,12 @@ class PushSubscriptionUpdateSchema(BaseSchema):
     device_name: str | None = None
 
 
+class ApplicationServerKeySchema(BaseSchema):
+    """API schema for the key that a browser needs to subscribe."""
+
+    key: str
+
+
 class PushSubscriptionKeysSchema(BaseSchema):
     """API schema for push subscription keys."""
 

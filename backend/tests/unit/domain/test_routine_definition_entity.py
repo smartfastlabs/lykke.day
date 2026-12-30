@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import time
 from uuid import uuid4
 
@@ -59,19 +60,20 @@ def test_update_task_updates_fields_and_emits_event() -> None:
     routine = routine.add_task(extra_task)
     routine.collect_events()
 
-    update = value_objects.RoutineDefinitionTask(
-        id=task.id,
-        task_definition_id=task.task_definition_id,
+    update = value_objects.RoutineDefinitionTaskUpdateObject(
         name="Stretch and breathe",
-        task_schedule=None,
-        time_window=value_objects.TimeWindow(
-            start_time=time(9, 0)
-        ),
+        time_window=value_objects.TimeWindow(start_time=time(9, 0)),
+        cleared=["task_schedule"],
     )
 
-    updated = routine.update_task(update)
+    updated = routine.update_task(task.id, update)
 
-    assert updated.tasks[0].name == "Stretch and breathe"
+    assert updated.tasks[0] == replace(
+        task,
+        name="Stretch and breathe",
+        time_window=value_objects.TimeWindow(start_time=time(9, 0)),
+        task_schedule=None,
+    )
     assert updated.tasks[1] == extra_task
     event = updated.collect_events()[0]
     assert isinstance(event, RoutineDefinitionUpdatedEvent)
@@ -81,14 +83,10 @@ def test_update_task_updates_fields_and_emits_event() -> None:
 def test_update_task_raises_when_missing() -> None:
     routine = _build_routine_definition()
 
-    update = value_objects.RoutineDefinitionTask(
-        id=uuid4(),
-        task_definition_id=uuid4(),
-        name="Missing",
-    )
+    update = value_objects.RoutineDefinitionTaskUpdateObject(name="Missing")
 
     with pytest.raises(NotFoundError, match="Routine task not found"):
-        routine.update_task(update)
+        routine.update_task(uuid4(), update)
 
 
 def test_remove_task_emits_event() -> None:

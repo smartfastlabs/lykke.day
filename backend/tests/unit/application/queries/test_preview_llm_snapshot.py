@@ -123,9 +123,10 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
         usecase: str,
         prompt_context: value_objects.LLMPromptContext,
         current_time: object,
+        day_clock: object,
         extra_template_vars: dict[str, Any],
     ) -> str:
-        _ = (usecase, prompt_context, current_time)
+        _ = (usecase, prompt_context, current_time, day_clock)
         captured_context_vars.update(extra_template_vars)
         return "context"
 

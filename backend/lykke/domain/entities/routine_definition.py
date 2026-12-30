@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 from uuid import UUID  # noqa: TC003
 
@@ -8,7 +8,10 @@ from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities.base import BaseEntityObject
 from lykke.domain.events.routine_definition import RoutineDefinitionUpdatedEvent
-from lykke.domain.value_objects.update import RoutineDefinitionUpdateObject
+from lykke.domain.value_objects.update import (
+    RoutineDefinitionTaskUpdateObject,
+    RoutineDefinitionUpdateObject,
+)
 
 if TYPE_CHECKING:
     from lykke.domain.events.base import DomainEvent
@@ -55,41 +58,24 @@ class RoutineDefinitionEntity(BaseEntityObject):
         return updated
 
     def update_task(
-        self, task_update: value_objects.RoutineDefinitionTask
+        self,
+        routine_definition_task_id: UUID,
+        task_update: RoutineDefinitionTaskUpdateObject,
     ) -> RoutineDefinitionEntity:
-        """Update an attached task by task ID."""
-        updated_tasks: list[value_objects.RoutineDefinitionTask] = []
-        found = False
-
-        for task in self.tasks:
-            if task.id == task_update.id:
-                updated_tasks.append(
-                    value_objects.RoutineDefinitionTask(
-                        id=task.id,
-                        task_definition_id=task.task_definition_id,
-                        name=task_update.name
-                        if task_update.name is not None
-                        else task.name,
-                        task_schedule=(
-                            task_update.task_schedule
-                            if task_update.task_schedule is not None
-                            else task.task_schedule
-                        ),
-                        time_window=(
-                            task_update.time_window
-                            if task_update.time_window is not None
-                            else task.time_window
-                        ),
-                    )
-                )
-                found = True
-            else:
-                updated_tasks.append(task)
-
-        if not found:
+        """Update an attached task by RoutineDefinitionTask.id."""
+        if all(task.id != routine_definition_task_id for task in self.tasks):
             raise NotFoundError("Routine task not found")
 
-        updated = self._copy_with_tasks(updated_tasks)
+        updated = self._copy_with_tasks(
+            [
+                (
+                    replace(task, **task_update.changes())
+                    if task.id == routine_definition_task_id
+                    else task
+                )
+                for task in self.tasks
+            ]
+        )
         updated.record_event(
             RoutineDefinitionUpdatedEvent(
                 update_object=RoutineDefinitionUpdateObject(tasks=updated.tasks),

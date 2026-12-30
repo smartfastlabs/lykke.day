@@ -14,6 +14,8 @@ from lykke.application.commands.push_subscription import (
     UpdatePushSubscriptionHandler,
 )
 from lykke.application.queries.push_subscription import (
+    GetApplicationServerKeyHandler,
+    GetApplicationServerKeyQuery,
     GetPushSubscriptionHandler,
     GetPushSubscriptionQuery,
     SearchPushSubscriptionsHandler,
@@ -22,6 +24,7 @@ from lykke.application.queries.push_subscription import (
 from lykke.domain import value_objects
 from lykke.domain.entities import PushSubscriptionEntity
 from lykke.presentation.api.schemas import (
+    ApplicationServerKeySchema,
     PagedResponseSchema,
     PushSubscriptionCreateSchema,
     PushSubscriptionSchema,
@@ -33,7 +36,7 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_push_subscription_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .utils import build_search_query, create_paged_response
+from .utils import build_search_query, create_paged_response, get_cleared_fields
 
 router = APIRouter()
 
@@ -80,7 +83,8 @@ async def update_subscription(
     ],
 ) -> PushSubscriptionSchema:
     update_object = value_objects.PushSubscriptionUpdateObject(
-        device_name=update_data.device_name
+        device_name=update_data.device_name,
+        cleared=get_cleared_fields(update_data, value_objects.PushSubscriptionUpdateObject),
     )
     result = await handler.handle(
         UpdatePushSubscriptionCommand(
@@ -103,6 +107,18 @@ async def delete_subscription(
     await handler.handle(
         DeletePushSubscriptionCommand(subscription_id=UUID(subscription_id))
     )
+
+
+@router.get("/application-server-key/", response_model=ApplicationServerKeySchema)
+async def get_application_server_key(
+    handler: Annotated[
+        GetApplicationServerKeyHandler,
+        Depends(create_query_handler(GetApplicationServerKeyHandler)),
+    ],
+) -> ApplicationServerKeySchema:
+    """Get the key that a browser needs to subscribe to notifications."""
+    key = await handler.handle(GetApplicationServerKeyQuery())
+    return ApplicationServerKeySchema(key=key)
 
 
 @router.post("/subscribe/", response_model=PushSubscriptionSchema)
@@ -134,7 +150,7 @@ async def subscribe(
             subscriptions=[result],
             content={
                 "title": "Notifications Enabled!",
-                "body": "Look at that a notification ;)",
+                "body": "This device now gets notifications from Lykke.",
             },
         ),
     )
@@ -168,7 +184,7 @@ async def send_test_push(
                 subscriptions=result.items,
                 content={
                     "title": "Test Notification",
-                    "body": "This is a test push notification from Planned.day!",
+                    "body": "This is a test push notification from Lykke.day!",
                 },
             ),
         )

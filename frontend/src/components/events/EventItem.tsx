@@ -1,11 +1,13 @@
 import { Component, Show, createMemo, createSignal } from "solid-js";
 import { Icon } from "@/components/shared/Icon";
 import type { CalendarEntryAttendanceStatus, Event } from "@/types/api";
+import { isAllDayEvent } from "@/utils/events";
 import { getTypeIcon } from "@/utils/icons";
 import { formatByFrequency } from "@/components/recurring-events/recurrenceFormat";
 import AttendanceStatusModal, {
   AttendanceStatusModalDirection,
 } from "@/components/events/AttendanceStatusModal";
+import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { useStreamingData } from "@/providers/streamingData";
 import {
   faBan,
@@ -30,6 +32,11 @@ const formatDateTime = (dateTimeStr: string): string => {
 
 const formatCategory = (category?: Event["category"]): string =>
   (category ?? "OTHER").toLowerCase().replace("_", " ");
+
+const MAX_DRAG_PX = 110;
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
 
 export const EventItem: Component<EventItemProps> = (props) => {
   const { updateEventAttendanceStatus, now } = useStreamingData();
@@ -69,73 +76,29 @@ export const EventItem: Component<EventItemProps> = (props) => {
     }
   });
 
-  const [dragX, setDragX] = createSignal(0);
-  const [isDragging, setIsDragging] = createSignal(false);
   const [modalDirection, setModalDirection] =
     createSignal<AttendanceStatusModalDirection>("positive");
   const [isModalOpen, setIsModalOpen] = createSignal(false);
-  const backgroundOpacity = createMemo(() => {
-    if (!isDragging()) return 0;
-    const abs = Math.abs(dragX());
-    if (abs < 6) return 0;
-    return clamp(abs / 40, 0, 1);
-  });
-
-  const leftOpacity = createMemo(() => (dragX() < 0 ? backgroundOpacity() : 0));
-  const rightOpacity = createMemo(() =>
-    dragX() > 0 ? backgroundOpacity() : 0,
-  );
-
-  let startX = 0;
-  let activePointerId: number | null = null;
-  const THRESHOLD_PX = 70;
-  const MAX_DRAG_PX = 110;
-
-  const clamp = (value: number, min: number, max: number) =>
-    Math.min(max, Math.max(min, value));
 
   const openModal = (direction: AttendanceStatusModalDirection) => {
     setModalDirection(direction);
     setIsModalOpen(true);
   };
 
-  const handlePointerDown = (event: globalThis.PointerEvent) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    startX = event.clientX;
-    activePointerId = event.pointerId;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    setIsDragging(true);
-  };
+  const {
+    translateX,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handlePointerCancel,
+  } = useSwipeGesture({
+    onSwipeRight: () => openModal("positive"),
+    onSwipeLeft: () => openModal("negative"),
+    threshold: 70,
+  });
 
-  const handlePointerMove = (event: globalThis.PointerEvent) => {
-    if (!isDragging()) return;
-    if (activePointerId !== event.pointerId) return;
-    const delta = event.clientX - startX;
-    setDragX(clamp(delta, -MAX_DRAG_PX, MAX_DRAG_PX));
-  };
-
-  const finishDrag = () => {
-    const delta = dragX();
-    setIsDragging(false);
-    setDragX(0);
-    activePointerId = null;
-
-    if (delta > THRESHOLD_PX) {
-      openModal("positive");
-    } else if (delta < -THRESHOLD_PX) {
-      openModal("negative");
-    }
-  };
-
-  const handlePointerUp = (event: globalThis.PointerEvent) => {
-    if (activePointerId !== event.pointerId) return;
-    finishDrag();
-  };
-
-  const handlePointerCancel = (event: globalThis.PointerEvent) => {
-    if (activePointerId !== event.pointerId) return;
-    finishDrag();
-  };
+  const leftOpacity = () => clamp(-translateX() / 40, 0, 1);
+  const rightOpacity = () => clamp(translateX() / 40, 0, 1);
 
   const handleSelectStatus = async (
     status: CalendarEntryAttendanceStatus | null,
@@ -192,8 +155,8 @@ export const EventItem: Component<EventItemProps> = (props) => {
         <div
           class="relative px-4 py-3"
           style={{
-            transform: `translateX(${dragX()}px)`,
-            transition: isDragging() ? "none" : "transform 150ms ease-out",
+            transform: `translateX(${clamp(translateX(), -MAX_DRAG_PX, MAX_DRAG_PX)}px)`,
+            transition: translateX() === 0 ? "transform 150ms ease-out" : "none",
             "touch-action": "pan-y",
           }}
           onPointerDown={handlePointerDown}
@@ -231,7 +194,9 @@ export const EventItem: Component<EventItemProps> = (props) => {
               </div>
               <div class="flex items-center gap-2 mt-1 flex-wrap">
                 <p class="text-xs text-stone-500">
-                  {formatDateTime(props.event.starts_at)}
+                  {isAllDayEvent(props.event)
+                    ? "All day"
+                    : formatDateTime(props.event.starts_at)}
                 </p>
                 <span class="text-[10px] font-medium uppercase tracking-wide text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">
                   {categoryLabel()}

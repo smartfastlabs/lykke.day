@@ -1,10 +1,12 @@
-import { Component, createMemo } from "solid-js";
+import { Component, createEffect, createMemo } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import Page from "@/components/shared/layout/Page";
 import { Quote } from "@/components/shared/Quote";
 import { Icon } from "@/components/shared/Icon";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { setShowTodayCookie } from "@/utils/cookies";
+import { useDayIsDone } from "@/components/today/useDayIsDone";
+import { useDayClock } from "@/providers/dayClock";
 
 // Array of positive quotes for end of day
 const endOfDayQuotes = [
@@ -34,12 +36,19 @@ const endOfDayQuotes = [
 
 export const ThatsAllPage: Component = () => {
   const navigate = useNavigate();
+  const dayClock = useDayClock();
+  const dayIsDone = useDayIsDone();
+
+  // A new day began, or something was added.
+  createEffect(() => {
+    if (dayIsDone() === false) navigate("/me/today", { replace: true });
+  });
 
   // Pick a quote (based on day of year for consistency)
   const selectedQuote = createMemo(() => {
-    const today = new Date();
+    const today = new Date(dayClock().today());
     const dayOfYear = Math.floor(
-      (today.getTime() - new Date(today.getFullYear(), 0, 0).getTime()) /
+      (today.getTime() - Date.UTC(today.getUTCFullYear(), 0, 0)) /
         (1000 * 60 * 60 * 24),
     );
     return endOfDayQuotes[dayOfYear % endOfDayQuotes.length];

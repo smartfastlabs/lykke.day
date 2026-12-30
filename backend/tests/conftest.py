@@ -8,7 +8,7 @@ import pytest
 from freezegun import freeze_time
 
 from lykke.core.config import settings
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain.value_objects import Settings
 from lykke.infrastructure.database.migrations import migrate
 
@@ -43,7 +43,7 @@ def user_settings() -> Settings:
 @pytest.fixture
 def today():
     """Get current date."""
-    return get_current_date()
+    return DayClock().today()
 
 
 @pytest.fixture

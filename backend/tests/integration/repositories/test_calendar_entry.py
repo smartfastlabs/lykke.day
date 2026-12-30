@@ -11,6 +11,7 @@ import pytest
 import pytest_asyncio
 
 from lykke.core.exceptions import NotFoundError
+from lykke.core.utils.dates import DayClock
 from lykke.domain.entities import CalendarEntryEntity
 from lykke.domain.value_objects.query import CalendarEntryQuery
 from lykke.domain.value_objects.task import TaskFrequency
@@ -43,7 +44,7 @@ async def test_get(calendar_entry_repo, test_date, test_calendar):
         platform="testing",
         status="confirmed",
         starts_at=starts_at,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await calendar_entry_repo.put(calendar_entry)
 
@@ -77,7 +78,7 @@ async def test_put(calendar_entry_repo, test_date, test_calendar):
         platform="testing",
         status="confirmed",
         starts_at=starts_at,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
 
     result = await calendar_entry_repo.put(calendar_entry)
@@ -103,7 +104,7 @@ async def test_put_update(calendar_entry_repo, test_date, test_calendar):
         platform="testing",
         status="confirmed",
         starts_at=starts_at,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await calendar_entry_repo.put(calendar_entry)
 
@@ -141,7 +142,7 @@ async def test_all(calendar_entry_repo, test_date, test_date_tomorrow, test_cale
         platform="testing",
         status="confirmed",
         starts_at=starts_at1,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     calendar_entry2 = CalendarEntryEntity(
         id=uuid4(),
@@ -152,7 +153,7 @@ async def test_all(calendar_entry_repo, test_date, test_date_tomorrow, test_cale
         platform="testing",
         status="confirmed",
         starts_at=starts_at2,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await calendar_entry_repo.put(calendar_entry1)
     await calendar_entry_repo.put(calendar_entry2)
@@ -189,7 +190,7 @@ async def test_search_query(
         platform="testing",
         status="confirmed",
         starts_at=starts_at1,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     calendar_entry2 = CalendarEntryEntity(
         id=uuid4(),
@@ -200,7 +201,7 @@ async def test_search_query(
         platform="testing",
         status="confirmed",
         starts_at=starts_at2,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await calendar_entry_repo.put(calendar_entry1)
     await calendar_entry_repo.put(calendar_entry2)
@@ -230,7 +231,7 @@ async def test_delete(calendar_entry_repo, test_date, test_calendar):
         platform="testing",
         status="confirmed",
         starts_at=starts_at,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await calendar_entry_repo.put(calendar_entry)
 
@@ -272,7 +273,7 @@ async def test_delete_many(
         platform="testing",
         status="confirmed",
         starts_at=starts_at1,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     calendar_entry2 = CalendarEntryEntity(
         id=uuid4(),
@@ -283,7 +284,7 @@ async def test_delete_many(
         platform="testing",
         status="confirmed",
         starts_at=starts_at2,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     calendar_entry3 = CalendarEntryEntity(
         id=uuid4(),
@@ -294,7 +295,7 @@ async def test_delete_many(
         platform="testing",
         status="confirmed",
         starts_at=starts_at3,
-        user_timezone=USER_TIMEZONE,
+        day_clock=DayClock(USER_TIMEZONE),
     )
     await calendar_entry_repo.put(calendar_entry1)
     await calendar_entry_repo.put(calendar_entry2)

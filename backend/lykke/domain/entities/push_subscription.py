@@ -4,10 +4,14 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from lykke.domain.entities.base import BaseEntityObject
+from lykke.domain.events.push_subscription_events import PushSubscriptionUpdatedEvent
+from lykke.domain.value_objects.update import PushSubscriptionUpdateObject
 
 
 @dataclass(kw_only=True)
-class PushSubscriptionEntity(BaseEntityObject):
+class PushSubscriptionEntity(
+    BaseEntityObject[PushSubscriptionUpdateObject, PushSubscriptionUpdatedEvent]
+):
     device_name: str | None = None
     endpoint: str
     p256dh: str

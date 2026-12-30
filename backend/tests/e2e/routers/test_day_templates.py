@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     DayEntity,
@@ -92,6 +92,22 @@ async def test_create_day_template(authenticated_client):
 
 
 @pytest.mark.asyncio
+async def test_a_name_can_be_used_again_after_renaming(authenticated_client):
+    client = await authenticated_client()
+    created = client.post("/day-templates/create", json={"slug": "office"}).json()
+
+    taken = client.post("/day-templates/create", json={"slug": "office"})
+    assert taken.status_code == 400
+    assert taken.json()["detail"] == 'There is already a template called "office"'
+
+    client.put(f"/day-templates/{created['id']}", json={"slug": "at home"})
+    again = client.post("/day-templates/create", json={"slug": "office"})
+
+    assert again.status_code == 201, again.json()
+    assert again.json()["id"] != created["id"]
+
+
+@pytest.mark.asyncio
 async def test_update_day_template(authenticated_client):
     """Test updating an existing day template."""
     client = await authenticated_client()
@@ -145,7 +161,7 @@ async def test_schedule_day_copies_template_alarms(authenticated_client):
     )
     assert update_response.status_code == 200
 
-    target_date = get_current_date()
+    target_date = DayClock().today()
     await schedule_day(target_date)
 
     day_repo = DayRepository()

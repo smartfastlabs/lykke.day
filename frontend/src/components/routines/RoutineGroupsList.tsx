@@ -147,12 +147,13 @@ export const RoutineGroupsList: Component<RoutineGroupsListProps> = (props) => {
   const [pendingRoutine, setPendingRoutine] = createSignal<RoutineGroup | null>(
     null,
   );
-  const tasksForGrouping = createMemo(() =>
-    shouldFilterHiddenTasks() ? filterVisibleTasks(props.tasks) : props.tasks,
-  );
   const routineGroups = createMemo(() =>
-    buildRoutineGroups(tasksForGrouping(), props.routines),
+    buildRoutineGroups(props.tasks, props.routines),
   );
+  const shownTasks = (routine: RoutineGroup): Task[] =>
+    shouldFilterHiddenTasks()
+      ? filterVisibleTasks(routine.tasks)
+      : routine.tasks;
 
   const handleCloseModal = () => setPendingRoutine(null);
   const handlePuntRoutine = async () => {
@@ -263,12 +264,6 @@ export const RoutineGroupsList: Component<RoutineGroupsListProps> = (props) => {
               ? Math.max(0, 100 - completionPercentage() - puntedPercentage())
               : 0;
 
-          const isComplete = () =>
-            routine.totalCount > 0 &&
-            routine.completedCount === routine.totalCount;
-          const isPunted = () =>
-            routine.puntedCount === routine.totalCount &&
-            routine.puntedCount > 0;
           const isExpanded = () =>
             isRoutineExpanded(routine.routineDefinitionId);
           const statusInfo = createMemo(() => ({
@@ -276,12 +271,10 @@ export const RoutineGroupsList: Component<RoutineGroupsListProps> = (props) => {
             nextAvailableTime: getRoutineNextAvailableTime(routine),
           }));
           const completionState = createMemo(() =>
-            getRoutineCompletionState({
-              totalCount: routine.totalCount,
-              completedCount: routine.completedCount,
-              puntedCount: routine.puntedCount,
-            }),
+            getRoutineCompletionState(routine),
           );
+          const isComplete = () => completionState() === "complete";
+          const isPunted = () => completionState() === "punted";
 
           const getStatusLabel = () => {
             return getRoutineStatusLabel({
@@ -441,7 +434,7 @@ export const RoutineGroupsList: Component<RoutineGroupsListProps> = (props) => {
 
               <Show when={isExpanded()}>
                 <div class="space-y-1.5 mt-3 transition-opacity duration-300 ease-in-out">
-                  <TaskList tasks={() => routine.tasks} />
+                  <TaskList tasks={() => shownTasks(routine)} />
                 </div>
               </Show>
             </div>

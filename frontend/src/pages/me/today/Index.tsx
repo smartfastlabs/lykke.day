@@ -1,14 +1,7 @@
-import {
-  Component,
-  Show,
-  createMemo,
-  createEffect,
-  createSignal,
-  onMount,
-  onCleanup,
-} from "solid-js";
+import { Component, Show, createMemo, createEffect } from "solid-js";
 import { useNavigate, useLocation } from "@solidjs/router";
 import { useStreamingData } from "@/providers/streamingData";
+import { useDayIsDone } from "@/components/today/useDayIsDone";
 import {
   TasksSection,
   EventsSection,
@@ -21,15 +14,7 @@ import {
 } from "@/components/today";
 import { getShowTodayCookie } from "@/utils/cookies";
 import { filterVisibleTasks } from "@/utils/tasks";
-import type { Event } from "@/types/api";
-
-const isAllDayEvent = (event: Event): boolean => {
-  const start = new Date(event.starts_at);
-  const end = event.ends_at ? new Date(event.ends_at) : null;
-  if (!end) return false;
-  const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-  return diffHours >= 23;
-};
+import { isAllDayEvent } from "@/utils/events";
 
 export const TodayPage: Component = () => {
   const navigate = useNavigate();
@@ -40,21 +25,10 @@ export const TodayPage: Component = () => {
     reminders,
     alarms,
     routines,
-    isLoading,
     isPartLoading,
+    now,
   } = useStreamingData();
-  const [now, setNow] = createSignal(new Date());
-
-  // Update time every 30 seconds to keep sections aligned
-  onMount(() => {
-    const interval = setInterval(() => {
-      setNow(new Date());
-    }, 30000);
-
-    onCleanup(() => {
-      clearInterval(interval);
-    });
-  });
+  const dayIsDone = useDayIsDone();
 
   const allTasks = createMemo(() => tasks() ?? []);
   const allEvents = createMemo(() => events() ?? []);
@@ -62,65 +36,15 @@ export const TodayPage: Component = () => {
   const allAlarms = createMemo(() => alarms() ?? []);
   const allRoutines = createMemo(() => routines() ?? []);
 
-  // Check if all reminders are complete or punted
-  const allRemindersDone = createMemo(() => {
-    const remindersList = allReminders();
-    if (remindersList.length === 0) return true; // No reminders means "done"
-    return remindersList.every(
-      (r) => r.status === "COMPLETE" || r.status === "PUNT",
-    );
-  });
-
-  // Check if all tasks are complete or punted
-  const allTasksDone = createMemo(() => {
-    const tasksList = allTasks();
-    if (tasksList.length === 0) return true; // No tasks means "done"
-    return tasksList.every(
-      (t) => t.status === "COMPLETE" || t.status === "PUNT",
-    );
-  });
-
-  // Check if there are no more events (no upcoming or ongoing events)
-  const noMoreEvents = createMemo(() => {
-    const now = new Date();
-    return !allEvents().some((event) => {
-      const start = new Date(event.starts_at);
-      const end = event.ends_at ? new Date(event.ends_at) : null;
-      // Check if event is upcoming (hasn't started) or ongoing (started but not ended)
-      return start >= now || (start <= now && (!end || end >= now));
-    });
-  });
-
-  // Check if it's end of day
-  const isEndOfDay = createMemo(
-    () => allRemindersDone() && allTasksDone() && noMoreEvents(),
-  );
-
   // Redirect to /me/thats-all-for-today if it's end of day, unless user
   // chose "Back to home" from thats-all (short-lived cookie set).
   createEffect(() => {
-    if (isLoading()) return;
-    if (!isEndOfDay() || location.pathname === "/me/thats-all-for-today")
+    if (!dayIsDone() || location.pathname === "/me/thats-all-for-today")
       return;
     if (getShowTodayCookie()) {
       return; // stay on /me, show today view
     }
     navigate("/me/thats-all-for-today", { replace: true });
-  });
-
-  const rightNowEventIds = createMemo(() => {
-    const currentTime = now();
-    return new Set(
-      allEvents()
-        .filter((event) => {
-          if (isAllDayEvent(event)) return false;
-          const start = new Date(event.starts_at);
-          const end = event.ends_at ? new Date(event.ends_at) : null;
-          return start <= currentTime && (!end || end >= currentTime);
-        })
-        .map((event) => event.id)
-        .filter((id): id is string => Boolean(id)),
-    );
   });
 
   const upcomingEventIds = createMemo(() => {
@@ -169,21 +93,13 @@ export const TodayPage: Component = () => {
     );
   });
 
-  const eventsForSections = createMemo(() => {
-    const ids = new Set<string>();
-    rightNowEventIds().forEach((id) => ids.add(id));
-    upcomingEventIds().forEach((id) => ids.add(id));
-    return allEvents().filter((event) => {
-      const eventId = event.id;
-      if (!eventId) return true;
-      return !ids.has(eventId);
-    });
-  });
-
-  const hasEventsSectionUpcomingEvents = createMemo(() => {
-    const now = new Date();
-    return eventsForSections().some((event) => new Date(event.starts_at) >= now);
-  });
+  const eventsForSections = createMemo(() =>
+    allEvents().filter((event) => {
+      if (isAllDayEvent(event)) return true;
+      if (new Date(event.starts_at) < now()) return false;
+      return !event.id || !upcomingEventIds().has(event.id);
+    }),
+  );
 
   const tasksForSections = createMemo(() => {
     const ids = new Set<string>();
@@ -250,7 +166,7 @@ export const TodayPage: Component = () => {
         </div>
       </Show>
       <div class="mb-6 flex flex-col md:flex-row gap-4">
-        <Show when={isEventsLoading() || hasEventsSectionUpcomingEvents()}>
+        <Show when={isEventsLoading() || eventsForSections().length > 0}>
           <div class="w-full md:w-1/2">
             <EventsSection
               events={eventsForSections()}
@@ -261,7 +177,7 @@ export const TodayPage: Component = () => {
         </Show>
         <div
           class={
-            isEventsLoading() || hasEventsSectionUpcomingEvents()
+            isEventsLoading() || eventsForSections().length > 0
               ? "w-full md:w-1/2"
               : "w-full"
           }

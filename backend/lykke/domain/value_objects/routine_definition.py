@@ -8,6 +8,9 @@ from .base import BaseValueObject
 from .task import TaskFrequency
 
 
+_NO_LEAP_YEAR = datetime.date(2001, 1, 1)
+
+
 class DayOfWeek(int, Enum):
     MONDAY = 0
     TUESDAY = 1
@@ -53,11 +56,10 @@ class RecurrenceSchedule(BaseValueObject):
         # Handle YEARLY frequency with day_number
         if self.frequency == TaskFrequency.YEARLY:
             if self.day_number is not None:
-                # Check if the day of year matches
-                day_of_year = (
-                    target_date - datetime.date(target_date.year, 1, 1)
-                ).days + 1
-                return day_of_year == self.day_number
+                # Days are counted as in a year without February 29, so that 365 is
+                # always December 31.
+                day = _NO_LEAP_YEAR + datetime.timedelta(days=self.day_number - 1)
+                return (target_date.month, target_date.day) == (day.month, day.day)
             # If no day_number specified, check weekdays if provided
             if self.weekdays:
                 return target_date.weekday() in self.weekdays

@@ -16,14 +16,15 @@ import {
   formatEventTime,
   formatRoutineTiming,
   getTaskTimeLabel,
-  isAllDayEvent,
   type KioskItem,
 } from "@/features/kiosk/kioskUtils";
 import { useDeployCheck } from "@/features/kiosk/useDeployCheck";
 import { useWeatherSnapshot } from "@/features/kiosk/weather/useWeatherSnapshot";
 import Page from "@/components/shared/layout/Page";
 import { useStreamingData } from "@/providers/streamingData";
-import { getDateString } from "@/utils/dates";
+import { useDayClock } from "@/providers/dayClock";
+import { findTimeBlocks } from "@/utils/timeBlocks";
+import { isAllDayEvent, sortEvents } from "@/utils/events";
 import { filterVisibleTasks } from "@/utils/tasks";
 import { buildRoutineGroups } from "@/components/routines/RoutineGroupsList";
 import type { DayTemplate, Task } from "@/types/api";
@@ -42,8 +43,18 @@ type TimeBlock = NonNullable<DayTemplate["time_blocks"]>[number];
 
 const KioskPage: Component = () => {
   const navigate = useNavigate();
-  const { day, tasks, events, reminders, routines, alarms, isConnected, sync } =
-    useStreamingData();
+  const {
+    day,
+    tasks,
+    events,
+    reminders,
+    routines,
+    alarms,
+    isConnected,
+    sync,
+    cancelAlarm,
+  } = useStreamingData();
+  const dayClock = useDayClock();
   const [now, setNow] = createSignal(new Date());
   const [isMenuOpen, setIsMenuOpen] = createSignal(false);
   const { weather, weatherError } = useWeatherSnapshot();
@@ -89,40 +100,14 @@ const KioskPage: Component = () => {
   const timeBlocks = createMemo<TimeBlock[]>(
     () => day()?.template?.time_blocks ?? [],
   );
-  const dayDate = createMemo(() => day()?.date ?? getDateString());
-  const isToday = createMemo(() => dayDate() === getDateString());
-
-  const blocks = createMemo(() =>
-    timeBlocks()
-      .map((block) => {
-        const start =
-          Number(block.start_time.slice(0, 2)) * 60 +
-          Number(block.start_time.slice(3, 5));
-        const end = Math.max(
-          Number(block.end_time.slice(0, 2)) * 60 +
-            Number(block.end_time.slice(3, 5)),
-          start + 1,
-        );
-        return { ...block, start, end };
-      })
-      .sort((a, b) => a.start - b.start),
+  const foundTimeBlocks = createMemo(() =>
+    findTimeBlocks(
+      timeBlocks(),
+      day()?.date ?? dayClock().today(),
+      now(),
+      dayClock(),
+    ),
   );
-
-  const currentBlock = createMemo(() => {
-    if (!isToday()) return null;
-    const nowMinutes = now().getHours() * 60 + now().getMinutes();
-    return blocks().find(
-      (block) => nowMinutes >= block.start && nowMinutes < block.end,
-    );
-  });
-
-  const nextBlock = createMemo(() => {
-    const items = blocks();
-    if (items.length === 0) return null;
-    if (!isToday()) return items[0];
-    const nowMinutes = now().getHours() * 60 + now().getMinutes();
-    return items.find((block) => block.start > nowMinutes) ?? null;
-  });
 
   const allTasks = createMemo(() => tasks() ?? []);
   const allEvents = createMemo(() => events() ?? []);
@@ -261,7 +246,7 @@ const KioskPage: Component = () => {
       .filter((event) => {
         if (isAllDayEvent(event)) return false;
         const start = new Date(event.starts_at);
-        if (start < currentTime || start > windowEnd) return false;
+        if (start <= currentTime || start > windowEnd) return false;
         return true;
       })
       .forEach((event) => {
@@ -286,26 +271,24 @@ const KioskPage: Component = () => {
   });
 
   const eventItems = createMemo<KioskItem[]>(() => {
-    const items = eventsForSections()
-      .slice()
-      .sort(
-        (a, b) =>
-          new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
-      )
-      .map((event) => ({
-        label: event.name ?? "Event",
-        time: isAllDayEvent(event)
-          ? "all day"
-          : formatEventTime(event.starts_at),
-        meta: event.category?.toLowerCase().replace("_", " "),
-      }));
+    const items = sortEvents(eventsForSections()).map((event) => ({
+      label: event.name ?? "Event",
+      time: isAllDayEvent(event) ? "all day" : formatEventTime(event.starts_at),
+      meta: event.category?.toLowerCase().replace("_", " "),
+    }));
 
     return items;
   });
 
   const taskItems = createMemo<KioskItem[]>(() =>
     tasksForSections()
-      .filter((task) => task.status !== "COMPLETE" && task.status !== "PUNT")
+      .filter(
+        (task) =>
+          task.status !== "COMPLETE" &&
+          task.status !== "PUNT" &&
+          // Those have a panel of their own.
+          task.type !== "REMINDER",
+      )
       .map((task) => ({
         label: task.name
           .replace("ROUTINE DEFINITION: ", "")
@@ -323,11 +306,11 @@ const KioskPage: Component = () => {
   );
 
   const routineItems = createMemo<KioskItem[]>(() => {
-    const groups = buildRoutineGroups(activeTasks(), allRoutines());
+    const groups = buildRoutineGroups(allTasks(), allRoutines());
     return groups.map((group) => ({
       label: group.routineName ?? "Routine",
       time: formatRoutineTiming(group),
-      meta: `${group.pendingCount}/${group.totalCount}`,
+      meta: `${group.completedCount}/${group.totalCount}`,
     }));
   });
 
@@ -351,6 +334,13 @@ const KioskPage: Component = () => {
                 allow="autoplay; fullscreen"
                 allowfullscreen
               />
+              <button
+                type="button"
+                onClick={() => void cancelAlarm(activeAlarm()!)}
+                class="absolute right-6 top-6 rounded-full bg-rose-500/90 px-6 py-3 text-base font-semibold text-white shadow-lg transition hover:bg-rose-400"
+              >
+                Stop video
+              </button>
             </div>
           </Portal>
         ) : null}
@@ -414,10 +404,10 @@ const KioskPage: Component = () => {
                       </div>
                       <div class="text-2xl">⛅️</div>
                     </div>
-                    <Show when={blocks().length > 0}>
+                    <Show when={timeBlocks().length > 0}>
                       <div class="text-[11px] text-stone-500">
                         <Show
-                          when={currentBlock()}
+                          when={foundTimeBlocks().current}
                           fallback={
                             <span>
                               <span class="font-medium">Current:</span> none
@@ -433,7 +423,7 @@ const KioskPage: Component = () => {
                         </Show>
                         <span class="mx-2 text-stone-300">•</span>
                         <Show
-                          when={nextBlock()}
+                          when={foundTimeBlocks().next}
                           fallback={
                             <span>
                               <span class="font-medium">Next:</span> none

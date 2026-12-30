@@ -6,7 +6,9 @@ import {
   createMemo,
   createSignal,
 } from "solid-js";
+import { useDayClock } from "@/providers/dayClock";
 import type { Routine, Task } from "@/types/api";
+import type { DayClock } from "@/utils/dates";
 import { Icon } from "@/components/shared/Icon";
 import {
   faChevronDown,
@@ -29,24 +31,11 @@ const getRoutineIcon = (name: string) => {
   return faLeaf;
 };
 
-const parseTimeToMinutes = (
-  value: string | null | undefined,
-): number | null => {
-  if (!value) return null;
-  const [hRaw, mRaw] = value.trim().split(":");
-  const h = Number.parseInt(hRaw ?? "", 10);
-  const m = Number.parseInt(mRaw ?? "", 10);
-  if (Number.isNaN(h) || Number.isNaN(m)) return null;
-  return h * 60 + m;
-};
-
-const sortKeyMinutes = (task: Task): number => {
-  const tw = task.time_window ?? undefined;
-  const start = parseTimeToMinutes(tw?.start_time ?? null);
-  const avail = parseTimeToMinutes(tw?.available_time ?? null);
-  const end = parseTimeToMinutes(tw?.end_time ?? null);
+const sortKeyMinutes = (task: Task, clock: DayClock): number => {
+  const window = task.time_window;
   // Match backend intent: start_time > available_time > end-of-day fallback
-  return start ?? avail ?? end ?? 24 * 60 + 1;
+  const time = window?.start_time ?? window?.available_time ?? window?.end_time;
+  return time ? clock.minutesInto(time) : Number.POSITIVE_INFINITY;
 };
 
 export interface ReadOnlyRoutineGroupsChronologicalListProps {
@@ -74,6 +63,8 @@ export const ReadOnlyRoutineGroupsChronologicalList: Component<
     setExpanded(new Set(ids));
   });
 
+  const dayClock = useDayClock();
+
   const isExpanded = (routineDefinitionId: string) =>
     expanded().has(routineDefinitionId);
 
@@ -97,8 +88,8 @@ export const ReadOnlyRoutineGroupsChronologicalList: Component<
           const routineDefinitionId = () => group.routineDefinitionId;
           const sortedTasks = createMemo(() =>
             [...group.tasks].sort((a, b) => {
-              const ka = sortKeyMinutes(a);
-              const kb = sortKeyMinutes(b);
+              const ka = sortKeyMinutes(a, dayClock());
+              const kb = sortKeyMinutes(b, dayClock());
               if (ka !== kb) return ka - kb;
               return (a.name ?? "").localeCompare(b.name ?? "");
             }),

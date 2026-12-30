@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.infrastructure.repositories import DayRepository, DayTemplateRepository
 from tests.e2e.conftest import schedule_day
 
@@ -19,7 +19,7 @@ async def test_full_user_flow_e2e(test_client: TestClient, set_up):
     templates = await DayTemplateRepository().all()
     assert {t.slug for t in templates} == {"default", "workday", "weekday", "weekend"}
 
-    await schedule_day(get_current_date())
+    await schedule_day(DayClock().today())
 
     [day] = await DayRepository().all()
     assert day.template is not None

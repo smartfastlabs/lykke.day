@@ -43,11 +43,7 @@ from lykke.application.queries.list_base_personalities import (
     ListBasePersonalitiesQuery,
 )
 from lykke.core.exceptions import NotFoundError
-from lykke.core.utils.dates import (
-    get_current_date,
-    get_current_datetime_in_timezone,
-    get_tomorrows_date,
-)
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.presentation.api.schemas import (
@@ -189,9 +185,9 @@ async def _get_or_schedule_tomorrow_context(
     *,
     get_context_handler: GetDayContextHandler,
     schedule_handler: ScheduleDayHandler,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> value_objects.DayContext:
-    tomorrow = get_tomorrows_date(user_timezone)
+    tomorrow = day_clock.tomorrow()
     try:
         return await get_context_handler.handle(GetDayContextQuery(date=tomorrow))
     except NotFoundError:
@@ -201,10 +197,10 @@ async def _get_or_schedule_tomorrow_context(
 async def _get_tomorrow_context(
     *,
     get_context_handler: GetDayContextHandler,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> value_objects.DayContext:
     """Get tomorrow's context, requiring it to already exist."""
-    tomorrow = get_tomorrows_date(user_timezone)
+    tomorrow = day_clock.tomorrow()
     return await get_context_handler.handle(GetDayContextQuery(date=tomorrow))
 
 
@@ -218,7 +214,7 @@ async def ensure_tomorrow_scheduled(
     context = await _get_or_schedule_tomorrow_context(
         get_context_handler=get_context_handler,
         schedule_handler=schedule_handler,
-        user_timezone=settings.timezone,
+        day_clock=settings.day_clock,
     )
     return map_day_to_schema(context.day)
 
@@ -229,7 +225,7 @@ async def reschedule_tomorrow(
     settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> DaySchema:
     """Reschedule tomorrow by cleaning up and recreating all non-adhoc tasks."""
-    tomorrow = get_tomorrows_date(settings.timezone)
+    tomorrow = settings.day_clock.tomorrow()
     context = await handler.handle(RescheduleDayCommand(date=tomorrow))
     return map_day_to_schema(context.day)
 
@@ -242,7 +238,7 @@ async def get_tomorrow_day(
     """Get tomorrow's Day (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=settings.timezone,
+        day_clock=settings.day_clock,
     )
     return map_day_to_schema(context.day)
 
@@ -255,10 +251,10 @@ async def get_tomorrow_calendar_entries(
     """Get tomorrow's calendar entries (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=settings.timezone,
+        day_clock=settings.day_clock,
     )
     return [
-        map_calendar_entry_to_schema(entry, user_timezone=settings.timezone)
+        map_calendar_entry_to_schema(entry, day_clock=settings.day_clock)
         for entry in context.calendar_entries
     ]
 
@@ -271,12 +267,12 @@ async def get_tomorrow_tasks(
     """Get tomorrow's tasks (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=settings.timezone,
+        day_clock=settings.day_clock,
     )
-    current_time = get_current_datetime_in_timezone(settings.timezone)
+    current_time = settings.day_clock.now()
     return [
         map_task_to_schema(
-            task, current_time=current_time, user_timezone=settings.timezone
+            task, current_time=current_time, day_clock=settings.day_clock
         )
         for task in context.tasks
     ]
@@ -290,15 +286,15 @@ async def get_tomorrow_routines(
     """Get tomorrow's routines (requires it to be scheduled)."""
     context = await _get_tomorrow_context(
         get_context_handler=get_context_handler,
-        user_timezone=settings.timezone,
+        day_clock=settings.day_clock,
     )
-    current_time = get_current_datetime_in_timezone(settings.timezone)
+    current_time = settings.day_clock.now()
     return [
         map_routine_to_schema(
             routine,
             tasks=context.tasks,
             current_time=current_time,
-            user_timezone=settings.timezone,
+            day_clock=settings.day_clock,
         )
         for routine in context.routines
     ]
@@ -319,7 +315,7 @@ async def add_alarm_to_today(
     url: str = "",
 ) -> AlarmSchema:
     """Add an alarm to today."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     alarm = await handler.handle(
         AddAlarmToDayCommand(
             date=date,
@@ -347,7 +343,7 @@ async def add_alarm_to_tomorrow(
     url: str = "",
 ) -> AlarmSchema:
     """Add an alarm to tomorrow."""
-    date = get_tomorrows_date(settings.timezone)
+    date = settings.day_clock.tomorrow()
     alarm = await handler.handle(
         AddAlarmToDayCommand(
             date=date,
@@ -370,7 +366,7 @@ async def remove_alarm_from_tomorrow(
     url: str | None = None,
 ) -> AlarmSchema:
     """Remove an alarm from tomorrow."""
-    date = get_tomorrows_date(settings.timezone)
+    date = settings.day_clock.tomorrow()
     alarm = await handler.handle(
         RemoveAlarmFromDayCommand(
             date=date,
@@ -392,7 +388,7 @@ async def update_alarm_status_for_tomorrow(
     snoozed_until: dt_datetime | None = None,
 ) -> AlarmSchema:
     """Update an alarm's status for tomorrow."""
-    date = get_tomorrows_date(settings.timezone)
+    date = settings.day_clock.tomorrow()
     alarm = await handler.handle(
         UpdateAlarmStatusCommand(
             date=date,
@@ -414,7 +410,7 @@ async def remove_alarm_from_today(
     url: str | None = None,
 ) -> AlarmSchema:
     """Remove an alarm from today."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     alarm = await handler.handle(
         RemoveAlarmFromDayCommand(
             date=date,
@@ -436,7 +432,7 @@ async def update_alarm_status_for_today(
     snoozed_until: dt_datetime | None = None,
 ) -> AlarmSchema:
     """Update an alarm's status for today."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     alarm = await handler.handle(
         UpdateAlarmStatusCommand(
             date=date,
@@ -460,7 +456,7 @@ async def add_brain_dump_to_today(
     settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> BrainDumpSchema:
     """Add a brain dump to today."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     item = await handler.handle(CreateBrainDumpCommand(date=date, text=text))
     return map_brain_dump_to_schema(item)
 
@@ -473,7 +469,7 @@ async def update_brain_dump_status(
     settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> BrainDumpSchema:
     """Update a brain dump's status for today."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     item = await handler.handle(
         UpdateBrainDumpStatusCommand(date=date, item_id=item_id, status=status)
     )
@@ -487,7 +483,7 @@ async def remove_brain_dump_from_today(
     settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> BrainDumpSchema:
     """Remove a brain dump from today."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     item = await handler.handle(DeleteBrainDumpCommand(date=date, item_id=item_id))
     return map_brain_dump_to_schema(item)
 
@@ -522,14 +518,14 @@ async def add_routine_to_today(
     settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[TaskSchema]:
     """Add a routine's tasks to today (creates today's routine if needed)."""
-    date = get_current_date(settings.timezone)
+    date = settings.day_clock.today()
     tasks = await handler.handle(
         AddRoutineDefinitionToDayCommand(
             date=date,
             routine_definition_id=routine_definition_id,
         )
     )
-    return [map_task_to_schema(task) for task in tasks]
+    return [map_task_to_schema(task, day_clock=settings.day_clock) for task in tasks]
 
 
 @router.post("/tomorrow/routines", response_model=list[TaskSchema])
@@ -539,11 +535,11 @@ async def add_routine_to_tomorrow(
     settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[TaskSchema]:
     """Add a routine's tasks to tomorrow (creates tomorrow's routine if needed)."""
-    date = get_tomorrows_date(settings.timezone)
+    date = settings.day_clock.tomorrow()
     tasks = await handler.handle(
         AddRoutineDefinitionToDayCommand(
             date=date,
             routine_definition_id=routine_definition_id,
         )
     )
-    return [map_task_to_schema(task) for task in tasks]
+    return [map_task_to_schema(task, day_clock=settings.day_clock) for task in tasks]

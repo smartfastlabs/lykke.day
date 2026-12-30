@@ -30,11 +30,12 @@ export interface Settings {
   template_defaults: string[];
   llm_provider?: LLMProvider | null;
   timezone?: string | null;
+  day_starts_at: string; // HH:MM[:SS] format in local time
   base_personality_slug?: string;
   llm_personality_amendments: string[];
   morning_overview_time?: string | null; // HH:MM[:SS] format in local time
   alarm_presets?: AlarmPreset[];
-  calendar_entry_notification_settings?: CalendarEntryNotificationSettings;
+  calendar_entry_notification_settings: CalendarEntryNotificationSettings;
   status_signals?: StatusSignal[];
 }
 
@@ -43,6 +44,7 @@ export interface SettingsUpdate {
   template_defaults?: string[];
   llm_provider?: LLMProvider | null;
   timezone?: string | null;
+  day_starts_at?: string; // HH:MM[:SS] format in local time
   base_personality_slug?: string | null;
   llm_personality_amendments?: string[] | null;
   morning_overview_time?: string | null; // HH:MM[:SS] format in local time

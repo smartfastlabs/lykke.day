@@ -59,9 +59,11 @@ describe("LLMSettingsPage base personality select", () => {
     settings = {
       name: "Test",
       template_defaults: [],
+      day_starts_at: "03:00:00",
       llm_provider: "anthropic",
       base_personality_slug: "custom-slug",
       llm_personality_amendments: [],
+    calendar_entry_notification_settings: { enabled: true, rules: [] },
     };
 
     getLLMSystemPromptPreviewMock.mockResolvedValue({

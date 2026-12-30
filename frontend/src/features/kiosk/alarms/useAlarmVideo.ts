@@ -52,19 +52,12 @@ export function useAlarmVideo(alarms: Accessor<Alarm[] | null | undefined>) {
 
     setLastAlarmKey(alarmKey);
 
-    if (alarm.type === "URL" && alarm.url) {
-      const embedUrl = buildYouTubeEmbedUrl(alarm.url);
-      if (embedUrl) {
-        setActiveAlarm(alarm);
-        setAlarmVideoUrl(embedUrl);
-      } else {
-        window.location.assign(alarm.url);
-      }
-      return;
-    }
-
+    // Other links aren't opened by themselves. That would take the kiosk away from Lykke,
+    // and nobody would be there to bring it back before the next alarm.
     setActiveAlarm(alarm);
-    setAlarmVideoUrl(null);
+    setAlarmVideoUrl(
+      alarm.type === "URL" && alarm.url ? buildYouTubeEmbedUrl(alarm.url) : null,
+    );
   });
 
   createEffect(() => {

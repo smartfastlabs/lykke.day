@@ -1,16 +1,21 @@
-"""Unit tests for DayContext partial sync WebSocket responses."""
+"""Unit tests for what open apps are sent over the WebSocket."""
 
 from __future__ import annotations
 
 import json
 from datetime import date as dt_date
+from uuid import uuid4
 
 import pytest
 
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, TaskEntity
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
-from lykke.presentation.api.routers.days import _send_day_context_parts
+from lykke.presentation.api.routers.days import (
+    _build_change_from_stream_payload,
+    _send_day_context_parts,
+)
 from lykke.presentation.api.routers.dependencies.services import DayContextPartHandlers
 
 
@@ -87,7 +92,7 @@ async def test_partial_sync_sends_part_payloads_in_order() -> None:
         schedule_day_handler=FakeScheduleDayHandler(),
         pubsub_gateway=pubsub_gateway,
         date_value=date_value,
-        user_timezone="UTC",
+        day_clock=DayClock("UTC"),
         parts=["day", "tasks"],
     )
 
@@ -112,3 +117,26 @@ async def test_partial_sync_sends_part_payloads_in_order() -> None:
     assert second["last_change_timestamp"] == "2026-01-15T12:00:00Z"
     assert second["latest_domain_event_id"] == event_id
     assert len((second["partial_context"] or {}).get("tasks", [])) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("change_type", "expected"),
+    [("created", None), ("updated", "deleted"), ("deleted", "deleted")],
+)
+async def test_what_belongs_to_another_day_is_removed(
+    change_type: str, expected: str | None
+) -> None:
+    change = await _build_change_from_stream_payload(
+        payload={
+            "change_type": change_type,
+            "entity_type": "task",
+            "entity_id": str(uuid4()),
+            "entity_date": "2026-03-11",
+        },
+        get_incremental_changes_handler=object(),  # type: ignore[arg-type]
+        date_value=dt_date(2026, 3, 10),
+        day_clock=DayClock(),
+    )
+
+    assert (change and change.change_type) == expected

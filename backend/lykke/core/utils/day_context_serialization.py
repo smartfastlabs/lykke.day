@@ -1,9 +1,10 @@
 """Utility for serializing DayContext to JSON for LLM consumption."""
 
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.services.timing_status import TimingStatusService
@@ -12,12 +13,14 @@ from lykke.domain.services.timing_status import TimingStatusService
 def serialize_day_context(
     context: value_objects.DayContext,
     current_time: datetime,
+    day_clock: DayClock,
 ) -> dict[str, Any]:
     """Serialize DayContext to a JSON-serializable dict for LLM evaluation.
 
     Args:
         context: The day context to serialize
         current_time: Current datetime for time-based context
+        day_clock: What tells when a time comes by during a day
 
     Returns:
         Dictionary with serialized day context data
@@ -27,7 +30,9 @@ def serialize_day_context(
     # Serialize tasks
     tasks = []
     for task in context.tasks:
-        timing_info = TimingStatusService.task_status(task, current_time)
+        timing_info = TimingStatusService.task_status(
+            task, current_time, day_clock=day_clock
+        )
         task_data: dict[str, Any] = {
             "id": str(task.id),
             "name": task.name,
@@ -69,11 +74,9 @@ def serialize_day_context(
 
         # Calculate time until task (if scheduled)
         if task.time_window and task.time_window.start_time:
-            task_datetime = datetime.combine(
+            task_datetime = day_clock.at(
                 task.scheduled_date, task.time_window.start_time
             )
-            if task_datetime.tzinfo is None:
-                task_datetime = task_datetime.replace(tzinfo=current_time.tzinfo or UTC)
             time_until = (task_datetime - current_time).total_seconds() / 60  # minutes
             task_data["minutes_until_start"] = int(time_until)
 
@@ -82,7 +85,7 @@ def serialize_day_context(
     routines = []
     for routine in context.routines:
         timing_info = TimingStatusService.routine_status(
-            routine, context.tasks, current_time
+            routine, context.tasks, current_time, day_clock=day_clock
         )
         routine_data: dict[str, Any] = {
             "id": str(routine.id),

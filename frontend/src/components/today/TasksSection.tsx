@@ -38,7 +38,9 @@ export const TasksSection: Component<TasksSectionProps> = (props) => {
       (task) =>
         isTaskAvailable(task) &&
         !task.tags?.includes("IMPORTANT") &&
-        task.type !== "ADHOC",
+        task.type !== "ADHOC" &&
+        // Those have a section of their own.
+        task.type !== "REMINDER",
     ),
   );
 

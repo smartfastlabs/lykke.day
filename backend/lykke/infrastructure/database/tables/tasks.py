@@ -1,6 +1,6 @@
 """Tasks table definition."""
 
-from sqlalchemy import JSON, Column, Date, ForeignKey, Index, String, Uuid
+from sqlalchemy import JSON, Column, Date, Index, String, Uuid
 
 from lykke.infrastructure.database.types import UtcDateTime
 
@@ -24,7 +24,8 @@ class Task(HasDateMixin, Base):
     completed_at = Column(UtcDateTime)
     snoozed_until = Column(UtcDateTime)
     time_window = Column(JSON(none_as_null=True))  # TimeWindow | None
-    routine_definition_id = Column(Uuid, ForeignKey("routine_definitions.id"))
+    # Not a foreign key: what happened stays when its definition is deleted.
+    routine_definition_id = Column(Uuid)
     tags = Column(JSON(none_as_null=True))  # list[TaskTag]
     actions = Column(JSON(none_as_null=True))  # list[Action]
 

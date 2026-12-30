@@ -81,6 +81,18 @@ const AlarmTriggeredOverlay: Component<AlarmTriggeredOverlayProps> = (
             {formatTime(props.alarm?.time)}
           </p>
         </Show>
+        <Show when={props.alarm?.url}>
+          {(url) => (
+            <a
+              href={url()}
+              target="_blank"
+              rel="noreferrer"
+              class="inline-block pt-2 text-sm font-semibold text-amber-200 underline underline-offset-4 hover:text-white"
+            >
+              Open link
+            </a>
+          )}
+        </Show>
       </div>
 
       <Show when={step() === "choice"}>
