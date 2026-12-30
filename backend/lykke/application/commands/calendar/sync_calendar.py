@@ -70,6 +70,26 @@ async def _only_sync(
         yield
 
 
+def _follows_series(
+    entry: CalendarEntryEntity,
+    series: CalendarEntrySeriesEntity,
+    changes: dict[str, Any],
+) -> bool:
+    """Check if an occurrence only changed because its whole series did."""
+    if "starts_at" in changes or "status" in changes:
+        return False
+    if "name" in changes and entry.name != series.name:
+        return False
+    if "ends_at" in changes:
+        return (
+            entry.ends_at is not None
+            and series.starts_at is not None
+            and series.ends_at is not None
+            and entry.ends_at - entry.starts_at == series.ends_at - series.starts_at
+        )
+    return True
+
+
 @dataclass(frozen=True)
 class SyncCalendarCommand(Command):
     """Command to sync a calendar."""
@@ -259,6 +279,32 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                 else:
                     series_by_id[series.id] = existing_series
 
+        # Series whose only news is about moved occurrences, and was already told.
+        follower_notification_emitted: set[UUID] = set()
+
+        def should_emit_update_notification(
+            entry: CalendarEntryEntity, changes: dict[str, Any]
+        ) -> bool:
+            """Like for new entries, but moved occurrences can also follow their series."""
+            series = (
+                series_by_id.get(entry.calendar_entry_series_id)
+                if entry.calendar_entry_series_id in series_changed_ids
+                else None
+            )
+            if (
+                series is None
+                or not is_true_instance_exception(entry)
+                or not _follows_series(entry, series, changes)
+            ):
+                return should_emit_entry_notification(entry)
+            if (
+                series.id in series_with_non_exception
+                or series.id in follower_notification_emitted
+            ):
+                return False
+            follower_notification_emitted.add(series.id)
+            return True
+
         # Preload existing entries to determine create vs update
         platform_ids_to_check = [entry.platform_id for entry in entries_to_upsert]
         existing_entries_map: dict[str, CalendarEntryEntity] = {}
@@ -360,7 +406,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                     entry_update_object = CalendarEntryUpdateObject(
                         **entry_update_fields
                     )
-                    if should_emit_entry_notification(entry):
+                    if should_emit_update_notification(entry, entry_update_fields):
                         updated_entry = existing_entry.apply_calendar_entry_update(
                             entry_update_object
                         )
