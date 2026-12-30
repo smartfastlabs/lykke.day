@@ -1,20 +1,24 @@
 """Changing the settings, by hand and through the app."""
 
-from datetime import time
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
+from freezegun import freeze_time
 
 from lykke.application.commands.settings import (
     UpdateSettingsCommand,
     UpdateSettingsHandler,
 )
 from lykke.core.exceptions import InvalidFileError
+from lykke.domain.entities import CalendarEntryEntity
 from lykke.domain.value_objects import (
     AlarmPreset,
+    CalendarEntryQuery,
     Credentials,
     LLMProvider,
     Settings,
     SettingsUpdate,
+    TaskFrequency,
 )
 from lykke.infrastructure.gateways import CredentialsFile, SettingsFile
 
@@ -26,6 +30,7 @@ def test_everything_survives_saving() -> None:
         name="Sam",
         llm_provider=LLMProvider.ANTHROPIC,
         timezone="America/Chicago",
+        day_starts_at=time(4, 30),
         morning_overview_time="07:30",
         alarm_presets=[AlarmPreset(name="Wake up")],
     )
@@ -47,6 +52,49 @@ async def test_an_update_builds_on_what_is_saved_now(handlers) -> None:
 
     assert (updated.name, updated.timezone) == ("Sam", "UTC")
     assert SettingsFile().get() == updated
+
+
+@pytest.mark.asyncio
+async def test_meetings_move_along_when_days_start_at_another_time(
+    handlers, calendar_entry_repo, create_calendar
+) -> None:
+    now = datetime(2025, 11, 27, 12, tzinfo=UTC)
+    calendar = await create_calendar()
+    SettingsFile().save(Settings(timezone="UTC"))
+    async with handlers.create(UpdateSettingsHandler).new_uow() as uow:
+        for name, starts_at in (
+            ("Over", now - timedelta(days=2, hours=10)),  # 02:00
+            ("Late", now + timedelta(hours=14)),  # 02:00
+            ("Lunch", now),
+        ):
+            entry = CalendarEntryEntity(
+                name=name,
+                calendar_id=calendar.id,
+                platform_id=name,
+                platform="testing",
+                status="confirmed",
+                starts_at=starts_at,
+                frequency=TaskFrequency.ONCE,
+            )
+            await uow.create(entry)
+
+    async def names_on(day: int) -> list[str]:
+        query = CalendarEntryQuery(date=date(2025, 11, day))
+        return sorted(entry.name for entry in await calendar_entry_repo.search(query))
+
+    assert await names_on(24) == ["Over"]
+    assert await names_on(27) == ["Late", "Lunch"]
+
+    with freeze_time(now, real_asyncio=True):
+        await handlers.create(UpdateSettingsHandler).handle(
+            UpdateSettingsCommand(
+                update=SettingsUpdate.from_dict({"day_starts_at": time(1)})
+            )
+        )
+
+    assert await names_on(24) == ["Over"]  # what's over stays where it was
+    assert await names_on(27) == ["Lunch"]
+    assert await names_on(28) == ["Late"]
 
 
 def test_settings_can_be_written_by_hand(tmp_path) -> None:
@@ -74,6 +122,8 @@ def test_settings_can_be_written_by_hand(tmp_path) -> None:
         ("just text", "names and values"),
         ("llm_provider: skynet", "skynet"),
         ("morning_overview_time: soon", "07:30"),
+        ("day_starts_at: early", "03:00"),
+        ("day_starts_at: 18:00", "noon"),
     ],
 )
 @pytest.mark.asyncio

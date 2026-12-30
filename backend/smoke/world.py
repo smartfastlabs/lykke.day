@@ -1,7 +1,7 @@
 """What a flow can set up, change from outside, and look at afterwards.
 
 seed(), check() and events all get a World. Times such as "10:00" are in the flow's own
-timezone, on the day it starts, or `day` days later.
+timezone, on the day it starts, or `day` days later. As in Lykke, "01:00" is at the end of a day.
 """
 
 import base64
@@ -31,6 +31,7 @@ from lykke.application.commands.task import (
     RecordTaskActionCommand,
     RecordTaskActionHandler,
 )
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
 from lykke.core.utils.passwords import hash_password
 from lykke.domain import value_objects
@@ -111,13 +112,15 @@ class World:
             ),
         )
 
+    @property
+    def day_clock(self) -> DayClock:
+        return self.settings().day_clock
+
     def date(self, day: int = 0) -> date:
-        return self.starts_at.date() + timedelta(days=day)
+        return self.day_clock.date_of(self.starts_at) + timedelta(days=day)
 
     def at(self, clock: str, *, day: int = 0) -> datetime:
-        return datetime.combine(
-            self.date(day), time.fromisoformat(clock), tzinfo=self.starts_at.tzinfo
-        )
+        return self.day_clock.at(self.date(day), time.fromisoformat(clock))
 
     def local_time(self, moment: datetime) -> str:
         return f"{moment.astimezone(self.starts_at.tzinfo):%H:%M}"
@@ -194,7 +197,7 @@ class World:
                 frequency=value_objects.TaskFrequency.ONCE,
                 starts_at=starts_at,
                 ends_at=starts_at + timedelta(minutes=minutes),
-                user_timezone=str(self.starts_at.tzinfo),
+                day_clock=self.day_clock,
             )
         )
 

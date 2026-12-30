@@ -5,16 +5,20 @@ timezone: America/Chicago
 # The app is left open overnight
 
 By morning, an app nobody touched has to show the new day and ring its alarm. Lykke moves
-on to the new day at 3:05am. The page stays open the whole time, so don't use `open`.
+on to the new day at 3:00am rather than at midnight, everywhere at once. The page stays
+open the whole time, so don't use `open`.
 
 1. Look at the page.
    **Expect:** Tuesday March 10, nothing ringing.
-2. `advance 03:10`
+2. `advance 02:59`
+   **Expect:** still Tuesday March 10, and nothing else changed either. No alarms are
+   listed, because Tuesday's is done.
+3. `advance 03:01`
    **Expect:** Wednesday March 11, with "Wake up" at 6:30am under Alarms and the routine
    "Morning" at 0/1.
-3. `advance 06:29`
+4. `advance 06:29`
    **Expect:** nothing ringing yet.
-4. `advance 06:30`
+5. `advance 06:30`
    **Expect:** "Alarm Triggered" for "Wake up".
-5. Click "Cancel alarm", then `advance 07:00`
+6. Click "Cancel alarm", then `advance 07:00`
    **Expect:** nothing ringing, and still Wednesday March 11.

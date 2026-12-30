@@ -10,7 +10,6 @@ from lykke.application.repositories import (
     RoutineRepositoryReadOnlyProtocol,
     TaskRepositoryReadOnlyProtocol,
 )
-from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.domain import value_objects
 from lykke.domain.entities import TaskEntity
 from lykke.domain.events.timing_status_events import (
@@ -39,14 +38,14 @@ class EvaluateTimingStatusHandler(
 
     async def handle(self, command: EvaluateTimingStatusCommand) -> None:
         async with self.new_uow() as uow:
-            user_timezone = self.settings.timezone
-            now = get_current_datetime_in_timezone(user_timezone)
+            day_clock = self.settings.day_clock
+            now = day_clock.now()
             previous_time = (
                 command.since.astimezone(now.tzinfo)
                 if command.since
                 else now - timedelta(minutes=1)
             )
-            target_date = command.date or get_current_date(user_timezone)
+            target_date = command.date or day_clock.today()
 
             tasks = await self.task_ro_repo.search(
                 value_objects.TaskQuery(date=target_date)
@@ -61,10 +60,10 @@ class EvaluateTimingStatusHandler(
 
             for task in tasks:
                 current_status = TimingStatusService.task_status(
-                    task, now, timezone=user_timezone
+                    task, now, day_clock=day_clock
                 )
                 previous_status = TimingStatusService.task_status(
-                    task, previous_time, timezone=user_timezone
+                    task, previous_time, day_clock=day_clock
                 )
 
                 if current_status.status == previous_status.status:
@@ -96,10 +95,10 @@ class EvaluateTimingStatusHandler(
                     continue
 
                 current_status = TimingStatusService.routine_status(
-                    routine, routine_tasks, now, timezone=user_timezone
+                    routine, routine_tasks, now, day_clock=day_clock
                 )
                 previous_status = TimingStatusService.routine_status(
-                    routine, routine_tasks, previous_time, timezone=user_timezone
+                    routine, routine_tasks, previous_time, day_clock=day_clock
                 )
 
                 if current_status.status == previous_status.status:

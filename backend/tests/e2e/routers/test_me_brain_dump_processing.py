@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from lykke.application.commands.brain_dump import ProcessBrainDumpCommand
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from tests.e2e.conftest import schedule_day
 
 
@@ -14,7 +14,7 @@ async def test_add_brain_dump_starts_processing(
     authenticated_client, background
 ) -> None:
     client = await authenticated_client()
-    today = get_current_date()
+    today = DayClock().today()
     await schedule_day(today)
 
     response = client.post(

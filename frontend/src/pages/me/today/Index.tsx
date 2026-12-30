@@ -9,6 +9,7 @@ import {
 } from "solid-js";
 import { useNavigate, useLocation } from "@solidjs/router";
 import { useStreamingData } from "@/providers/streamingData";
+import { useDayIsDone } from "@/components/today/useDayIsDone";
 import {
   TasksSection,
   EventsSection,
@@ -40,9 +41,9 @@ export const TodayPage: Component = () => {
     reminders,
     alarms,
     routines,
-    isLoading,
     isPartLoading,
   } = useStreamingData();
+  const dayIsDone = useDayIsDone();
   const [now, setNow] = createSignal(new Date());
 
   // Update time every 30 seconds to keep sections aligned
@@ -62,45 +63,10 @@ export const TodayPage: Component = () => {
   const allAlarms = createMemo(() => alarms() ?? []);
   const allRoutines = createMemo(() => routines() ?? []);
 
-  // Check if all reminders are complete or punted
-  const allRemindersDone = createMemo(() => {
-    const remindersList = allReminders();
-    if (remindersList.length === 0) return true; // No reminders means "done"
-    return remindersList.every(
-      (r) => r.status === "COMPLETE" || r.status === "PUNT",
-    );
-  });
-
-  // Check if all tasks are complete or punted
-  const allTasksDone = createMemo(() => {
-    const tasksList = allTasks();
-    if (tasksList.length === 0) return true; // No tasks means "done"
-    return tasksList.every(
-      (t) => t.status === "COMPLETE" || t.status === "PUNT",
-    );
-  });
-
-  // Check if there are no more events (no upcoming or ongoing events)
-  const noMoreEvents = createMemo(() => {
-    const now = new Date();
-    return !allEvents().some((event) => {
-      const start = new Date(event.starts_at);
-      const end = event.ends_at ? new Date(event.ends_at) : null;
-      // Check if event is upcoming (hasn't started) or ongoing (started but not ended)
-      return start >= now || (start <= now && (!end || end >= now));
-    });
-  });
-
-  // Check if it's end of day
-  const isEndOfDay = createMemo(
-    () => allRemindersDone() && allTasksDone() && noMoreEvents(),
-  );
-
   // Redirect to /me/thats-all-for-today if it's end of day, unless user
   // chose "Back to home" from thats-all (short-lived cookie set).
   createEffect(() => {
-    if (isLoading()) return;
-    if (!isEndOfDay() || location.pathname === "/me/thats-all-for-today")
+    if (!dayIsDone() || location.pathname === "/me/thats-all-for-today")
       return;
     if (getShowTodayCookie()) {
       return; // stay on /me, show today view

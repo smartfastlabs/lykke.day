@@ -19,7 +19,6 @@ from lykke.application.repositories import (
 )
 from lykke.core.constants import DEFAULT_END_OF_DAY_TIME
 from lykke.core.exceptions import NotFoundError
-from lykke.core.utils.dates import get_utc_day_bounds
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     BrainDumpEntity,
@@ -69,9 +68,7 @@ class GetDayContextHandler(
         """
         day_id = DayEntity.id_from_date(date)
 
-        start_of_day, end_of_day = get_utc_day_bounds(
-            date, timezone=self.settings.timezone
-        )
+        start_of_day, end_of_day = self.settings.day_clock.bounds(date)
 
         (
             tasks_result,

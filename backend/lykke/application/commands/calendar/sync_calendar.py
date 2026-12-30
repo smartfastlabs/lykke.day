@@ -581,7 +581,7 @@ class SyncCalendarHandler(BaseCommandHandler[SyncCalendarCommand, CalendarEntity
                 calendar,
                 changes,
                 recurring_events,
-                user_timezone=self.settings.timezone,
+                day_clock=self.settings.day_clock,
             ),
             next_sync_token=changes.next_sync_token,
             full=full,

@@ -7,6 +7,7 @@ from datetime import date as dt_date
 
 import pytest
 
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, TaskEntity
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
@@ -87,7 +88,7 @@ async def test_partial_sync_sends_part_payloads_in_order() -> None:
         schedule_day_handler=FakeScheduleDayHandler(),
         pubsub_gateway=pubsub_gateway,
         date_value=date_value,
-        user_timezone="UTC",
+        day_clock=DayClock("UTC"),
         parts=["day", "tasks"],
     )
 

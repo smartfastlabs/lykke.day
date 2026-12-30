@@ -1,6 +1,6 @@
 """How Google's events become calendar entries and series."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -15,6 +15,7 @@ from lykke.application.commands.calendar.google_events import (
     read_changes,
 )
 from lykke.application.gateways.google_protocol import GoogleCalendarChanges
+from lykke.core.utils.dates import DayClock
 from lykke.domain.entities import CalendarEntity, CalendarEntrySeriesEntity
 from lykke.domain.value_objects import EventCategory, TaskFrequency
 
@@ -44,7 +45,7 @@ def _read(
     *events: dict[str, Any],
     recurring_events: dict[str, Any] | None = None,
     cancelled: set[str] | None = None,
-    user_timezone: str | None = "UTC",
+    timezone: str | None = "UTC",
 ) -> CalendarChanges:
     calendar = CalendarEntity(
         name="Me",
@@ -61,7 +62,7 @@ def _read(
             next_sync_token=None,
         ),
         recurring_events or {},
-        user_timezone=user_timezone,
+        day_clock=DayClock(timezone),
     )
 
 
@@ -90,11 +91,12 @@ def test_names_events_without_a_title(summary: str | None) -> None:
 def test_all_day_events_take_the_whole_day_where_the_owner_is() -> None:
     changes = _read(
         _event(start={"date": "2026-02-04"}, end={"date": "2026-02-05"}),
-        user_timezone="America/Chicago",
+        timezone="America/Chicago",
     )
 
     [entry] = changes.entries
     assert entry.starts_at == datetime(2026, 2, 4, 6, 0, tzinfo=UTC)
+    assert entry.date == date(2026, 2, 4)
     assert entry.ends_at == datetime(2026, 2, 6, 5, 59, 59, 999999, tzinfo=UTC)
 
 

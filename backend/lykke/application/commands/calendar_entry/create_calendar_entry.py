@@ -50,7 +50,6 @@ class CreateCalendarEntryHandler(
         if ends_at.tzinfo is None:
             ends_at = ends_at.replace(tzinfo=UTC)
 
-        user_timezone = self.settings.timezone or "UTC"
         entry = CalendarEntryEntity(
             calendar_id=calendar.id,
             name=command.name,
@@ -61,7 +60,7 @@ class CreateCalendarEntryHandler(
             starts_at=starts_at,
             ends_at=ends_at,
             category=command.category,
-            user_timezone=user_timezone,
+            day_clock=self.settings.day_clock,
         )
         entry.create()
 

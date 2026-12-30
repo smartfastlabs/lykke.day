@@ -2,6 +2,7 @@ import { Component, For, Show, createSignal } from "solid-js";
 import type { Accessor } from "solid-js";
 import type { Task, TaskStatus } from "@/types/api";
 import { Icon } from "@/components/shared/Icon";
+import { useDayClock } from "@/providers/dayClock";
 import { useStreamingData } from "@/providers/streamingData";
 import { SwipeableItem } from "@/components/shared/SwipeableItem";
 import ReminderActionModal from "@/components/shared/ReminderActionModal";
@@ -23,11 +24,7 @@ const ReminderItem: Component<{ reminder: Task }> = (props) => {
   const { updateReminderStatus, removeReminder, rescheduleTask } =
     useStreamingData();
   const [pendingReminder, setPendingReminder] = createSignal<Task | null>(null);
-  const getTomorrowDateString = (): string => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toLocaleDateString("en-CA");
-  };
+  const dayClock = useDayClock();
 
   const handleSwipeLeft = () => {
     if (props.reminder.status === "COMPLETE") {
@@ -89,7 +86,7 @@ const ReminderItem: Component<{ reminder: Task }> = (props) => {
           const reminder = pendingReminder();
           if (!reminder) return;
           setPendingReminder(null);
-          const tomorrowDate = getTomorrowDateString();
+          const tomorrowDate = dayClock().tomorrow();
           void rescheduleTask(reminder, tomorrowDate);
         }}
       />

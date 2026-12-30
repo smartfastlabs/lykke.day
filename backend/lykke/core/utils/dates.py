@@ -1,6 +1,7 @@
 """Date and time utility functions."""
 
 import datetime
+from dataclasses import dataclass
 from datetime import UTC
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -31,12 +32,6 @@ def resolve_timezone(timezone: str | None) -> datetime.tzinfo:
     return UTC
 
 
-def get_current_date(timezone: str | None = None) -> datetime.date:
-    """Get current date in the provided timezone (UTC fallback)."""
-    desired_timezone = resolve_timezone(timezone)
-    return datetime.datetime.now(tz=desired_timezone).date()
-
-
 def get_current_datetime() -> datetime.datetime:
     """Get current datetime in UTC."""
     return datetime.datetime.now(tz=UTC)
@@ -56,18 +51,50 @@ def get_current_time(timezone: str | None = None) -> datetime.time:
     return datetime.datetime.now(tz=desired_timezone).time()
 
 
-def get_utc_day_bounds(
-    date_value: datetime.date, timezone: str | None = None
-) -> tuple[datetime.datetime, datetime.datetime]:
-    """Return UTC start/end datetimes for a user's local calendar date."""
-    desired_timezone = resolve_timezone(timezone)
-    local_start = datetime.datetime.combine(
-        date_value, datetime.time.min, tzinfo=desired_timezone
-    )
-    local_end = local_start + datetime.timedelta(days=1)
-    return local_start.astimezone(UTC), local_end.astimezone(UTC)
+@dataclass(frozen=True)
+class DayClock:
+    """Tells which day a moment belongs to.
 
+    A day starts at `day_starts_at` rather than at midnight, so that staying up late
+    still counts as the same day. Everything that needs a day should ask this.
+    """
 
-def get_tomorrows_date(timezone: str | None = None) -> datetime.date:
-    """Get tomorrow's date in the provided timezone (UTC fallback)."""
-    return get_current_date(timezone) + datetime.timedelta(days=1)
+    timezone: str | None = None
+    day_starts_at: datetime.time = datetime.time(3)
+
+    def now(self) -> datetime.datetime:
+        """Get the current local time."""
+        return get_current_datetime_in_timezone(self.timezone)
+
+    def today(self) -> datetime.date:
+        """Get the day it is now."""
+        return self.date_of(get_current_datetime())
+
+    def tomorrow(self) -> datetime.date:
+        """Get the day after today."""
+        return self.today() + datetime.timedelta(days=1)
+
+    def date_of(self, moment: datetime.datetime) -> datetime.date:
+        """Get the day a moment belongs to."""
+        local = moment.astimezone(resolve_timezone(self.timezone))
+        if local.time() < self.day_starts_at:
+            return local.date() - datetime.timedelta(days=1)
+        return local.date()
+
+    def at(self, date: datetime.date, time: datetime.time) -> datetime.datetime:
+        """Get when a time comes by during a day. 01:00 is at the end of it."""
+        if time < self.day_starts_at:
+            date += datetime.timedelta(days=1)
+        return datetime.datetime.combine(
+            date, time, tzinfo=resolve_timezone(self.timezone)
+        )
+
+    def bounds(
+        self, date: datetime.date
+    ) -> tuple[datetime.datetime, datetime.datetime]:
+        """Get when a day starts and ends, in UTC."""
+        next_date = date + datetime.timedelta(days=1)
+        return (
+            self.at(date, self.day_starts_at).astimezone(UTC),
+            self.at(next_date, self.day_starts_at).astimezone(UTC),
+        )

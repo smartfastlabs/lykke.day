@@ -17,20 +17,16 @@ import ReadOnlyAlarmList from "@/components/alarms/ReadOnlyList";
 import ReadOnlyRoutineGroupsChronologicalList from "@/components/routines/ReadOnlyRoutineGroupsChronologicalList";
 import TaskList from "@/components/tasks/List";
 import { useTomorrowData } from "@/pages/me/tomorrow/useTomorrowData";
+import { useDayClock } from "@/providers/dayClock";
 import { tomorrowAPI } from "@/utils/api";
-
-function tomorrowDateString(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
 
 export const TomorrowPreviewPage: Component = () => {
   const navigate = useNavigate();
+  const dayClock = useDayClock();
   const { events, tasks, isTasksLoading, routines, reminders, alarms, day, refetchAll } =
     useTomorrowData();
   const [showAddEventModal, setShowAddEventModal] = createSignal(false);
-  const defaultEventDate = () => day()?.date ?? tomorrowDateString();
+  const defaultEventDate = () => day()?.date ?? dayClock().tomorrow();
 
   const allTasks = createMemo(() => tasks());
   const tasksForTasksSection = createMemo(() =>

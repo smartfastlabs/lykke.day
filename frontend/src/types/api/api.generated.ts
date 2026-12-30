@@ -3339,6 +3339,11 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
             /**
+             * Day Starts At
+             * Format: time
+             */
+            day_starts_at: string;
+            /**
              * Base Personality Slug
              * @default default
              */
@@ -3365,6 +3370,8 @@ export interface components {
             llm_provider?: components["schemas"]["LLMProvider"] | null;
             /** Timezone */
             timezone?: string | null;
+            /** Day Starts At */
+            day_starts_at?: string | null;
             /** Base Personality Slug */
             base_personality_slug?: string | null;
             /** Llm Personality Amendments */

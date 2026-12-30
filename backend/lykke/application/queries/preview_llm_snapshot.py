@@ -30,7 +30,6 @@ from lykke.application.repositories import (
     UserCheckInRepositoryReadOnlyProtocol,
 )
 from lykke.core.exceptions import DomainError
-from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.domain import value_objects
 from lykke.domain.entities import MessageEntity
@@ -79,8 +78,8 @@ class PreviewLLMSnapshotHandler(
         if not self.settings.llm_provider:
             return None
 
-        current_time = get_current_datetime_in_timezone(self.settings.timezone)
-        current_date = get_current_date(self.settings.timezone)
+        current_time = self.settings.day_clock.now()
+        current_date = self.settings.day_clock.today()
         prompt_context = await self.get_llm_prompt_context_handler.handle(
             GetLLMPromptContextQuery(date=current_date)
         )
@@ -127,6 +126,7 @@ class PreviewLLMSnapshotHandler(
             usecase=query.usecase,
             prompt_context=prompt_context,
             current_time=current_time,
+            day_clock=self.settings.day_clock,
             extra_template_vars=extra_template_vars,
         )
         ask_prompt = render_ask_prompt(

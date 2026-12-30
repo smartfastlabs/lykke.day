@@ -1,12 +1,12 @@
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, date as dt_date, datetime, timedelta
+from datetime import UTC, date as dt_date, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from loguru import logger
 
 from lykke.core.exceptions import DomainError
+from lykke.core.utils.dates import DayClock, resolve_timezone
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities.base import BaseEntityObject
@@ -21,6 +21,9 @@ from lykke.domain.events.calendar_entry_events import (
 from lykke.domain.value_objects.update import CalendarEntryUpdateObject
 
 from .has_date import HasDateMixin
+
+# A day can be an hour short when the clocks change.
+_ALL_DAY = timedelta(hours=22, minutes=59)
 
 
 @dataclass(kw_only=True)
@@ -39,8 +42,8 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     actions: list[value_objects.Action] = field(default_factory=list)
-    timezone: str | None = field(default=None, repr=False)
-    user_timezone: str | None = field(default=None, repr=False)
+    # Decides which day this is on. Not persisted.
+    day_clock: DayClock = field(default_factory=DayClock, repr=False)
     # Provider identity for reconciliation and single→series conversion.
     ical_uid: str | None = None
     original_starts_at: datetime | None = None  # from originalStartTime; present = exception instance
@@ -68,13 +71,19 @@ class CalendarEntryEntity(HasDateMixin, BaseEntityObject):
     @property
     def date(self) -> dt_date:
         """Get the date for this calendar entry."""
-        dt = self.starts_at
-        timezone_name = self.user_timezone or self.timezone
-        try:
-            tz = ZoneInfo(timezone_name) if timezone_name else UTC
-        except (ZoneInfoNotFoundError, ValueError):
-            tz = UTC
-        return dt.astimezone(tz).date()
+        return self.date_by(self.day_clock)
+
+    def date_by(self, day_clock: DayClock) -> dt_date:
+        """Get the date for this calendar entry according to a clock."""
+        starts_at = self.starts_at.astimezone(resolve_timezone(day_clock.timezone))
+        # What takes all day starts at midnight, and that isn't late the evening before.
+        if (
+            self.ends_at is not None
+            and starts_at.time() == time.min
+            and self.ends_at - self.starts_at >= _ALL_DAY
+        ):
+            return starts_at.date()
+        return day_clock.date_of(self.starts_at)
 
     def is_eligible_for_upcoming(
         self,

@@ -1,8 +1,7 @@
 """Command to add an alarm to a day."""
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time as dt_time
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import UTC, date, time as dt_time
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import DayRepositoryReadOnlyProtocol
@@ -52,16 +51,7 @@ class AddAlarmToDayHandler(
             day_id = DayEntity.id_from_date(command.date)
             day = await self.day_ro_repo.get(day_id)
 
-            timezone = ZoneInfo("UTC")
-            if self.settings.timezone:
-                try:
-                    timezone = ZoneInfo(self.settings.timezone)
-                except (ZoneInfoNotFoundError, ValueError):
-                    timezone = ZoneInfo("UTC")
-
-            alarm_local_dt = datetime.combine(
-                command.date, command.time, tzinfo=timezone
-            )
+            alarm_at = self.settings.day_clock.at(command.date, command.time)
             name = (command.name or "").strip()
             if not name:
                 name = self._default_alarm_name(command.time)
@@ -69,7 +59,7 @@ class AddAlarmToDayHandler(
             alarm = value_objects.Alarm(
                 name=name,
                 time=command.time,
-                datetime=alarm_local_dt.astimezone(UTC),
+                datetime=alarm_at.astimezone(UTC),
                 type=command.alarm_type,
                 url=command.url,
             )

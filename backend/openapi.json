@@ -9392,6 +9392,11 @@
             ],
             "title": "Timezone"
           },
+          "day_starts_at": {
+            "type": "string",
+            "format": "time",
+            "title": "Day Starts At"
+          },
           "base_personality_slug": {
             "type": "string",
             "title": "Base Personality Slug",
@@ -9437,6 +9442,7 @@
         "type": "object",
         "required": [
           "template_defaults",
+          "day_starts_at",
           "calendar_entry_notification_settings"
         ],
         "title": "SettingsSchema",
@@ -9491,6 +9497,18 @@
               }
             ],
             "title": "Timezone"
+          },
+          "day_starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Starts At"
           },
           "base_personality_slug": {
             "anyOf": [

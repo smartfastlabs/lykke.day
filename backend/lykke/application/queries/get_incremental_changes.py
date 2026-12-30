@@ -85,8 +85,6 @@ class GetIncrementalChangesHandler(
         self,
         entity_type: str,
         entity_id: UUID,
-        *,
-        user_timezone: str | None = None,
     ) -> EntityLoadResult | None:
         """Load entity (and related data for routine) for incremental sync.
 

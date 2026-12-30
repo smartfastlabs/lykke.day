@@ -14,6 +14,7 @@ from lykke.application.commands.day import (
     TriggerAlarmsCommand,
 )
 from lykke.core.exceptions import ConflictError
+from lykke.core.utils.dates import DayClock
 from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.presentation.background import BackgroundRunner
 from lykke.presentation.background.scheduler import find_due_commands
@@ -32,7 +33,7 @@ def _due(since: str, now: str) -> Counter[str]:
     commands = find_due_commands(
         datetime.fromisoformat(since).replace(tzinfo=CHICAGO),
         datetime.fromisoformat(now).replace(tzinfo=CHICAGO),
-        CHICAGO,
+        DayClock(CHICAGO.key),
     )
     return Counter(type(command).__name__ for command in commands)
 
@@ -46,7 +47,11 @@ def _due(since: str, now: str) -> Counter[str]:
             "2025-11-27T10:20:00.1",
             {"SmartNotificationCommand": 1},
         ),
-        ("2025-11-27T03:04:00.1", "2025-11-27T03:05:00.1", {"StartNewDayCommand": 1}),
+        (
+            "2025-11-27T02:59:00.1",
+            "2025-11-27T03:00:00.1",
+            {"SmartNotificationCommand": 1, "StartNewDayCommand": 1},
+        ),
         (
             "2025-11-27T07:59:00.1",
             "2025-11-27T08:00:00.1",
@@ -74,7 +79,7 @@ def test_nothing_is_due_twice_in_the_same_minute() -> None:
 
 def test_a_skipped_hour_still_starts_the_day() -> None:
     # Clocks went from 02:00 to 03:00 that night.
-    due = _due("2025-03-09T01:59:00", "2025-03-09T03:05:00")
+    due = _due("2025-03-09T01:59:00", "2025-03-09T03:00:00")
     assert due["StartNewDayCommand"] == 1
 
 

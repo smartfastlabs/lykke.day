@@ -34,7 +34,6 @@ from lykke.application.repositories import (
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
 from lykke.core.config import settings
-from lykke.core.utils.dates import get_current_datetime_in_timezone
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
@@ -90,13 +89,15 @@ class MorningOverviewHandler(
         overview_time = self.settings.morning_overview_time
         if overview_time is None:
             return False
-        now = get_current_datetime_in_timezone(self.settings.timezone)
-        due_at = datetime.combine(now.date(), overview_time, tzinfo=now.tzinfo)
+        day_clock = self.settings.day_clock
+        now = day_clock.now()
+        today = day_clock.today()
+        due_at = day_clock.at(today, overview_time)
         if not since < due_at <= now < due_at + _MAX_DELAY:
             return False
         sent = await self.push_notification_ro_repo.search(
             value_objects.PushNotificationQuery(
-                sent_after=due_at.replace(hour=0, minute=0, second=0, microsecond=0),
+                sent_after=day_clock.bounds(today)[0],
                 triggered_by=self.name,
             )
         )
@@ -200,6 +201,7 @@ class MorningOverviewHandler(
                     )
                     async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
+                            date=self.settings.day_clock.today(),
                             push_subscription_ids=[],
                             content=content_str,
                             status="skipped",

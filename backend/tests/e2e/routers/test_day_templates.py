@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     DayEntity,
@@ -145,7 +145,7 @@ async def test_schedule_day_copies_template_alarms(authenticated_client):
     )
     assert update_response.status_code == 200
 
-    target_date = get_current_date()
+    target_date = DayClock().today()
     await schedule_day(target_date)
 
     day_repo = DayRepository()

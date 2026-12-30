@@ -4,6 +4,8 @@ from datetime import time
 from enum import Enum
 from typing import Any, cast
 
+from lykke.core.utils.dates import DayClock
+
 from .ai_chat import LLMProvider
 from .base import BaseRequestObject, BaseValueObject
 from .day import AlarmPreset
@@ -202,7 +204,7 @@ def _default_status_signals() -> list[StatusSignal]:
     ]
 
 
-def _parse_morning_overview_time(value: Any) -> time | None:
+def _parse_time(value: Any) -> time | None:
     if value is None:
         return None
     if isinstance(value, time):
@@ -215,6 +217,10 @@ def _parse_morning_overview_time(value: Any) -> time | None:
     return None
 
 
+# A day that starts later would no longer be named after the date it's mostly on.
+LATEST_DAY_START = time(12)
+
+
 @dataclass(kw_only=True)
 class Settings(BaseValueObject):
     """How Lykke works for the person using it."""
@@ -223,6 +229,8 @@ class Settings(BaseValueObject):
     template_defaults: list[str] = field(default_factory=lambda: ["default"] * 7)
     llm_provider: LLMProvider | None = None  # LLM provider for smart notifications
     timezone: str | None = None
+    # Before this, it's still yesterday. In the user's local timezone.
+    day_starts_at: time = DayClock.day_starts_at
     base_personality_slug: str = "default"
     llm_personality_amendments: list[str] = field(default_factory=list)
     morning_overview_time: time | None = None  # HH:MM format in user's local timezone
@@ -246,12 +254,24 @@ class Settings(BaseValueObject):
         allowed_keys = {field_info.name for field_info in fields(cls)}
         filtered = {k: v for k, v in data.items() if k in allowed_keys}
         if "morning_overview_time" in filtered:
-            filtered["morning_overview_time"] = _parse_morning_overview_time(
+            filtered["morning_overview_time"] = _parse_time(
                 filtered["morning_overview_time"]
             )
+        if "day_starts_at" in filtered:
+            day_starts_at = _parse_time(filtered["day_starts_at"])
+            if day_starts_at is None:
+                raise ValueError("day_starts_at should look like 03:00")
+            filtered["day_starts_at"] = day_starts_at
         return cls(**filtered)
 
+    @property
+    def day_clock(self) -> DayClock:
+        """Get what tells which day a moment belongs to."""
+        return DayClock(timezone=self.timezone, day_starts_at=self.day_starts_at)
+
     def __post_init__(self) -> None:
+        if self.day_starts_at > LATEST_DAY_START:
+            raise ValueError("day_starts_at can't be later than noon")
         if isinstance(self.llm_provider, str):
             self.llm_provider = LLMProvider(self.llm_provider)
         raw_presets = cast("list[Any]", self.alarm_presets)

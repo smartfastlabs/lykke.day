@@ -34,7 +34,7 @@ from lykke.application.repositories import (
     UserCheckInRepositoryReadOnlyProtocol,
 )
 from lykke.core.config import settings
-from lykke.core.utils.dates import get_current_datetime_in_timezone
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -148,6 +148,7 @@ def _filter_prompt_context_for_smart_notifications(
     prompt_context: value_objects.LLMPromptContext,
     *,
     current_time: datetime,
+    day_clock: DayClock,
 ) -> value_objects.LLMPromptContext:
     """Filter prompt context so Smart Notification only sees near-term items.
 
@@ -207,9 +208,7 @@ def _filter_prompt_context_for_smart_notifications(
             continue
 
         # Build a localized datetime for "due".
-        due_at = datetime.combine(
-            task.scheduled_date, due_time, tzinfo=current_time.tzinfo
-        )
+        due_at = day_clock.at(task.scheduled_date, due_time)
         if due_at <= current_time + _SMART_NOTIFICATION_LOOKAHEAD:
             filtered_tasks.append(task)
 
@@ -218,9 +217,7 @@ def _filter_prompt_context_for_smart_notifications(
     for alarm in list(day.alarms or []):
         alarm_at = alarm.datetime
         if alarm_at is None:
-            alarm_at = datetime.combine(
-                day.date, alarm.time, tzinfo=current_time.tzinfo
-            )
+            alarm_at = day_clock.at(day.date, alarm.time)
         if alarm_at <= current_time + _SMART_NOTIFICATION_LOOKAHEAD:
             filtered_alarms.append(alarm)
 
@@ -274,10 +271,10 @@ class SmartNotificationHandler(
         prompt_context = await self.get_llm_prompt_context_handler.handle(
             GetLLMPromptContextQuery(date=date)
         )
-        timezone = self.settings.timezone
-        current_time = get_current_datetime_in_timezone(timezone)
+        day_clock = self.settings.day_clock
+        current_time = day_clock.now()
         prompt_context = _filter_prompt_context_for_smart_notifications(
-            prompt_context, current_time=current_time
+            prompt_context, current_time=current_time, day_clock=day_clock
         )
         extra: dict[str, object] = {}
         # Recent check-ins (e.g. user_status_use_case, user entries) for wellbeing context.
@@ -402,6 +399,7 @@ class SmartNotificationHandler(
                     content_str = json.dumps(filtered_content)
                     async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
+                            date=self.settings.day_clock.today(),
                             push_subscription_ids=[],
                             content=content_str,
                             status="skipped",

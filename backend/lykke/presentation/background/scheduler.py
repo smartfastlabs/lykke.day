@@ -4,7 +4,6 @@ import asyncio
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -24,13 +23,13 @@ from lykke.application.queries import (
     GetUnfinishedWorkHandler,
     GetUnfinishedWorkQuery,
 )
+from lykke.core.utils.dates import DayClock, resolve_timezone
 
 from .runner import BackgroundRunner
 
 _MINUTE = timedelta(minutes=1)
 # Everything runs at least daily, so there's no need to look back further than this.
 _LONGEST_GAP = timedelta(days=1)
-_NEW_DAY_AT = time(3, 5)
 
 
 @dataclass(frozen=True)
@@ -61,7 +60,6 @@ _JOBS = (
         lambda _: UserStatusUseCaseCommand(),
         lambda now: now in {time(8), time(12), time(18)},
     ),
-    _Job(lambda _: StartNewDayCommand(), lambda now: now == _NEW_DAY_AT),
 )
 
 
@@ -73,17 +71,22 @@ def _minutes_between(since: datetime, now: datetime) -> Iterator[datetime]:
 
 
 def find_due_commands(
-    since: datetime, now: datetime, timezone: ZoneInfo
+    since: datetime, now: datetime, day_clock: DayClock
 ) -> list[Command]:
     """Find what should have started since the last look.
 
     Several minutes can have passed if the machine was asleep. Each command then runs
     once, however often it was missed.
     """
+    timezone = resolve_timezone(day_clock.timezone)
     times = {
         minute.astimezone(timezone).time() for minute in _minutes_between(since, now)
     }
-    return [job.build(since) for job in _JOBS if any(map(job.is_time, times))]
+    commands = [job.build(since) for job in _JOBS if any(map(job.is_time, times))]
+    # Not a job with a time, because that time can be skipped when the clocks change.
+    if day_clock.date_of(since) != day_clock.date_of(now):
+        commands.append(StartNewDayCommand())
+    return commands
 
 
 class Scheduler:
@@ -109,17 +112,16 @@ class Scheduler:
         handlers = self._runner.get_handlers()
         if handlers is None:
             return False
-        timezone = ZoneInfo(handlers.settings.timezone or "UTC")
+        day_clock = handlers.settings.day_clock
 
         if since is not None:
-            for command in find_due_commands(since, now, timezone):
+            for command in find_due_commands(since, now, day_clock):
                 if not self._runner.is_running(type(command)):
                     self._runner.start(command)
             return True
 
         # Just started, so pick up what was missed or cut short.
-        if now.astimezone(timezone).time() >= _NEW_DAY_AT:
-            self._runner.start(StartNewDayCommand())
+        self._runner.start(StartNewDayCommand())
         unfinished = await handlers.query_factory.create(
             GetUnfinishedWorkHandler
         ).handle(GetUnfinishedWorkQuery())

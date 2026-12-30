@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from datetime import datetime
 
-from lykke.core.utils.dates import get_current_datetime_in_timezone, resolve_timezone
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -159,14 +159,14 @@ def map_task_to_schema(
     task: TaskEntity,
     *,
     current_time: datetime | None = None,
-    user_timezone: str | None = None,
+    day_clock: DayClock,
 ) -> TaskSchema:
     """Convert Task entity to Task schema."""
     # Convert nested entities
     action_schemas = [map_action_to_schema(action) for action in task.actions]
     time_window_schema = map_time_window_to_schema(task.time_window)
-    now = current_time or get_current_datetime_in_timezone(user_timezone)
-    timing_info = TimingStatusService.task_status(task, now, timezone=user_timezone)
+    now = current_time or day_clock.now()
+    timing_info = TimingStatusService.task_status(task, now, day_clock=day_clock)
 
     return TaskSchema(
         id=task.id,
@@ -257,11 +257,10 @@ def map_day_to_schema(
 def map_calendar_entry_to_schema(
     entry: CalendarEntryEntity,
     *,
-    user_timezone: str | None = None,
+    day_clock: DayClock,
 ) -> CalendarEntrySchema:
     """Convert CalendarEntry entity to CalendarEntry schema."""
     action_schemas = [map_action_to_schema(action) for action in entry.actions]
-    entry_date = entry.starts_at.astimezone(resolve_timezone(user_timezone)).date()
 
     return CalendarEntrySchema(
         id=entry.id,
@@ -278,26 +277,26 @@ def map_calendar_entry_to_schema(
         created_at=entry.created_at,
         updated_at=entry.updated_at,
         actions=action_schemas,
-        date=entry_date,
+        date=entry.date_by(day_clock),
     )
 
 
 def map_day_context_to_schema(
     context: value_objects.DayContext,
     *,
-    user_timezone: str | None = None,
+    day_clock: DayClock,
 ) -> DayContextSchema:
     """Convert DayContext value object to DayContext schema."""
-    current_time = get_current_datetime_in_timezone(user_timezone)
+    current_time = day_clock.now()
     day_schema = map_day_to_schema(
         context.day,
     )
     calendar_entry_schemas = [
-        map_calendar_entry_to_schema(entry, user_timezone=user_timezone)
+        map_calendar_entry_to_schema(entry, day_clock=day_clock)
         for entry in context.calendar_entries
     ]
     task_schemas = [
-        map_task_to_schema(task, current_time=current_time, user_timezone=user_timezone)
+        map_task_to_schema(task, current_time=current_time, day_clock=day_clock)
         for task in context.tasks
     ]
     routine_schemas = [
@@ -305,7 +304,7 @@ def map_day_context_to_schema(
             routine,
             tasks=context.tasks,
             current_time=current_time,
-            user_timezone=user_timezone,
+            day_clock=day_clock,
         )
         for routine in context.routines
     ]
@@ -449,18 +448,18 @@ def map_routine_to_schema(
     *,
     tasks: list[TaskEntity] | None = None,
     current_time: datetime | None = None,
-    user_timezone: str | None = None,
+    day_clock: DayClock,
 ) -> RoutineSchema:
     """Convert Routine entity to Routine schema."""
     timing_status = None
     next_available_time = None
     if tasks is not None:
-        now = current_time or get_current_datetime_in_timezone(user_timezone)
+        now = current_time or day_clock.now()
         timing_info = TimingStatusService.routine_status(
             routine,
             tasks,
             now,
-            timezone=user_timezone,
+            day_clock=day_clock,
         )
         timing_status = timing_info.status
         next_available_time = timing_info.next_available_time

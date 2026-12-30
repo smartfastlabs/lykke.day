@@ -4,7 +4,7 @@ from uuid import UUID
 
 import pytest
 
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities.day import DayEntity
 from lykke.infrastructure.repositories import (
@@ -18,7 +18,7 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     client = await authenticated_client()
 
     # Create today's day so reschedule can run
-    today = get_current_date()
+    today = DayClock().today()
     template_repo = DayTemplateRepository()
     template = await template_repo.search_one(
         value_objects.DayTemplateQuery(slug="default")

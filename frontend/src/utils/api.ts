@@ -348,30 +348,6 @@ export const checkInAPI = {
 };
 
 export const brainDumpAPI = {
-  getToday: async (): Promise<BrainDump[]> => {
-    const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-      2,
-      "0",
-    )}-${String(now.getDate()).padStart(2, "0")}`;
-
-    const data = await fetchData<PaginatedResponse<BrainDump>>(
-      "/api/brain-dump/",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          limit: 1000,
-          offset: 0,
-          filters: {
-            date,
-            order_by: "created_at",
-            order_by_desc: true,
-          },
-        }),
-      },
-    );
-    return data.items;
-  },
   get: (id: string): Promise<BrainDump> =>
     fetchData<BrainDump>(`/api/brain-dump/${id}`),
   addItem: (text: string): Promise<BrainDump> => {
@@ -865,35 +841,6 @@ export const triggerAPI = {
 };
 
 export const notificationAPI = {
-  getToday: async (): Promise<PushNotification[]> => {
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setDate(startOfDay.getDate() + 1);
-    const startInclusive = new Date(startOfDay.getTime() - 1);
-
-    const data = await fetchData<PaginatedResponse<PushNotification>>(
-      "/api/push-notifications/",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          limit: 1000,
-          offset: 0,
-          filters: {
-            sent_after: startInclusive.toISOString(),
-            sent_before: endOfDay.toISOString(),
-            order_by: "sent_at",
-            order_by_desc: true,
-          },
-        }),
-      },
-    );
-    return data.items;
-  },
   get: (id: string): Promise<PushNotification> =>
     fetchData<PushNotification>(`/api/push-notifications/${id}`),
 };

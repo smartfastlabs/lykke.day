@@ -27,7 +27,6 @@ from lykke.application.llm.tools_prompt import render_tools_prompt
 # missing repo attributes on LLMHandlerMixin implementers.
 from lykke.application.repositories import UseCaseConfigRepositoryReadOnlyProtocol
 from lykke.core.exceptions import DomainError, NotFoundError
-from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 
 if TYPE_CHECKING:
     from datetime import date as datetime_date
@@ -125,8 +124,8 @@ class LLMHandlerMixin(ABC):
             return None
 
         llm_provider = self.settings.llm_provider
-        current_time = get_current_datetime_in_timezone(self.settings.timezone)
-        current_date = get_current_date(self.settings.timezone)
+        current_time = self.settings.day_clock.now()
+        current_date = self.settings.day_clock.today()
 
         try:
             prompt_input = await self.build_prompt_input(current_date)
@@ -159,6 +158,7 @@ class LLMHandlerMixin(ABC):
             usecase=self.template_usecase,
             prompt_context=prompt_input.prompt_context,
             current_time=current_time,
+            day_clock=self.settings.day_clock,
             extra_template_vars=extra_template_vars,
         )
         ask_prompt = render_ask_prompt(
@@ -242,8 +242,8 @@ class LLMHandlerMixin(ABC):
             return None
 
         llm_provider = self.settings.llm_provider
-        current_time = get_current_datetime_in_timezone(self.settings.timezone)
-        current_date = get_current_date(self.settings.timezone)
+        current_time = self.settings.day_clock.now()
+        current_date = self.settings.day_clock.today()
 
         try:
             prompt_input = await self.build_prompt_input(current_date)
@@ -264,6 +264,7 @@ class LLMHandlerMixin(ABC):
             usecase=self.template_usecase,
             prompt_context=prompt_input.prompt_context,
             current_time=current_time,
+            day_clock=self.settings.day_clock,
             extra_template_vars=extra_template_vars,
         )
         ask_prompt = render_ask_prompt(

@@ -21,6 +21,7 @@ from lykke.presentation.api.schemas.mappers import map_task_to_schema
 from lykke.presentation.api.schemas.task import TaskRescheduleSchema
 
 from .dependencies.factories import create_command_handler
+from .dependencies.services import get_current_settings
 
 router = APIRouter()
 
@@ -32,10 +33,11 @@ async def add_task_action(
     handler: Annotated[
         RecordTaskActionHandler, Depends(create_command_handler(RecordTaskActionHandler))
     ],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> TaskSchema:
     """Record an action on a task."""
     task = await handler.handle(RecordTaskActionCommand(task_id=_id, action=action))
-    return map_task_to_schema(task)
+    return map_task_to_schema(task, day_clock=settings.day_clock)
 
 
 @router.post("/{_id}/reschedule", response_model=TaskSchema)
@@ -45,12 +47,13 @@ async def reschedule_task(
     handler: Annotated[
         RescheduleTaskHandler, Depends(create_command_handler(RescheduleTaskHandler))
     ],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> TaskSchema:
     """Reschedule a task to a new date."""
     task = await handler.handle(
         RescheduleTaskCommand(task_id=_id, scheduled_date=payload.scheduled_date)
     )
-    return map_task_to_schema(task)
+    return map_task_to_schema(task, day_clock=settings.day_clock)
 
 
 @router.delete("/{_id}", status_code=204)
@@ -70,6 +73,7 @@ async def create_adhoc_task(
     handler: Annotated[
         CreateAdhocTaskHandler, Depends(create_command_handler(CreateAdhocTaskHandler))
     ],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> TaskSchema:
     """Create an adhoc or reminder task."""
     time_window = (
@@ -89,4 +93,4 @@ async def create_adhoc_task(
             tags=task_data.tags,
         )
     )
-    return map_task_to_schema(task)
+    return map_task_to_schema(task, day_clock=settings.day_clock)

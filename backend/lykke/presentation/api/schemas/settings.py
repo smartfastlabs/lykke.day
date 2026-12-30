@@ -8,6 +8,7 @@ from lykke.domain.value_objects import (
     CalendarEntryNotificationChannel,
     LLMProvider,
 )
+from lykke.domain.value_objects.settings import LATEST_DAY_START
 
 from .alarm import AlarmPresetSchema
 from .base import BaseSchema
@@ -50,6 +51,7 @@ class SettingsSchema(BaseSchema):
     template_defaults: list[str]
     llm_provider: LLMProvider | None = None
     timezone: str | None = None
+    day_starts_at: time  # HH:MM format in user's local timezone
     base_personality_slug: str = "default"
     llm_personality_amendments: list[str] = Field(default_factory=list)
     morning_overview_time: time | None = None  # HH:MM format in user's local timezone
@@ -67,6 +69,7 @@ class SettingsUpdateSchema(BaseSchema):
     )
     llm_provider: LLMProvider | None = None
     timezone: str | None = None
+    day_starts_at: time | None = Field(default=None, le=LATEST_DAY_START)
     base_personality_slug: str | None = None
     llm_personality_amendments: list[str] | None = None
     morning_overview_time: time | None = None  # HH:MM format in user's local timezone

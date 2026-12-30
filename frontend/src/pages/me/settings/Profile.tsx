@@ -18,6 +18,7 @@ const ProfileSettingsPage: Component = () => {
     JSON.stringify({
       name: profile.name ?? null,
       timezone: profile.timezone ?? null,
+      day_starts_at: profile.day_starts_at?.slice(0, 5) ?? null,
       template_defaults: profile.template_defaults ?? [],
     });
 

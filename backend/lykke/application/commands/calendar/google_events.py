@@ -11,6 +11,7 @@ from lykke.application.gateways.google_protocol import (
     GoogleCalendarChanges,
     GoogleEvent,
 )
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntity,
@@ -43,7 +44,7 @@ def read_changes(
     changes: GoogleCalendarChanges,
     recurring_events: Mapping[str, GoogleEvent],
     *,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> CalendarChanges:
     """Read Google's changes.
 
@@ -52,7 +53,8 @@ def read_changes(
         changes: The changes.
         recurring_events: The repeating events behind the changes, by ID. Google has the
             rule and the current name there, and doesn't have it if it no longer exists.
-        user_timezone: The timezone for events that don't have one.
+        day_clock: Tells which day an event is on, and the timezone for events
+            that don't have one.
     """
     entries: list[CalendarEntryEntity] = []
     cancelled_platform_ids: list[str] = []
@@ -68,7 +70,7 @@ def read_changes(
             calendar,
             recurring_event,
             platform_id=recurring_event_id,
-            user_timezone=user_timezone,
+            day_clock=day_clock,
         )
         series[found.id] = found
 
@@ -85,7 +87,7 @@ def read_changes(
                 calendar,
                 event,
                 platform_id=series_platform_id,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             )
             newest = series.get(found.id)
             if newest is None or found.updated_at > newest.updated_at:
@@ -96,7 +98,7 @@ def read_changes(
                 event,
                 recurring_event=recurring_event,
                 series_platform_id=series_platform_id,
-                user_timezone=user_timezone,
+                day_clock=day_clock,
             )
         )
 
@@ -114,9 +116,9 @@ def _read_entry(
     *,
     recurring_event: GoogleEvent | None,
     series_platform_id: str | None,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> CalendarEntryEntity:
-    timezone = event.get("timeZone") or user_timezone or "UTC"
+    timezone = event.get("timeZone") or day_clock.timezone or "UTC"
     starts_at = _parse_time(event.get("start"), timezone)
     original_starts_at = (
         _parse_time(event["originalStartTime"], timezone)
@@ -138,8 +140,7 @@ def _read_entry(
         frequency=parse_frequency(recurrence),
         created_at=parse_timestamp(event.get("created")),
         updated_at=parse_timestamp(event.get("updated")),
-        timezone=event.get("start", {}).get("timeZone") or user_timezone,
-        user_timezone=user_timezone,
+        day_clock=day_clock,
         category=calendar.default_event_category,
         is_instance_exception=(
             series_platform_id is not None
@@ -157,9 +158,9 @@ def _read_series(
     event: GoogleEvent,
     *,
     platform_id: str,
-    user_timezone: str | None,
+    day_clock: DayClock,
 ) -> CalendarEntrySeriesEntity:
-    timezone = event.get("timeZone") or user_timezone or "UTC"
+    timezone = event.get("timeZone") or day_clock.timezone or "UTC"
     recurrence = event.get("recurrence") or []
     return CalendarEntrySeriesEntity(
         id=_series_id(platform_id),

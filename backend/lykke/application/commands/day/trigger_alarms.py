@@ -10,7 +10,7 @@ from loguru import logger
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import DayRepositoryReadOnlyProtocol
 from lykke.core.exceptions import NotFoundError
-from lykke.core.utils.dates import get_current_date, get_current_datetime
+from lykke.core.utils.dates import get_current_datetime
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
 
@@ -35,8 +35,6 @@ class TriggerAlarmsHandler(BaseCommandHandler[TriggerAlarmsCommand, None]):
 
     async def handle(self, command: TriggerAlarmsCommand) -> None:
         """Evaluate alarms for today and yesterday (snoozed only) and persist changes."""
-        timezone = self.settings.timezone
-
         evaluation_time = (
             command.evaluation_datetime
             if command.evaluation_datetime is not None
@@ -45,7 +43,7 @@ class TriggerAlarmsHandler(BaseCommandHandler[TriggerAlarmsCommand, None]):
         target_date = (
             command.target_date
             if command.target_date is not None
-            else get_current_date(timezone)
+            else self.settings.day_clock.today()
         )
         previous_date = target_date - dt_timedelta(days=1)
 

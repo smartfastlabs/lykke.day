@@ -10,7 +10,7 @@ from lykke.application.queries import (
     GetUnfinishedWorkHandler,
     GetUnfinishedWorkQuery,
 )
-from lykke.core.utils.dates import get_current_date
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import BrainDumpEntity, MessageEntity
 
@@ -51,14 +51,14 @@ async def test_a_new_day_is_announced_even_if_it_was_already_scheduled(
             assert names.count("NewDayEvent") == 1
 
     [day] = await day_repo.all()
-    assert day.date == get_current_date()
+    assert day.date == DayClock().today()
 
 
 @pytest.mark.asyncio
 async def test_finds_messages_and_brain_dumps_that_were_cut_short(
     handlers, message_repo, brain_dump_repo
 ) -> None:
-    today = get_current_date()
+    today = DayClock().today()
 
     def message(role: str, **fields) -> MessageEntity:
         return MessageEntity(

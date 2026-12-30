@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.core.utils.dates import get_current_date
 
 from .schedule_day import ScheduleDayCommand, ScheduleDayHandler
 
@@ -20,7 +19,7 @@ class StartNewDayHandler(BaseCommandHandler[StartNewDayCommand, None]):
 
     async def handle(self, command: StartNewDayCommand) -> None:
         """Begin today. Doing it again changes nothing."""
-        today = get_current_date(self.settings.timezone)
+        today = self.settings.day_clock.today()
         context = await self.schedule_day_handler.handle(ScheduleDayCommand(date=today))
         async with self.new_uow() as uow:
             context.day.announce()

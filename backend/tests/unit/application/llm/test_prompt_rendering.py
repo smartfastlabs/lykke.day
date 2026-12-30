@@ -10,6 +10,7 @@ from dobles import allow
 from lykke.application.llm import render_general_system_prompt, render_system_prompt
 from lykke.application.llm.prompt_rendering import render_context_prompt
 from lykke.application.repositories import UseCaseConfigRepositoryReadOnlyProtocol
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     DayEntity,
@@ -48,6 +49,7 @@ def test_render_context_prompt_serializes_llm_prompt_context() -> None:
         usecase="process_chat_message",
         prompt_context=prompt_context,
         current_time=current_time,
+        day_clock=DayClock(),
         extra_template_vars={"inbound_message": inbound_message},
     )
 

@@ -46,7 +46,7 @@ async def create_calendar_entry(
         )
     )
     return map_calendar_entry_to_schema(
-        entry, user_timezone=settings.timezone
+        entry, day_clock=settings.day_clock
     )
 
 
@@ -70,6 +70,7 @@ async def update_calendar_entry(
         UpdateCalendarEntryHandler,
         Depends(create_command_handler(UpdateCalendarEntryHandler)),
     ],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> CalendarEntrySchema:
     """Update a calendar entry."""
     update_object = value_objects.CalendarEntryUpdateObject(
@@ -85,4 +86,4 @@ async def update_calendar_entry(
     updated = await handler.handle(
         UpdateCalendarEntryCommand(calendar_entry_id=uuid, update_data=update_object)
     )
-    return map_calendar_entry_to_schema(updated)
+    return map_calendar_entry_to_schema(updated, day_clock=settings.day_clock)

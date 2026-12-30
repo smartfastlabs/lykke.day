@@ -1,6 +1,4 @@
-from datetime import UTC
 from typing import Any, ClassVar
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.sql import Select
 
@@ -69,20 +67,13 @@ class CalendarEntryRepository(
         ends_at_utc = ensure_datetime_utc(calendar_entry.ends_at)
         created_at_utc = ensure_datetime_utc(calendar_entry.created_at)
         updated_at_utc = ensure_datetime_utc(calendar_entry.updated_at)
-        user_timezone = calendar_entry.user_timezone or calendar_entry.timezone
         if starts_at_utc is None:
             raise ValueError("CalendarEntry starts_at is required")
-        try:
-            tz = ZoneInfo(user_timezone) if user_timezone else UTC
-        except (ZoneInfoNotFoundError, ValueError):
-            tz = UTC
-        date_for_user = starts_at_utc.astimezone(tz).date()
 
         row: dict[str, Any] = {
             "id": calendar_entry.id,
-            "date": date_for_user,
-            "day_id": calendar_entry.day_id
-            or DayEntity.id_from_date(date_for_user),
+            "date": calendar_entry.date,
+            "day_id": DayEntity.id_from_date(calendar_entry.date),
             "name": calendar_entry.name,
             "calendar_id": calendar_entry.calendar_id,
             "calendar_entry_series_id": calendar_entry.calendar_entry_series_id,

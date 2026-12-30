@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime, time
 from uuid import uuid4
 
+from lykke.core.utils.dates import DayClock
 from lykke.core.utils.day_context_serialization import serialize_day_context
 from lykke.domain import value_objects
 from lykke.domain.entities import (
@@ -109,7 +110,7 @@ def test_serialize_day_context_with_llm_prompt_data() -> None:
         push_notifications=[push_notification],
     )
 
-    serialized = serialize_day_context(context, current_time=current_time)
+    serialized = serialize_day_context(context, current_time=current_time, day_clock=DayClock())
 
     assert serialized["current_time"] == current_time.isoformat()
     assert serialized["day"]["id"] == str(day.id)

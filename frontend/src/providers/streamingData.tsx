@@ -54,7 +54,7 @@ import {
   type DomainEventEnvelope,
   type WsClient,
 } from "@/utils/wsClient";
-import { getDateString } from "@/utils/dates";
+import { useDayClock } from "@/providers/dayClock";
 
 interface StreamingDataContextValue {
   // The main data - provides loading/error states
@@ -221,6 +221,8 @@ export function StreamingDataProvider(props: ParentProps) {
   >(null);
   const [debugEvents, setDebugEvents] = createSignal<StreamingDebugEvent[]>([]);
 
+  const dayClock = useDayClock();
+
   let debugEventSeq = 0;
 
   const routines = createMemo(() => {
@@ -237,7 +239,7 @@ export function StreamingDataProvider(props: ParentProps) {
     string | null
   >(null);
   const [lastSeenLocalDate, setLastSeenLocalDate] = createSignal(
-    getDateString(new Date()),
+    dayClock().today(),
   );
 
   type BrainDumpWithOptionalId = Omit<BrainDump, "id"> & {
@@ -396,7 +398,7 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const forceReconnectForNewDay = (reason: string) => {
-    const localDate = getDateString(new Date());
+    const localDate = dayClock().today();
     const contextDate = dayContextStore.data?.day?.date ?? null;
 
     // Avoid reconnect loops if the backend keeps sending an unexpected day date.
@@ -425,7 +427,7 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const maybeHandleDayRollover = (reason: string) => {
-    const localDate = getDateString(new Date());
+    const localDate = dayClock().today();
     const contextDate = dayContextStore.data?.day?.date;
     const lastSeen = lastSeenLocalDate();
 
@@ -497,7 +499,7 @@ export function StreamingDataProvider(props: ParentProps) {
 
       // Fall back to combining the day date with the alarm time (local time).
       if (dayDate && alarm.time) {
-        const d = new Date(`${dayDate}T${alarm.time}`);
+        const d = dayClock().at(dayDate, alarm.time);
         const t = d.getTime();
         return Number.isFinite(t) ? t : null;
       }

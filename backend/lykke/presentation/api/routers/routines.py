@@ -14,6 +14,7 @@ from lykke.presentation.api.schemas import TaskSchema
 from lykke.presentation.api.schemas.mappers import map_task_to_schema
 
 from .dependencies.factories import create_command_handler
+from .dependencies.services import get_current_settings
 
 router = APIRouter()
 
@@ -26,9 +27,13 @@ async def record_routine_action(
         RecordRoutineActionHandler,
         Depends(create_command_handler(RecordRoutineActionHandler)),
     ],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
 ) -> list[TaskSchema]:
     """Record an action on all tasks in a routine for today."""
     updated_tasks = await handler.handle(
         RecordRoutineActionCommand(routine_id=uuid, action=action)
     )
-    return [map_task_to_schema(task) for task in updated_tasks]
+    return [
+        map_task_to_schema(task, day_clock=settings.day_clock)
+        for task in updated_tasks
+    ]

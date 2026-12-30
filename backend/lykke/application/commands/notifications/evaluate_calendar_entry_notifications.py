@@ -29,9 +29,7 @@ from lykke.application.repositories import (
 )
 from lykke.application.utils.filters import filter_upcoming_calendar_entries
 from lykke.core.utils.dates import (
-    get_current_date,
     get_current_datetime,
-    get_tomorrows_date,
     resolve_timezone,
 )
 from lykke.core.utils.serialization import dataclass_to_json_dict
@@ -92,8 +90,8 @@ class CalendarEntryNotificationHandler(
             await self._maybe_send_for_entry(entry, rules, now)
 
     async def _load_calendar_entries(self) -> list[CalendarEntryEntity]:
-        timezone = self.settings.timezone
-        dates = {get_current_date(timezone), get_tomorrows_date(timezone)}
+        day_clock = self.settings.day_clock
+        dates = {day_clock.today(), day_clock.tomorrow()}
         entries: list[CalendarEntryEntity] = []
         for day_date in dates:
             entries.extend(
@@ -204,6 +202,7 @@ class CalendarEntryNotificationHandler(
         content_str = json.dumps(filtered_content)
         async with self.new_uow() as uow:
             notification = PushNotificationEntity(
+                date=self.settings.day_clock.today(),
                 push_subscription_ids=[],
                 content=content_str,
                 status="skipped",
@@ -222,18 +221,17 @@ class CalendarEntryNotificationHandler(
         scheduled_for: datetime,
         triggered_by: str,
     ) -> None:
-        timezone = resolve_timezone(self.settings.timezone)
-        local_dt = scheduled_for.astimezone(timezone)
+        day_date = self.settings.day_clock.date_of(scheduled_for)
         alarm_id = uuid5(
             NAMESPACE_DNS,
             f"{entry.id}:{entry.starts_at.isoformat()}:{rule.minutes_before}:{rule.channel.value}",
         )
 
-        day_id = DayEntity.id_from_date(local_dt.date())
+        day_id = DayEntity.id_from_date(day_date)
         try:
             day = await self.day_ro_repo.get(day_id)
         except Exception:  # pylint: disable=broad-except
-            logger.debug(f"Skipping kiosk alarm; day not found for {local_dt.date()}")
+            logger.debug(f"Skipping kiosk alarm; day not found for {day_date}")
             return
 
         if any(alarm.id == alarm_id for alarm in day.alarms):
@@ -242,10 +240,12 @@ class CalendarEntryNotificationHandler(
         day.add_event(
             AlarmTriggeredEvent(
                 day_id=day_id,
-                date=local_dt.date(),
+                date=day_date,
                 alarm_id=alarm_id,
                 alarm_name=f"Calendar reminder: {entry.name}",
-                alarm_time=local_dt.time(),
+                alarm_time=scheduled_for.astimezone(
+                    resolve_timezone(self.settings.timezone)
+                ).time(),
                 alarm_type=value_objects.AlarmType.KIOSK,
                 alarm_url="",
             )
