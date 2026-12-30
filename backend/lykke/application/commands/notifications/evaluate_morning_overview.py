@@ -186,7 +186,7 @@ class MorningOverviewHandler(
                     logger.debug(
                         f"No push subscriptions found for user {self.user.id}",
                     )
-                    async with self._uow_factory.create(self.user) as uow:
+                    async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
                             user_id=self.user.id,
                             push_subscription_ids=[],
