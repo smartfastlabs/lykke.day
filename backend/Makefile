@@ -1,4 +1,4 @@
-.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod import-hosted-setup setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
+.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
 
 COMPOSE_FILE := ../docker-compose.yml
 COMPOSE := docker compose -f $(COMPOSE_FILE)
@@ -156,7 +156,3 @@ migrate-data-to-prod: docker-build
 	else \
 		$(COMPOSE) run --rm --no-deps -T -e DEST_DATABASE_URL=$$DEST_DATABASE_URL $(API_SERVICE) poetry run python scripts/migrate_data_to_production.py $(ARGS); \
 	fi
-
-import-hosted-setup: docker-up
-	@if [ -z "$(BACKUP)" ]; then echo "Usage: make import-hosted-setup BACKUP=path/to/backup.dump"; exit 1; fi
-	@scripts/import_hosted_setup.sh "$(BACKUP)" lykke_postgres
