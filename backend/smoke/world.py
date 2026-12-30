@@ -14,11 +14,12 @@ from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from starlette.datastructures import State
 
-from lykke.application.commands.auth import SetUpOwnerCommand, SetUpOwnerHandler
+from lykke.application.commands.auth import SetUpCommand, SetUpHandler
 from lykke.application.commands.calendar import (
-    SyncAllCalendarsCommand,
-    SyncAllCalendarsHandler,
+    EnsureLykkeCalendarCommand,
+    EnsureLykkeCalendarHandler,
 )
 from lykke.application.commands.day import (
     ScheduleDayCommand,
@@ -30,12 +31,10 @@ from lykke.application.commands.task import (
     RecordTaskActionCommand,
     RecordTaskActionHandler,
 )
-from lykke.application.commands.user import UpdateUserCommand, UpdateUserHandler
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
+from lykke.core.utils.passwords import hash_password
 from lykke.domain import value_objects
 from lykke.domain.entities import (
-    AuthTokenEntity,
-    CalendarEntity,
     CalendarEntryEntity,
     DayEntity,
     DayTemplateEntity,
@@ -45,13 +44,14 @@ from lykke.domain.entities import (
     RoutineDefinitionEntity,
     TaskDefinitionEntity,
     TaskEntity,
-    UserEntity,
 )
-from lykke.infrastructure.gateways import InMemoryPubSubGateway, google
+from lykke.infrastructure.gateways import (
+    CredentialsFile,
+    InMemoryPubSubGateway,
+    SettingsFile,
+)
 from lykke.infrastructure.repositories import (
-    AuthTokenRepository,
     CalendarEntryRepository,
-    CalendarRepository,
     DayRepository,
     DayTemplateRepository,
     DeviceSessionRepository,
@@ -64,10 +64,10 @@ from lykke.infrastructure.repositories import (
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.handler_factory import CommandHandlerFactory
-from tests.support.fake_google_calendar import FakeGoogleCalendar
+
+PASSWORD = "smoke-test-password"
 
 
 @dataclass(frozen=True)
@@ -79,87 +79,35 @@ class SeedTask:
     by: str | None = None
 
 
-class _Google:
-    """Stands in for Google's API client, with a separate fake for every calendar."""
-
-    def __init__(self) -> None:
-        self.calendars: dict[str, FakeGoogleCalendar] = {}
-
-    def events(self) -> _Google:
-        return self
-
-    def list(self, **params: Any) -> Any:
-        return self.calendars[params["calendarId"]].list(**params)
-
-    def get(self, **params: Any) -> Any:
-        return self.calendars[params["calendarId"]].get(**params)
-
-
-@dataclass(frozen=True)
-class GoogleCalendar:
-    """A calendar as its owner uses it in Google. Lykke hears about it when it syncs."""
-
-    world: World
-    fake: FakeGoogleCalendar
-
-    def meeting(self, name: str, at: str, *, day: int = 0) -> None:
-        """Add an hour long meeting."""
-        self.fake.add(self._event_id(name), name, self.world.at(at, day=day))
-
-    def move(self, name: str, to: str, *, day: int = 0) -> None:
-        self.fake.move(self._event_id(name), self.world.at(to, day=day))
-
-    def cancel(self, name: str) -> None:
-        self.fake.cancel(self._event_id(name))
-
-    @staticmethod
-    def _event_id(name: str) -> str:
-        return name.lower().replace(" ", "")
-
-
 class World:
     """The owner and their data."""
 
-    def __init__(self, starts_at: datetime, user: UserEntity) -> None:
+    def __init__(self, starts_at: datetime) -> None:
         self.starts_at = starts_at
-        self.user = user
-        self._google = _Google()
-        google.build = lambda *_args, **_kwargs: self._google
+        # What the running app uses, or None while it's stopped.
+        self.app: State | None = None
 
     @classmethod
     async def create(cls, starts_at: datetime) -> World:
         """Set Lykke up for a new owner, as `make setup` does."""
-        identity_access = UnauthenticatedIdentityAccess()
-        await SetUpOwnerHandler(
-            identity_access=identity_access,
-            uow_factory=SqlAlchemyUnitOfWorkFactory(
-                pubsub_gateway=InMemoryPubSubGateway()
-            ),
-        ).handle(SetUpOwnerCommand(name="Sam"))
-        [owner] = await identity_access.list_active_users()
-        world = cls(starts_at, owner)
-        world.user = (
-            await world._handlers()
-            .create(UpdateUserHandler)
-            .handle(
-                UpdateUserCommand(
-                    update_data=value_objects.UserUpdateObject(
-                        settings_update=value_objects.UserSettingUpdate.from_dict(
-                            {"timezone": str(starts_at.tzinfo)}
-                        )
-                    )
-                )
-            )
+        world = cls(starts_at)
+        await world._handlers().create(SetUpHandler).handle(SetUpCommand(name="Sam"))
+        # In place of the generated one, so that a flow can say what to type.
+        CredentialsFile().save(
+            value_objects.Credentials(hashed_password=hash_password(PASSWORD))
         )
+        world.settings(timezone=str(starts_at.tzinfo))
         return world
 
     def _handlers(self) -> CommandHandlerFactory:
-        # Like the command line, this isn't connected to open apps.
-        return CommandHandlerFactory(
-            user=self.user,
+        """Get handlers that act like another device, which open apps hear about."""
+        return CommandHandlerFactory.load(
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(
-                pubsub_gateway=InMemoryPubSubGateway()
+                pubsub_gateway=(
+                    self.app.pubsub_gateway if self.app else InMemoryPubSubGateway()
+                ),
+                background=self.app.background if self.app else None,
             ),
         )
 
@@ -178,8 +126,8 @@ class World:
 
     async def alarm(self, name: str, at: str) -> None:
         """Add an alarm to every day."""
-        repo = DayTemplateRepository(user=self.user)
-        template_id = DayTemplateEntity.id_from_slug_and_user("default", self.user.id)
+        repo = DayTemplateRepository()
+        template_id = DayTemplateEntity.id_from_slug("default")
         template = await repo.get(template_id)
         alarm = value_objects.Alarm(
             name=name,
@@ -192,9 +140,8 @@ class World:
         """Add a routine to every day."""
         routine_tasks = []
         for task in tasks:
-            definition = await TaskDefinitionRepository(user=self.user).put(
+            definition = await TaskDefinitionRepository().put(
                 TaskDefinitionEntity(
-                    user_id=self.user.id,
                     name=task.name,
                     description="",
                     type=value_objects.TaskType.CHORE,
@@ -216,9 +163,8 @@ class World:
                     ),
                 )
             )
-        await RoutineDefinitionRepository(user=self.user).put(
+        await RoutineDefinitionRepository().put(
             RoutineDefinitionEntity(
-                user_id=self.user.id,
                 name=name,
                 category=value_objects.TaskCategory.HOUSE,
                 routine_definition_schedule=value_objects.RecurrenceSchedule(
@@ -228,38 +174,43 @@ class World:
             )
         )
 
-    async def calendar(self, name: str) -> GoogleCalendar:
-        """Connect a Google calendar. Get it again later by the same name."""
-        platform_id = f"{name.lower()}@example.com"
-        if platform_id not in self._google.calendars:
-            token = await AuthTokenRepository(user=self.user).put(
-                AuthTokenEntity(user_id=self.user.id, platform="google", token="fake")
+    async def meeting(
+        self, name: str, at: str, *, day: int = 0, minutes: int = 60
+    ) -> None:
+        """Add a meeting to Lykke's own calendar, without notifying anybody."""
+        calendar = (
+            await self._handlers()
+            .create(EnsureLykkeCalendarHandler)
+            .handle(EnsureLykkeCalendarCommand())
+        )
+        starts_at = self.at(at, day=day)
+        await CalendarEntryRepository().put(
+            CalendarEntryEntity(
+                calendar_id=calendar.id,
+                name=name,
+                platform="lykke",
+                platform_id=f"{name} {starts_at.isoformat()}",
+                status="confirmed",
+                frequency=value_objects.TaskFrequency.ONCE,
+                starts_at=starts_at,
+                ends_at=starts_at + timedelta(minutes=minutes),
+                user_timezone=str(self.starts_at.tzinfo),
             )
-            await CalendarRepository(user=self.user).put(
-                CalendarEntity(
-                    user_id=self.user.id,
-                    name=name,
-                    platform="google",
-                    platform_id=platform_id,
-                    auth_token_id=token.id,
-                    sync_enabled=True,
-                )
-            )
-            self._google.calendars[platform_id] = FakeGoogleCalendar()
-        return GoogleCalendar(self, self._google.calendars[platform_id])
+        )
+
+    @staticmethod
+    def settings(**changes: Any) -> value_objects.Settings:
+        """Change settings, and return all of them."""
+        store = SettingsFile()
+        update = value_objects.SettingsUpdate.from_dict(changes)
+        store.save(update.merge(store.get()))
+        return store.get()
 
     async def finish_setup(self, push_url: str) -> str:
-        """Do the first sync, sign a device in for pushes and pages; return its token."""
-        # Before there is a device to push to, or it would hear about every meeting.
-        await (
-            self._handlers()
-            .create(SyncAllCalendarsHandler)
-            .handle(SyncAllCalendarsCommand())
-        )
+        """Sign a device in for pushes and pages, and return its token."""
         key = ec.generate_private_key(ec.SECP256R1()).public_key()
-        await PushSubscriptionRepository(user=self.user).put(
+        await PushSubscriptionRepository().put(
             PushSubscriptionEntity(
-                user_id=self.user.id,
                 device_name="Phone",
                 endpoint=push_url,
                 p256dh=_encode(
@@ -269,10 +220,8 @@ class World:
             )
         )
         token = generate_device_token()
-        await DeviceSessionRepository(user=self.user).insert(
-            DeviceSessionEntity(
-                user_id=self.user.id, token_hash=hash_device_token(token), name="Phone"
-            )
+        await DeviceSessionRepository().insert(
+            DeviceSessionEntity(token_hash=hash_device_token(token), name="Phone")
         )
         return token
 
@@ -291,10 +240,10 @@ class World:
             )
         )
 
-    # Changing things without the app that is open
+    # Changing things from another device
 
     async def complete_task(self, name: str) -> None:
-        """Complete one of today's tasks, as another device would."""
+        """Complete one of today's tasks."""
         task = await self.find_task(name)
         await (
             self._handlers()
@@ -310,20 +259,20 @@ class World:
     # Looking at what was saved
 
     async def find_meeting(self, name: str) -> CalendarEntryEntity:
-        entries = await CalendarEntryRepository(user=self.user).all()
+        entries = await CalendarEntryRepository().all()
         return _only(name, entries)
 
     async def find_task(self, name: str, *, day: int = 0) -> TaskEntity:
         query = value_objects.TaskQuery(date=self.date(day))
-        return _only(name, await TaskRepository(user=self.user).search(query))
+        return _only(name, await TaskRepository().search(query))
 
     async def find_alarm(self, name: str, *, day: int = 0) -> value_objects.Alarm:
-        day_id = DayEntity.id_from_date_and_user(self.date(day), self.user.id)
-        return _only(name, (await DayRepository(user=self.user).get(day_id)).alarms)
+        day_id = DayEntity.id_from_date(self.date(day))
+        return _only(name, (await DayRepository().get(day_id)).alarms)
 
     async def pushes(self) -> list[PushNotificationEntity]:
         """Get every notification, oldest first."""
-        pushes = await PushNotificationRepository(user=self.user).all()
+        pushes = await PushNotificationRepository().all()
         return sorted(pushes, key=lambda push: push.sent_at)
 
     async def reminder_times(self, meeting: str) -> list[str]:

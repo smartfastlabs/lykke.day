@@ -103,11 +103,13 @@ def _claim(flow_name: str, run_dir: Path, control_port: int) -> None:
 
 def _start_server(flow_name: str, run_dir: Path, port: int, control_port: int) -> None:
     frontend = build_frontend()
+    data_dir = run_dir / "data"
+    create_database(data_dir)
     environment = {
         **os.environ,
         # Test keys, and it keeps the app's own scheduler off.
         "ENV_FILE": ".env.test",
-        "DATABASE_PATH": str(create_database(run_dir)),
+        "DATA_DIR": str(data_dir),
         "API_PREFIX": "/api",
         "WEB_DOMAIN": f"http://127.0.0.1:{port}",
         "SMOKE_FRONTEND": str(frontend),

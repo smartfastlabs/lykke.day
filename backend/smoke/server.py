@@ -26,7 +26,7 @@ from starlette.types import Scope
 
 # Before the clock is replaced, so that Pydantic knows the real datetime.
 from lykke.app import app as lykke_app
-from lykke.presentation.api.routers.dependencies.user import COOKIE_NAME
+from lykke.presentation.api.routers.dependencies.device import COOKIE_NAME
 from lykke.presentation.background import Scheduler
 
 from .browser import Browser
@@ -125,6 +125,7 @@ class Harness:
             await asyncio.sleep(0.05)
         # The harness is what looks at the time here, so the app's own scheduler is off.
         self._scheduler = Scheduler(lykke_app.state.background)
+        self.world.app = lykke_app.state
         self._last_look = self.now()
         await self._scheduler._look(None, self._last_look)
         return "Started"
@@ -135,7 +136,7 @@ class Harness:
             raise ValueError("The app isn't running")
         self._app_server.should_exit = True
         await self._app_task
-        self._app_server = self._app_task = None
+        self._app_server = self._app_task = self.world.app = None
         return "Stopped"
 
     # Time

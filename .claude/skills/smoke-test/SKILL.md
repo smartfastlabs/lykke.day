@@ -16,8 +16,7 @@ poetry -C backend run python -m smoke <command>
 ```
 
 It needs `poetry -C backend install`, `npm ci` in `frontend/` with the Node version in
-`frontend/.nvmrc`, and once `poetry -C backend run playwright install chromium`. SQLite
-3.51.0 and 3.51.1 make Lykke hang, so `start` refuses to run with them.
+`frontend/.nvmrc`, and once `poetry -C backend run playwright install chromium`.
 
 ## Running a flow
 
@@ -90,4 +89,5 @@ Then run the flow, break what it tests on purpose, and make sure that it fails.
 ## When a run itself goes wrong
 
 Everything about a run is in `backend/smoke/.runs/<flow>-<time>/`: `server.log`,
-`lykke.db`, screenshots and the report. The database is a normal SQLite file.
+screenshots, the report, and Lykke's own folder in `data/`. The database is a normal
+SQLite file.

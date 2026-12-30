@@ -2,7 +2,7 @@
 starts_at: 2026-03-10 09:40
 timezone: America/Chicago
 ---
-# Two meetings at the same time, on different calendars
+# Two meetings at the same time
 
 Neither meeting may hide the other. Saying no to one has to silence only that one.
 Lykke doesn't warn about conflicts, so a missing warning isn't a failure.
