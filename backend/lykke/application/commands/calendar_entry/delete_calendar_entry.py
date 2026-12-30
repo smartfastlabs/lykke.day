@@ -17,7 +17,7 @@ class DeleteCalendarEntryCommand(Command):
 class DeleteCalendarEntryHandler(
     BaseCommandHandler[DeleteCalendarEntryCommand, None]
 ):
-    """Delete a calendar entry (any platform; user-scoped)."""
+    """Delete a calendar entry (any platform)."""
 
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
 

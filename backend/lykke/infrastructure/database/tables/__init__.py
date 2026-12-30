@@ -2,7 +2,6 @@
 
 from .auth_tokens import AuthToken
 from .base import Base, metadata
-from .bot_personalities import BotPersonality
 from .brain_dumps import BrainDump
 from .calendar_entries import CalendarEntry
 from .calendar_entry_series import CalendarEntrySeries
@@ -22,13 +21,11 @@ from .tasks import Task
 from .time_block_definitions import TimeBlockDefinition
 from .trigger_tactics import TriggerTactic
 from .triggers import Trigger
-from .user_check_ins import UserCheckIn
 from .usecase_config import UseCaseConfig
-from .users import User
+from .user_check_ins import UserCheckIn
 
 # Export table objects for Core-style queries
 auth_tokens_tbl = AuthToken.__table__
-bot_personalities_tbl = BotPersonality.__table__
 brain_dumps_tbl = BrainDump.__table__
 calendar_entries_tbl = CalendarEntry.__table__
 calendar_entry_series_tbl = CalendarEntrySeries.__table__
@@ -50,14 +47,12 @@ tasks_tbl = Task.__table__
 time_block_definitions_tbl = TimeBlockDefinition.__table__
 usecase_configs_tbl = UseCaseConfig.__table__
 user_check_ins_tbl = UserCheckIn.__table__
-users_tbl = User.__table__
 
 __all__ = [
     # ORM Models
     "AuthToken",
     # Base and metadata
     "Base",
-    "BotPersonality",
     "BrainDump",
     "Calendar",
     "CalendarEntry",
@@ -78,11 +73,9 @@ __all__ = [
     "TriggerTactic",
     "TimeBlockDefinition",
     "UseCaseConfig",
-    "User",
     "UserCheckIn",
     # Table objects (for Core-style queries)
     "auth_tokens_tbl",
-    "bot_personalities_tbl",
     "brain_dumps_tbl",
     "calendar_entries_tbl",
     "calendar_entry_series_tbl",
@@ -105,5 +98,4 @@ __all__ = [
     "time_block_definitions_tbl",
     "usecase_configs_tbl",
     "user_check_ins_tbl",
-    "users_tbl",
 ]

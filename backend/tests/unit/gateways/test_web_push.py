@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
-
 import pytest
 
 from lykke.core.exceptions import PushNotificationError
@@ -24,7 +22,6 @@ class _DummyWpClient:
 
 def _build_subscription() -> PushSubscriptionEntity:
     return PushSubscriptionEntity(
-        user_id=uuid4(),
         device_name="Test Device",
         endpoint="https://example.com/push",
         p256dh="p256dh",

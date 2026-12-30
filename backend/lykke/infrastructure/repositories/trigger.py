@@ -13,12 +13,10 @@ from lykke.infrastructure.database.tables import (
     triggers_tbl,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class TriggerRepository(
-    UserScopedBaseRepository[TriggerEntity, value_objects.TriggerQuery]
-):
+class TriggerRepository(BaseRepository[TriggerEntity, value_objects.TriggerQuery]):
     Object = TriggerEntity
     table = triggers_tbl
     QueryClass = value_objects.TriggerQuery
@@ -40,7 +38,6 @@ class TriggerRepository(
         """Convert a Trigger entity to a database row dict."""
         return {
             "id": trigger.id,
-            "user_id": trigger.user_id,
             "name": trigger.name,
             "description": trigger.description,
         }
@@ -55,7 +52,6 @@ class TriggerRepository(
                     trigger_tactics_tbl.c.tactic_id == tactics_tbl.c.id,
                 )
                 .where(trigger_tactics_tbl.c.trigger_id == trigger_id)
-                .where(trigger_tactics_tbl.c.user_id == self.user_id)
             )
             result = await conn.execute(stmt)
             rows = result.mappings().all()
@@ -67,8 +63,7 @@ class TriggerRepository(
         """Replace all tactics linked to a trigger."""
         async with self._get_connection(for_write=True) as conn:
             delete_stmt = delete(trigger_tactics_tbl).where(
-                trigger_tactics_tbl.c.trigger_id == trigger_id,
-                trigger_tactics_tbl.c.user_id == self.user_id,
+                trigger_tactics_tbl.c.trigger_id == trigger_id
             )
             await conn.execute(delete_stmt)
 
@@ -78,7 +73,6 @@ class TriggerRepository(
             rows = [
                 {
                     "id": uuid4(),
-                    "user_id": self.user_id,
                     "trigger_id": trigger_id,
                     "tactic_id": tactic_id,
                 }

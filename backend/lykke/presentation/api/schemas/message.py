@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from typing import Annotated, Any
-from uuid import UUID
 
 from pydantic import StringConstraints
 
@@ -12,7 +11,6 @@ from .base import BaseEntitySchema, BaseSchema
 class MessageSchema(BaseEntitySchema):
     """API schema for Message entity."""
 
-    user_id: UUID
     role: str
     content: str
     meta: dict[str, Any] | None = None

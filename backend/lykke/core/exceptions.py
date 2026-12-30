@@ -25,6 +25,13 @@ class BadRequestError(BaseError):
     _message = "Invalid request"
 
 
+class InvalidFileError(BaseError):
+    """A file that people can change by hand has a mistake in it."""
+
+    status_code = 500
+    _message = "Can't read a file"
+
+
 class ConflictError(BaseError):
     status_code = 409
     _message = "Something else is still working on this"
@@ -58,6 +65,13 @@ class ServerError(BaseError):
     _message = "An internal server error occurred"
 
 
+class SyncTokenExpiredError(BaseError):
+    """The provider no longer knows what changed since last time."""
+
+    status_code = 409
+    _message = "Everything has to be read again"
+
+
 class TokenExpiredError(BaseError):
     status_code = 401
     _message = "Token has expired"
@@ -68,13 +82,6 @@ class DomainError(BaseError):
 
     status_code = 400
     _message = "Domain rule violation"
-
-
-class UserScopeRequiredError(BaseError):
-    """Error raised when a user-scoped dependency is constructed without a user."""
-
-    status_code = 500
-    _message = "User scope is required"
 
 
 __all__ = [
@@ -90,5 +97,4 @@ __all__ = [
     "PushNotificationError",
     "ServerError",
     "TokenExpiredError",
-    "UserScopeRequiredError",
 ]

@@ -67,10 +67,10 @@ class GetDayContextHandler(
         Returns:
             A DayContext with all related data
         """
-        day_id = DayEntity.id_from_date_and_user(date, self.user.id)
+        day_id = DayEntity.id_from_date(date)
 
         start_of_day, end_of_day = get_utc_day_bounds(
-            date, timezone=self.user.settings.timezone
+            date, timezone=self.settings.timezone
         )
 
         (
@@ -233,7 +233,7 @@ class GetDayContextHandler(
             if routine_definition.id in routine_definition_ids:
                 routines.append(
                     RoutineEntity.from_definition(
-                        routine_definition, date, self.user.id
+                        routine_definition, date
                     )
                 )
         return routines

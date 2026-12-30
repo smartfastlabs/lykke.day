@@ -31,7 +31,7 @@ PROTOCOLS = Path("lykke/application/repositories")
 REPOSITORIES = Path("lykke/infrastructure/repositories")
 QUERIES = Path("lykke/domain/value_objects/query.py")
 TABLES = Path("lykke/infrastructure/database/tables")
-BASE = "UserScopedBaseRepository"
+BASE = "BaseRepository"
 FORBIDDEN = {
     PROTOCOLS: ("lykke.infrastructure", "lykke.presentation"),
     REPOSITORIES: ("lykke.presentation",),
@@ -39,7 +39,6 @@ FORBIDDEN = {
 WRITES = re.compile(
     r"(put|insert|delete|bulk_delete|apply|set|update|save|remove)(_|$)"
 )
-STATEMENTS = {"select", "insert", "pg_insert", "update", "delete"}
 
 
 def locate(path: Path) -> tuple[Path, Path] | None:
@@ -225,8 +224,6 @@ def check_query(cls: ast.ClassDef, backend: Path, query: str) -> Iterator[Proble
     line = function.lineno if function else cls.lineno
     if function and "super().build_query(" not in body:
         yield line, "build_query() must start from super().build_query(query)."
-    if "user_id ==" in body or "== self.user_id" in body:
-        yield line, "build_query() already filters by user, so leave user_id out."
     for name in query_filters(backend, query):
         if not re.search(rf"\bquery\.{name}\b", body):
             yield (
@@ -236,27 +233,11 @@ def check_query(cls: ast.ClassDef, backend: Path, query: str) -> Iterator[Proble
             )
 
 
-def check_scope(function: FunctionNode) -> Iterator[Problem]:
-    """Check that a method with its own SQL only reaches the user's data."""
-    calls = {
-        text(node.func) for node in ast.walk(function) if isinstance(node, ast.Call)
-    }
-    own_sql = calls & STATEMENTS or any(
-        call.endswith("._get_connection") for call in calls
-    )
-    if own_sql and not re.search(r"self\.(user_id|_apply_user_scope)", text(function)):
-        yield (
-            function.lineno,
-            f"{function.name}() has its own SQL, but doesn't limit it to the user. Use "
-            "self._apply_user_scope(), _apply_user_scope_to_mutate() or self.user_id.",
-        )
-
-
 def check_registered(
     cls: ast.ClassDef, backend: Path, entity: str
 ) -> Iterator[Problem]:
     infrastructure = backend / "lykke/infrastructure"
-    made = rf"\b{cls.name}\(user="
+    made = rf"\b{cls.name}\(\)"
     for file, pattern, problem in (
         (
             backend / "lykke/application/unit_of_work.py",
@@ -304,8 +285,6 @@ def check_repository(file: Path, tree: ast.Module, backend: Path) -> Iterator[Pr
 
         yield from check_row(cls, table_columns(backend, settings.get("table", "")))
         yield from check_query(cls, backend, query)
-        for function in methods(cls).values():
-            yield from check_scope(function)
         to_entity = methods(cls).get("row_to_entity")
         if to_entity and "classmethod" not in map(text, to_entity.decorator_list):
             yield to_entity.lineno, "row_to_entity() must be a @classmethod."

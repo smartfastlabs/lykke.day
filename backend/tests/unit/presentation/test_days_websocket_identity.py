@@ -11,13 +11,11 @@ from lykke.domain.value_objects.day import AlarmType
 
 def test_infer_entity_identity_from_alarm_triggered_event() -> None:
     """AlarmTriggeredEvent should infer day identity for day context updates."""
-    user_id = uuid4()
     day_id = uuid4()
     alarm_id = uuid4()
     event_date = dt_date(2025, 1, 31)
 
     event = AlarmTriggeredEvent(
-        user_id=user_id,
         day_id=day_id,
         date=event_date,
         alarm_id=alarm_id,

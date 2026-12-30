@@ -37,7 +37,7 @@ from lykke.application.repositories import MessageRepositoryReadOnlyProtocol
 from lykke.core.utils.dates import get_current_date
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.domain import value_objects
-from lykke.domain.entities import MessageEntity, UserEntity
+from lykke.domain.entities import MessageEntity
 from lykke.domain.events.ai_chat_events import MessageSentEvent
 
 if TYPE_CHECKING:
@@ -90,7 +90,7 @@ class ProcessChatMessageHandler(
             return
 
         self._inbound_message = message
-        if not self.user.settings.llm_provider:
+        if not self.settings.llm_provider:
             await self._send_reply(NO_MODEL_REPLY)
             return
 
@@ -112,18 +112,16 @@ class ProcessChatMessageHandler(
         if not body or self._inbound_message is None:
             return
         reply = MessageEntity(
-            user_id=self.user.id,
             role=value_objects.MessageRole.ASSISTANT,
             type=value_objects.MessageType.CHAT_OUTBOUND,
             content=body,
             meta={"in_reply_to_message_id": str(self._inbound_message.id)},
             triggered_by=self.name,
-            date=get_current_date(self.user.settings.timezone),
+            date=get_current_date(self.settings.timezone),
         )
         reply.create()
         reply.add_event(
             MessageSentEvent(
-                user_id=self.user.id,
                 message_id=reply.id,
                 role=reply.role.value,
                 content_preview=reply.get_content_preview(),

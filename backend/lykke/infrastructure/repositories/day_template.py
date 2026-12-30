@@ -13,11 +13,11 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import DayTemplateQuery, UserScopedBaseRepository
+from .base import BaseRepository, DayTemplateQuery
 
 
 class DayTemplateRepository(
-    UserScopedBaseRepository[DayTemplateEntity, DayTemplateQuery]
+    BaseRepository[DayTemplateEntity, DayTemplateQuery]
 ):
     Object = DayTemplateEntity
     table = day_templates_tbl
@@ -37,14 +37,13 @@ class DayTemplateRepository(
         """Convert a DayTemplate entity to a database row dict."""
         row: dict[str, Any] = {
             "id": template.id,
-            "user_id": template.user_id,
             "slug": template.slug,
             "start_time": template.start_time,
             "end_time": template.end_time,
             "icon": template.icon,
         }
 
-        # Handle JSONB fields
+        # Handle JSON fields
         # Always include high_level_plan, even if None, so that clearing it works
         row["high_level_plan"] = (
             dataclass_to_json_dict(template.high_level_plan)
@@ -109,7 +108,7 @@ class DayTemplateRepository(
                 for routine_definition_id in data["routine_definition_ids"]
             ]
 
-        # Handle high_level_plan - it comes as a dict from JSONB
+        # Handle high_level_plan - it comes as a dict from JSON
         if data.get("high_level_plan") and isinstance(data["high_level_plan"], dict):
             plan_data = data["high_level_plan"]
             data["high_level_plan"] = value_objects.HighLevelPlan(

@@ -19,7 +19,7 @@ from lykke.domain import value_objects
 from lykke.domain.entities import NoteEntity
 
 
-class NoteRepository(UserScopedBaseRepository[NoteEntity, value_objects.NoteQuery]):
+class NoteRepository(BaseRepository[NoteEntity, value_objects.NoteQuery]):
     Object = NoteEntity
     table = notes_tbl
     QueryClass = value_objects.NoteQuery
@@ -34,7 +34,7 @@ class NoteRepository(UserScopedBaseRepository[NoteEntity, value_objects.NoteQuer
 
     @staticmethod
     def entity_to_row(note: NoteEntity) -> dict[str, Any]:
-        row: dict[str, Any] = {"id": note.id, "user_id": note.user_id}
+        row: dict[str, Any] = {"id": note.id, "date": note.date}
         row["title"] = note.title
         if note.tags:
             row["tags"] = [tag.value for tag in note.tags]
@@ -48,7 +48,7 @@ class NoteRepository(UserScopedBaseRepository[NoteEntity, value_objects.NoteQuer
 
     async def list_titles(self) -> list[str]:
         async with self._get_connection() as conn:
-            stmt = self._apply_user_scope(select(self.table))
+            stmt = select(self.table)
             return [row["title"] for row in await conn.execute(stmt)]
 """
 
@@ -77,7 +77,7 @@ __all__ = ["NoteRepositoryReadOnlyProtocol", "NoteRepositoryReadWriteProtocol"]
     REPOSITORIES / "note.py": REPOSITORY,
     REPOSITORIES / "__init__.py": '__all__ = ["NoteRepository"]',
     REPOSITORIES / "base/repository.py": """
-class UserScopedBaseRepository:
+class BaseRepository:
     async def get(self, key): ...
 """,
     "lykke/domain/value_objects/query.py": """
@@ -91,7 +91,7 @@ class NoteQuery(DateQuery):
     title: str | None = None
 """,
     "lykke/infrastructure/database/tables/notes.py": """
-class Note(HasUser, Base):
+class Note(HasDate, Base):
     __tablename__ = "notes"
     id = Column(UUID, primary_key=True)
     title: Mapped[str] = mapped_column(String)
@@ -100,17 +100,17 @@ class Note(HasUser, Base):
 notes_tbl = Note.__table__
 """,
     "lykke/infrastructure/database/tables/mixins.py": """
-class HasUser:
-    user_id = Column(UUID)
+class HasDate:
+    date = Column(Date)
 """,
     "lykke/application/unit_of_work.py": """
 class ReadOnlyRepositories(Protocol):
     note_ro_repo: NoteRepositoryReadOnlyProtocol
 """,
-    "lykke/infrastructure/repository_factories.py": "NoteRepository(user=self.user)",
+    "lykke/infrastructure/repository_factories.py": "NoteRepository()",
     "lykke/infrastructure/unit_of_work.py": """
 REPOSITORIES = {NoteEntity: "_note_rw_repo"}
-NoteRepository(user=self.user)
+NoteRepository()
 """,
 }
 
@@ -142,7 +142,7 @@ def test_accepts_a_repository_that_follows_the_patterns(backend):
 @pytest.mark.parametrize(
     ("old", "new", "problem"),
     [
-        ("UserScopedBaseRepository[", "OtherRepository[", "must extend UserScoped"),
+        ("BaseRepository[", "OtherRepository[", "must extend Base"),
         ("    Object = NoteEntity\n", "", "Set Object = NoteEntity"),
         ("    table = notes_tbl\n", "", "Set table on NoteRepository"),
         ("QueryClass = value_objects.NoteQuery", "QueryClass = BaseQuery", "Set Query"),
@@ -154,16 +154,6 @@ def test_accepts_a_repository_that_follows_the_patterns(backend):
         ("super().build_query(query)", "select(self.table)", "must start from super()"),
         ("query.title", "query.name", "ignores NoteQuery.title"),
         ("query.date", "query.day", "ignores NoteQuery.date"),
-        (
-            "self.table.c.date == query.date",
-            "c.user_id == self.user_id",
-            "leave user_id",
-        ),
-        (
-            "self._apply_user_scope(select(self.table))",
-            "select(self.table)",
-            "limit it",
-        ),
         (
             "def list_titles",
             "def titles",
@@ -194,12 +184,12 @@ def test_reports_what_breaks_a_pattern(backend, old, new, problem):
         ),
         (
             "lykke/infrastructure/repository_factories.py",
-            "NoteRepository(user=self.user)",
+            "NoteRepository()",
             "in SqlAlchemyReadOnlyRepositories",
         ),
         (
             "lykke/infrastructure/unit_of_work.py",
-            "NoteRepository(user=self.user)",
+            "NoteRepository()",
             "in SqlAlchemyUnitOfWork",
         ),
         (

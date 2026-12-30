@@ -13,7 +13,6 @@ from .routine_definition import TimeWindowSchema
 class RoutineSchema(BaseDateSchema):
     """API schema for Routine entity."""
 
-    user_id: UUID
     routine_definition_id: UUID
     name: str
     category: TaskCategory

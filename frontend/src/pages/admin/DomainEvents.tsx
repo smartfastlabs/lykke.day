@@ -20,7 +20,6 @@ function formatEventType(eventType: string): string {
 function getEventCluster(eventType: string): string {
   const short = formatEventType(eventType);
   const lower = short.toLowerCase();
-  if (short === "TaskIQRun" || lower.startsWith("taskiq")) return "TaskIQ";
   if (short === "LLMUsecaseRun" || lower.includes("llm")) return "LLM";
   if (lower.startsWith("task")) return "Task";
   if (lower.startsWith("braindump")) return "Brain dump";
@@ -311,11 +310,6 @@ const DomainEventsPage: Component = () => {
                     <span class="font-mono text-sm text-amber-600 font-medium">
                       {formatEventType(event.event_type)}
                     </span>
-                    <Show when={event.event_data.user_id}>
-                      <span class="text-xs text-gray-400 font-mono">
-                        user:{String(event.event_data.user_id).slice(0, 8)}...
-                      </span>
-                    </Show>
                   </div>
                   <span class="text-xs text-gray-500">
                     {formatTimestamp(event.stored_at)}

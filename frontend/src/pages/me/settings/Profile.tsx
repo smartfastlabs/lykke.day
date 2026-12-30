@@ -4,51 +4,39 @@ import { Component, Show, createMemo, createSignal } from "solid-js";
 import ProfileForm from "@/components/profile/Form";
 import SettingsPage from "@/components/shared/SettingsPage";
 import { useAuth } from "@/providers/auth";
-import { authAPI } from "@/utils/api";
-import type { UserProfileUpdate } from "@/types/api/user";
+import { settingsAPI } from "@/utils/api";
+import type { SettingsUpdate } from "@/types/api/settings";
 
 const ProfileSettingsPage: Component = () => {
   const navigate = useNavigate();
-  const { user, refetch } = useAuth();
+  const { settings, refetch } = useAuth();
   const [error, setError] = createSignal("");
   const [isLoading, setIsLoading] = createSignal(false);
   const [isDirty, setIsDirty] = createSignal(false);
 
-  const serializeProfile = (payload: UserProfileUpdate) => {
-    const settings = payload.settings;
-    return JSON.stringify({
-      name: payload.name ?? null,
-      settings: {
-        timezone: settings?.timezone ?? null,
-        template_defaults: settings?.template_defaults ?? [],
-      },
+  const serializeProfile = (profile: SettingsUpdate) =>
+    JSON.stringify({
+      name: profile.name ?? null,
+      timezone: profile.timezone ?? null,
+      template_defaults: profile.template_defaults ?? [],
     });
-  };
 
   const initialSignature = createMemo(() => {
-    const current = user();
-    if (!current) return null;
-    const payload: UserProfileUpdate = {
-      name: current.name ?? null,
-      settings: {
-        timezone: current.settings.timezone ?? null,
-        template_defaults: current.settings.template_defaults ?? [],
-      },
-    };
-    return serializeProfile(payload);
+    const current = settings();
+    return current ? serializeProfile(current) : null;
   });
 
-  const handleFormChange = (payload: UserProfileUpdate) => {
+  const handleFormChange = (payload: SettingsUpdate) => {
     const baseline = initialSignature();
     if (!baseline) return;
     setIsDirty(serializeProfile(payload) !== baseline);
   };
 
-  const handleUpdate = async (payload: UserProfileUpdate) => {
+  const handleUpdate = async (payload: SettingsUpdate) => {
     setError("");
     setIsLoading(true);
     try {
-      await authAPI.updateProfile(payload);
+      await settingsAPI.update(payload);
       await refetch();
       navigate("/me/settings");
     } catch (err: unknown) {
@@ -61,7 +49,7 @@ const ProfileSettingsPage: Component = () => {
 
   return (
     <Show
-      when={user()}
+      when={settings()}
       fallback={<div class="text-center text-gray-500 py-8">Loading...</div>}
     >
       {(current) => (

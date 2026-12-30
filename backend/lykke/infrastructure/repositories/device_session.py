@@ -1,20 +1,25 @@
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import Select, update
 
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.domain.value_objects import DeviceSessionQuery
 from lykke.infrastructure.database.tables import device_sessions_tbl
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class DeviceSessionRepository(
-    UserScopedBaseRepository[DeviceSessionEntity, DeviceSessionQuery]
-):
+class DeviceSessionRepository(BaseRepository[DeviceSessionEntity, DeviceSessionQuery]):
     Object = DeviceSessionEntity
     table = device_sessions_tbl
     QueryClass = DeviceSessionQuery
+
+    def build_query(self, query: DeviceSessionQuery) -> Select[tuple]:
+        """Build a SQLAlchemy Core select statement from a query object."""
+        stmt = super().build_query(query)
+        if query.token_hash is not None:
+            stmt = stmt.where(self.table.c.token_hash == query.token_hash)
+        return stmt
 
     async def put(self, obj: DeviceSessionEntity) -> DeviceSessionEntity:
         """Update a session, without ever bringing back one that was removed.
@@ -25,7 +30,7 @@ class DeviceSessionRepository(
         row = self.entity_to_row(obj)
         stmt = update(self.table).where(self.table.c.id == obj.id).values(**row)
         async with self._get_connection(for_write=True) as conn:
-            await conn.execute(self._apply_user_scope_to_mutate(stmt))
+            await conn.execute(stmt)
         return obj
 
     @staticmethod
@@ -33,7 +38,6 @@ class DeviceSessionRepository(
         """Convert a DeviceSession entity to a database row dict."""
         return {
             "id": device_session.id,
-            "user_id": device_session.user_id,
             "token_hash": device_session.token_hash,
             "name": device_session.name,
             "created_at": device_session.created_at,

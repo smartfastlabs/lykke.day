@@ -29,8 +29,8 @@ from lykke.domain.entities import (
     PushNotificationEntity,
     PushSubscriptionEntity,
     TaskEntity,
-    UserEntity,
 )
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_push_subscription_repo_double,
     create_read_only_repos_double,
@@ -44,8 +44,7 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
@@ -105,11 +104,10 @@ class _Recorder:
         self.commands.append(command)
 
 
-def _build_prompt_context(user_id: Any) -> value_objects.LLMPromptContext:
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template)
+def _build_prompt_context() -> value_objects.LLMPromptContext:
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template)
     task = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="quick task",
         status=value_objects.TaskStatus.READY,
@@ -131,43 +129,34 @@ def _build_prompt_context(user_id: Any) -> value_objects.LLMPromptContext:
     )
 
 
-def _build_subscription(user_id: Any) -> PushSubscriptionEntity:
+def _build_subscription() -> PushSubscriptionEntity:
     return PushSubscriptionEntity(
-        user_id=user_id,
         endpoint="https://example.com/push/1",
         p256dh="p256dh",
         auth="auth",
     )
 
 
-def _build_user(user_id: Any) -> UserEntity:
-    return UserEntity(id=user_id, name="Test")
+def _build_settings() -> Settings:
+    return Settings(name="Test")
 
 
-def _build_user_with_llm(user_id: Any) -> UserEntity:
-    return UserEntity(
-        id=user_id,
-        name="Test",
-        settings=value_objects.UserSetting(
-            llm_provider=value_objects.LLMProvider.OPENAI,
-            timezone="UTC",
-        ),
-    )
+def _build_settings_with_llm() -> Settings:
+    return Settings(name="Test", llm_provider=value_objects.LLMProvider.OPENAI, timezone='UTC')
 
 
 @pytest.mark.asyncio
 async def test_smart_handle_skips_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
     handler.llm_gateway_factory = _LLMGatewayFactory()
     handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
+        prompt_context=_build_prompt_context()
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
 
@@ -180,7 +169,7 @@ async def test_smart_handle_skips_when_disabled(
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
 
-    await handler.handle(SmartNotificationCommand(user=_build_user(user_id)))
+    await handler.handle(SmartNotificationCommand())
 
     assert called is False
 
@@ -189,15 +178,14 @@ async def test_smart_handle_skips_when_disabled(
 async def test_smart_handle_runs_llm_when_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
     handler.llm_gateway_factory = _LLMGatewayFactory()
     handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
+        prompt_context=_build_prompt_context()
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
 
@@ -211,7 +199,7 @@ async def test_smart_handle_runs_llm_when_enabled(
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(
-        SmartNotificationCommand(user=_build_user(user_id), triggered_by="scheduled")
+        SmartNotificationCommand(triggered_by="scheduled")
     )
 
     assert called is True
@@ -220,10 +208,9 @@ async def test_smart_handle_runs_llm_when_enabled(
 
 @pytest.mark.asyncio
 async def test_smart_build_prompt_input() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -242,9 +229,8 @@ async def test_smart_build_prompt_input() -> None:
 async def test_smart_build_prompt_input_filters_far_future_items(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template).clone(
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template).clone(
         alarms=[
             value_objects.Alarm(name="soon", time=dt_time(9, 30)),
             value_objects.Alarm(name="later", time=dt_time(12, 0)),
@@ -256,7 +242,6 @@ async def test_smart_build_prompt_input_filters_far_future_items(
     monkeypatch.setattr(smart_module, "get_current_datetime_in_timezone", lambda _: now)
 
     due_soon = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="due soon",
         status=value_objects.TaskStatus.READY,
@@ -269,7 +254,6 @@ async def test_smart_build_prompt_input_filters_far_future_items(
         ),
     )
     due_later = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="due later",
         status=value_objects.TaskStatus.READY,
@@ -282,7 +266,6 @@ async def test_smart_build_prompt_input_filters_far_future_items(
         ),
     )
     no_window = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="no window",
         status=value_objects.TaskStatus.READY,
@@ -293,7 +276,6 @@ async def test_smart_build_prompt_input_filters_far_future_items(
     )
 
     entry_soon = CalendarEntryEntity(
-        user_id=user_id,
         name="soon meeting",
         calendar_id=uuid4(),
         platform_id="1",
@@ -304,7 +286,6 @@ async def test_smart_build_prompt_input_filters_far_future_items(
         frequency=value_objects.TaskFrequency.ONCE,
     )
     entry_later = CalendarEntryEntity(
-        user_id=user_id,
         name="later meeting",
         calendar_id=uuid4(),
         platform_id="2",
@@ -326,7 +307,7 @@ async def test_smart_build_prompt_input_filters_far_future_items(
     )
 
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -347,15 +328,13 @@ async def test_smart_build_prompt_input_filters_far_future_items(
 async def test_smart_build_prompt_input_includes_ongoing_event_availability_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template)
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template)
 
     now = datetime(2025, 11, 27, 9, 0, tzinfo=UTC)
     monkeypatch.setattr(smart_module, "get_current_datetime_in_timezone", lambda _: now)
 
     entry = CalendarEntryEntity(
-        user_id=user_id,
         name="Flight UA 1743",
         calendar_id=uuid4(),
         platform_id="1",
@@ -377,7 +356,7 @@ async def test_smart_build_prompt_input_includes_ongoing_event_availability_line
     )
 
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -404,10 +383,9 @@ async def test_smart_build_prompt_input_includes_ongoing_event_availability_line
 async def test_smart_build_prompt_input_includes_no_window_tasks_near_end_of_day(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    user_id = uuid4()
-    template = DayTemplateEntity(user_id=user_id, slug="default")
+    template = DayTemplateEntity(slug="default")
     ends_at = datetime(2025, 11, 27, 23, 0, tzinfo=UTC)
-    day = DayEntity.create_for_date(dt_date(2025, 11, 27), user_id, template).clone(
+    day = DayEntity.create_for_date(dt_date(2025, 11, 27), template).clone(
         ends_at=ends_at
     )
 
@@ -415,7 +393,6 @@ async def test_smart_build_prompt_input_includes_no_window_tasks_near_end_of_day
     monkeypatch.setattr(smart_module, "get_current_datetime_in_timezone", lambda _: now)
 
     floating = TaskEntity(
-        user_id=user_id,
         scheduled_date=day.date,
         name="floating",
         status=value_objects.TaskStatus.READY,
@@ -436,7 +413,7 @@ async def test_smart_build_prompt_input_includes_no_window_tasks_near_end_of_day
     )
 
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -453,11 +430,10 @@ async def test_smart_build_prompt_input_includes_no_window_tasks_near_end_of_day
 
 @pytest.mark.asyncio
 async def test_smart_tool_skips_low_priority() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     send_recorder = _Recorder(commands=[])
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -489,11 +465,10 @@ async def test_smart_tool_skips_low_priority() -> None:
 
 @pytest.mark.asyncio
 async def test_smart_tool_skips_when_no_referenced_entities() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     send_recorder = _Recorder(commands=[])
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -522,11 +497,10 @@ async def test_smart_tool_skips_when_no_referenced_entities() -> None:
 
 @pytest.mark.asyncio
 async def test_smart_tool_skips_when_llm_declines() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     send_recorder = _Recorder(commands=[])
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -550,15 +524,14 @@ async def test_smart_tool_skips_when_llm_declines() -> None:
 
 @pytest.mark.asyncio
 async def test_smart_tool_creates_skipped_notification_when_no_subscriptions() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     uow = create_uow_double()
     push_subscription_repo = create_push_subscription_repo_double()
     push_notification_repo = create_repo_double(
         PushNotificationRepositoryReadOnlyProtocol
     )
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -613,13 +586,12 @@ async def test_smart_tool_creates_skipped_notification_when_no_subscriptions() -
 
 @pytest.mark.asyncio
 async def test_smart_tool_sends_notification_with_subscriptions() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     push_subscription_repo = create_push_subscription_repo_double()
     push_notification_repo = create_repo_double(
         PushNotificationRepositoryReadOnlyProtocol
     )
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
     send_recorder = _Recorder(commands=[])
 
     async def return_subscriptions() -> list[PushSubscriptionEntity]:
@@ -627,7 +599,7 @@ async def test_smart_tool_sends_notification_with_subscriptions() -> None:
 
     push_subscription_repo.all = return_subscriptions
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -668,16 +640,14 @@ async def test_smart_tool_sends_notification_with_subscriptions() -> None:
 
 @pytest.mark.asyncio
 async def test_smart_tool_skips_when_recent_notification_sent() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     push_subscription_repo = create_push_subscription_repo_double()
     push_notification_repo = create_repo_double(
         PushNotificationRepositoryReadOnlyProtocol
     )
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
     send_recorder = _Recorder(commands=[])
     current_time = datetime(2025, 11, 27, 9, 0, tzinfo=UTC)
-    cooldown_start = current_time - timedelta(minutes=15)
 
     async def return_subscriptions() -> list[PushSubscriptionEntity]:
         return [subscription]
@@ -686,7 +656,6 @@ async def test_smart_tool_skips_when_recent_notification_sent() -> None:
     allow(push_notification_repo).search.and_return(
         [
             PushNotificationEntity(
-                user_id=user_id,
                 push_subscription_ids=[subscription.id],
                 content="{}",
                 status="success",
@@ -696,7 +665,7 @@ async def test_smart_tool_skips_when_recent_notification_sent() -> None:
     )
 
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -733,13 +702,12 @@ async def test_smart_tool_skips_when_recent_notification_sent() -> None:
 
 @pytest.mark.asyncio
 async def test_smart_tool_handles_send_errors() -> None:
-    user_id = uuid4()
-    prompt_context = _build_prompt_context(user_id)
+    prompt_context = _build_prompt_context()
     push_subscription_repo = create_push_subscription_repo_double()
     push_notification_repo = create_repo_double(
         PushNotificationRepositoryReadOnlyProtocol
     )
-    subscription = _build_subscription(user_id)
+    subscription = _build_subscription()
 
     async def return_subscriptions() -> list[PushSubscriptionEntity]:
         return [subscription]
@@ -754,7 +722,7 @@ async def test_smart_tool_handles_send_errors() -> None:
     send_recorder.handle = raise_send
 
     handler = SmartNotificationHandler(
-        user=_build_user(user_id),
+        settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -809,16 +777,15 @@ async def test_run_llm_injects_usecase_config_ro_repo(
     never injected and `LLMHandlerMixin.run_llm()` crashes.
     """
 
-    user_id = uuid4()
     ro_repos = create_read_only_repos_double()
     handler = SmartNotificationHandler(
-        user=_build_user_with_llm(user_id),
+        settings=_build_settings_with_llm(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.llm_gateway_factory = _LLMGatewayFactory()
     handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
+        prompt_context=_build_prompt_context()
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
 
@@ -834,10 +801,10 @@ async def test_run_llm_injects_usecase_config_ro_repo(
     async def fake_render_system_prompt(
         *,
         usecase: str,
-        user: UserEntity,
+        settings: Settings,
         usecase_config_ro_repo: object,
     ) -> str:
-        _ = (usecase, user)
+        _ = (usecase, settings)
         assert usecase_config_ro_repo is ro_repos.usecase_config_ro_repo
         called["system"] += 1
         return "system"
@@ -884,10 +851,9 @@ async def test_run_llm_logs_not_found_context_as_debug(
         def error(self, message: str) -> None:
             self.error_calls.append(message)
 
-    user_id = uuid4()
     ro_repos = create_read_only_repos_double()
     handler = SmartNotificationHandler(
-        user=_build_user_with_llm(user_id),
+        settings=_build_settings_with_llm(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -905,4 +871,4 @@ async def test_run_llm_logs_not_found_context_as_debug(
     assert result is None
     assert len(fake_logger.error_calls) == 0
     assert len(fake_logger.debug_calls) == 1
-    assert "Skipping LLM prompt context for user" in fake_logger.debug_calls[0]
+    assert "Skipping LLM prompt context" in fake_logger.debug_calls[0]

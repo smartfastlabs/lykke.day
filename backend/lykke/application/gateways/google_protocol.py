@@ -1,18 +1,15 @@
 """Protocol for Google Calendar gateway."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Protocol
+from typing import Any, Protocol
 
-from lykke.domain.entities import (
-    AuthTokenEntity,
-    CalendarEntity,
-    CalendarEntryEntity,
-    CalendarEntrySeriesEntity,
-)
+from lykke.domain.entities import AuthTokenEntity, CalendarEntity
 
-if TYPE_CHECKING:
-    from uuid import UUID
+# An event as Google's API returns it:
+# https://developers.google.com/workspace/calendar/api/v3/reference/events
+type GoogleEvent = dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -24,41 +21,46 @@ class GoogleCalendarInfo:
     is_primary: bool
 
 
+@dataclass(frozen=True)
+class GoogleCalendarChanges:
+    """What Google says about a calendar, in its own format."""
+
+    # Every occurrence of a repeating event is its own event. Includes cancelled ones.
+    events: list[GoogleEvent]
+    # Cancelled events, with one ID for a whole repeating event.
+    cancelled_event_ids: set[str]
+    next_sync_token: str | None
+
+
 class GoogleCalendarGatewayProtocol(Protocol):
     """Protocol defining the interface for Google Calendar gateways."""
 
-    async def load_calendar_events(
+    async def load_changes(
         self,
         calendar: CalendarEntity,
-        lookback: datetime,
         token: AuthTokenEntity,
         *,
-        user_timezone: str | None = None,
-        sync_token: str | None = None,
-    ) -> tuple[
-        list[CalendarEntryEntity],
-        list[CalendarEntryEntity],
-        list[CalendarEntrySeriesEntity],
-        list["UUID"],
-        str | None,
-    ]:
-        """Load calendar entries and series from Google Calendar (full or incremental).
+        since: datetime,
+        sync_token: str | None,
+    ) -> GoogleCalendarChanges:
+        """Load what changed since the sync token, or without one, everything since a time.
 
-        Args:
-            calendar: The calendar to load entries from.
-            lookback: The datetime to look back from.
-            token: The authentication token.
-            sync_token: Optional sync token for incremental syncs. If provided,
-                only changes since the token will be returned.
+        Raises:
+            SyncTokenExpiredError: If Google forgot the sync token.
+            TokenExpiredError: If the owner has to sign in again.
+        """
+        ...
 
-        Returns:
-            Tuple of (
-                new/updated entries,
-                deleted entries,
-                series,
-                cancelled series IDs,
-                next sync token,
-            ).
+    async def load_events(
+        self,
+        calendar: CalendarEntity,
+        token: AuthTokenEntity,
+        event_ids: Collection[str],
+    ) -> dict[str, GoogleEvent]:
+        """Load events by ID. Those that no longer exist are left out.
+
+        Raises:
+            TokenExpiredError: If the owner has to sign in again.
         """
         ...
 

@@ -1,35 +1,37 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import type { JSX } from "solid-js";
-import type { CurrentUser } from "@/types/api/user";
+import type { Settings } from "@/types/api/settings";
 
 import LLMSettingsPage from "./Index";
 
 const {
-  updateProfileMock,
+  updateSettingsMock,
   listBasePersonalitiesMock,
   getLLMSystemPromptPreviewMock,
   refetchMock,
 } = vi.hoisted(() => ({
-  updateProfileMock: vi.fn(),
+  updateSettingsMock: vi.fn(),
   listBasePersonalitiesMock: vi.fn(),
   getLLMSystemPromptPreviewMock: vi.fn(),
   refetchMock: vi.fn(),
 }));
 
-let currentUser: CurrentUser | null = null;
+let settings: Settings | null = null;
 
 vi.mock("@/providers/auth", () => ({
   useAuth: () => ({
-    user: () => currentUser,
+    settings: () => settings,
     refetch: refetchMock,
   }),
 }));
 
 vi.mock("@/utils/api", () => ({
   authAPI: {
-    updateProfile: updateProfileMock,
     getLLMSystemPromptPreview: getLLMSystemPromptPreviewMock,
+  },
+  settingsAPI: {
+    update: updateSettingsMock,
   },
   basePersonalityAPI: {
     list: listBasePersonalitiesMock,
@@ -49,22 +51,17 @@ vi.mock("@/components/shared/SettingsPage", () => ({
 
 describe("LLMSettingsPage base personality select", () => {
   beforeEach(() => {
-    updateProfileMock.mockReset();
+    updateSettingsMock.mockReset();
     listBasePersonalitiesMock.mockReset();
     getLLMSystemPromptPreviewMock.mockReset();
     refetchMock.mockReset();
 
-    currentUser = {
-      id: "user-1",
+    settings = {
       name: "Test",
-      settings: {
-        template_defaults: [],
-        llm_provider: "anthropic",
-        base_personality_slug: "custom-slug",
-        llm_personality_amendments: [],
-      },
-      created_at: "2026-03-07T00:00:00Z",
-      updated_at: null,
+      template_defaults: [],
+      llm_provider: "anthropic",
+      base_personality_slug: "custom-slug",
+      llm_personality_amendments: [],
     };
 
     getLLMSystemPromptPreviewMock.mockResolvedValue({

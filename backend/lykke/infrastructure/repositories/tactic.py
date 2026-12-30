@@ -6,10 +6,10 @@ from lykke.domain import value_objects
 from lykke.domain.entities import TacticEntity
 from lykke.infrastructure.database.tables import tactics_tbl
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class TacticRepository(UserScopedBaseRepository[TacticEntity, value_objects.TacticQuery]):
+class TacticRepository(BaseRepository[TacticEntity, value_objects.TacticQuery]):
     Object = TacticEntity
     table = tactics_tbl
     QueryClass = value_objects.TacticQuery
@@ -31,7 +31,6 @@ class TacticRepository(UserScopedBaseRepository[TacticEntity, value_objects.Tact
         """Convert a Tactic entity to a database row dict."""
         return {
             "id": tactic.id,
-            "user_id": tactic.user_id,
             "name": tactic.name,
             "description": tactic.description,
         }

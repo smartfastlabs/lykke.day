@@ -33,7 +33,6 @@ if TYPE_CHECKING:
         TimeBlockCategory,
         TimeBlockType,
     )
-    from .user import UserSettingUpdate
 
 
 @dataclass(kw_only=True)
@@ -41,7 +40,7 @@ class BaseUpdateObject(BaseRequestObject):
     """Base class for all update objects.
 
     Update objects contain optional fields for all updateable fields on an entity.
-    Fields that should not be updated (like id, user_id, created_at, etc.) are
+    Fields that should not be updated (like id, created_at, etc.) are
     excluded from update objects.
     """
 
@@ -100,14 +99,6 @@ class RoutineDefinitionUpdateObject(BaseUpdateObject):
     description: str | None = None
     time_window: TimeWindow | None = None
     tasks: list[RoutineDefinitionTask] | None = None
-
-
-@dataclass(kw_only=True)
-class UserUpdateObject(BaseUpdateObject):
-    """Update object for User entity."""
-
-    name: str | None = None
-    settings_update: UserSettingUpdate | None = None
 
 
 @dataclass(kw_only=True)
@@ -207,14 +198,6 @@ class PushSubscriptionUpdateObject(BaseUpdateObject):
     """Update object for PushSubscription entity."""
 
     device_name: str | None = None
-
-
-@dataclass(kw_only=True)
-class BotPersonalityUpdateObject(BaseUpdateObject):
-    """Update object for BotPersonality entity."""
-
-    name: str | None = None
-    user_amendments: str | None = None
 
 
 @dataclass(kw_only=True)

@@ -27,7 +27,7 @@ import {
 } from "@/types/api";
 import {
   alarmAPI,
-  authAPI,
+  settingsAPI,
   brainDumpAPI,
   calendarAPI,
   messageAPI,
@@ -180,11 +180,6 @@ interface SyncResponseMessage extends WebSocketMessage {
   last_change_timestamp?: string | null;
   last_change_stream_id?: string | null;
   latest_domain_event_id?: string | null;
-}
-
-interface ConnectionAckMessage extends WebSocketMessage {
-  type: "connection_ack";
-  user_id: string;
 }
 
 interface ErrorMessage extends WebSocketMessage {
@@ -567,8 +562,8 @@ export function StreamingDataProvider(props: ParentProps) {
   };
 
   const redirectIfSignedOut = async () => {
-    const user = await authAPI.me().catch(() => undefined);
-    if (user === null) window.location.assign("/login");
+    const settings = await settingsAPI.get().catch(() => undefined);
+    if (settings === null) window.location.assign("/login");
   };
 
   const getOrCreateWsClient = (): WsClient<DomainEventEnvelope> | null => {
@@ -607,12 +602,7 @@ export function StreamingDataProvider(props: ParentProps) {
       },
       onMessage: async (message) => {
         if (message.type === "connection_ack") {
-          const ack = message as ConnectionAckMessage;
-          logDebugEvent("in", "connection_ack", { user_id: ack.user_id });
-          console.log(
-            "StreamingDataProvider: Connection acknowledged for user:",
-            ack.user_id,
-          );
+          logDebugEvent("in", "connection_ack");
         } else if (message.type === "sync_response") {
           logDebugEvent(
             "in",

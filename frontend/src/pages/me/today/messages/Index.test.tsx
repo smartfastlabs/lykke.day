@@ -21,7 +21,6 @@ vi.mock("@solidjs/router", () => ({
 
 const message = (id: string, role: string, content: string): Message => ({
   id,
-  user_id: "u",
   role,
   content,
   created_at: new Date().toISOString(),

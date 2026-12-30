@@ -1,7 +1,5 @@
 """TaskDefinition schema."""
 
-from uuid import UUID
-
 from lykke.domain.value_objects.task import TaskType
 
 from .base import BaseEntitySchema, BaseSchema
@@ -17,8 +15,6 @@ class TaskDefinitionCreateSchema(BaseSchema):
 
 class TaskDefinitionSchema(TaskDefinitionCreateSchema, BaseEntitySchema):
     """API schema for TaskDefinition entity."""
-
-    user_id: UUID
 
 
 class TaskDefinitionUpdateSchema(BaseSchema):

@@ -3,7 +3,6 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
 
 from lykke.domain import value_objects
 from lykke.domain.events.ai_chat_events import FactoidCriticalityUpdatedEvent
@@ -15,7 +14,6 @@ from .base import BaseEntityObject
 class FactoidEntity(BaseEntityObject):
     """Factoid entity representing a piece of stored information."""
 
-    user_id: UUID
     factoid_type: value_objects.FactoidType
     criticality: value_objects.FactoidCriticality = (
         value_objects.FactoidCriticality.NORMAL
@@ -65,7 +63,6 @@ class FactoidEntity(BaseEntityObject):
         # Add domain event
         updated_entity._add_event(
             FactoidCriticalityUpdatedEvent(
-                user_id=self.user_id,
                 factoid_id=self.id,
                 old_criticality=old_criticality.value,
                 new_criticality=new_criticality.value,

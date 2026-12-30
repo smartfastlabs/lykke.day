@@ -24,7 +24,6 @@ _TICK_SLACK = timedelta(seconds=15)
 
 @dataclass(kw_only=True)
 class CalendarEntity(BaseEntityObject[CalendarUpdateObject, "CalendarUpdatedEvent"]):
-    user_id: UUID
     name: str
     auth_token_id: UUID | None = None
     platform_id: str
@@ -124,9 +123,5 @@ class CalendarEntity(BaseEntityObject[CalendarUpdateObject, "CalendarUpdatedEven
 
     def _with_sync_state(self, **state: object) -> CalendarEntity:
         updated = self.clone(**state)
-        updated.add_event(
-            CalendarSyncedEvent(
-                user_id=self.user_id, update_object=CalendarUpdateObject()
-            )
-        )
+        updated.add_event(CalendarSyncedEvent(update_object=CalendarUpdateObject()))
         return updated

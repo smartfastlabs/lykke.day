@@ -1,4 +1,4 @@
-from datetime import datetime as dt_datetime, time as dt_time
+from datetime import time as dt_time
 from typing import Any
 from uuid import UUID
 
@@ -15,10 +15,10 @@ from lykke.infrastructure.repositories.base.utils import (
     normalize_list_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
-class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery]):
+class DayRepository(BaseRepository[DayEntity, value_objects.DayQuery]):
     Object = DayEntity
     table = days_tbl
     QueryClass = value_objects.DayQuery
@@ -37,7 +37,6 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
         """Convert a Day entity to a database row dict."""
         row: dict[str, Any] = {
             "id": day.id,
-            "user_id": day.user_id,
             "date": day.date,
             "status": day.status.value,
             "scheduled_at": day.scheduled_at,
@@ -46,7 +45,7 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
             "active_time_block_id": day.active_time_block_id,
         }
 
-        # Always include JSONB fields, even if empty, so that clearing them works
+        # Always include JSON fields, even if empty, so that clearing them works
         row["tags"] = [tag.value for tag in day.tags]
         row["template"] = dataclass_to_json_dict(day.template) if day.template else None
         row["time_blocks"] = [dataclass_to_json_dict(tb) for tb in day.time_blocks]
@@ -62,7 +61,7 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
     def row_to_entity(cls, row: dict[str, Any]) -> DayEntity:
         """Convert a database row dict to a Day entity.
 
-        Overrides base to handle JSONB fields (template) and enum conversion.
+        Overrides base to handle JSON fields (template) and enum conversion.
         """
         data = normalize_list_fields(dict(row), DayEntity)
 
@@ -77,7 +76,7 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
                 for tag in data["tags"]
             ]
 
-        # Handle time_blocks - they come as dicts from JSONB
+        # Handle time_blocks - they come as dicts from JSON
         data["time_blocks"] = [
             value_objects.DayTimeBlock(
                 time_block_definition_id=UUID(tb["time_block_definition_id"]),
@@ -90,7 +89,7 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
             for tb in data.get("time_blocks") or []
         ]
 
-        # Handle high_level_plan - it comes as a dict from JSONB
+        # Handle high_level_plan - it comes as a dict from JSON
         if data.get("high_level_plan") and isinstance(data["high_level_plan"], dict):
             plan_data = data["high_level_plan"]
             data["high_level_plan"] = value_objects.HighLevelPlan(
@@ -99,14 +98,12 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
                 intentions=plan_data.get("intentions") or [],
             )
 
-        # Handle template - it comes as a dict from JSONB, need to convert to entity
+        # Handle template - it comes as a dict from JSON, need to convert to entity
         if data.get("template") and isinstance(data["template"], dict):
             template_data = dict(data["template"])
-            # Convert string UUIDs to UUID objects (JSONB stores UUIDs as strings)
+            # Convert string UUIDs to UUID objects (JSON stores UUIDs as strings)
             if "id" in template_data and isinstance(template_data["id"], str):
                 template_data["id"] = UUID(template_data["id"])
-            if "user_id" in template_data and isinstance(template_data["user_id"], str):
-                template_data["user_id"] = UUID(template_data["user_id"])
 
             # Backward compatibility: rename routine_ids -> routine_definition_ids
             if (
@@ -188,7 +185,7 @@ class DayRepository(UserScopedBaseRepository[DayEntity, value_objects.DayQuery])
         # Reminders are now tasks (TaskType.REMINDER); ignore legacy reminders column if present
         data.pop("reminders", None)
 
-        # Handle alarms - it comes as a list of dicts from JSONB, need to convert to Alarm value objects
+        # Handle alarms - it comes as a list of dicts from JSON, need to convert to Alarm value objects
         if data.get("alarms") and isinstance(data["alarms"], list):
             data["alarms"] = [
                 value_objects.Alarm.from_dict(alarm)

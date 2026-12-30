@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import DayRepositoryReadOnlyProtocol
-from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
 
@@ -50,17 +49,13 @@ class AddAlarmToDayHandler(
         """
         async with self.new_uow() as uow:
             # Get the existing day
-            day_id = DayEntity.id_from_date_and_user(command.date, self.user.id)
+            day_id = DayEntity.id_from_date(command.date)
             day = await self.day_ro_repo.get(day_id)
 
             timezone = ZoneInfo("UTC")
-            try:
-                user = self.user
-            except NotFoundError:
-                user = None
-            if user and user.settings.timezone:
+            if self.settings.timezone:
                 try:
-                    timezone = ZoneInfo(user.settings.timezone)
+                    timezone = ZoneInfo(self.settings.timezone)
                 except (ZoneInfoNotFoundError, ValueError):
                     timezone = ZoneInfo("UTC")
 

@@ -10,13 +10,12 @@ from lykke.application.commands.message import (
 )
 from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.domain import value_objects
-from lykke.infrastructure.gateways import RedisPubSubGateway
 from lykke.infrastructure.repositories import MessageRepository, TaskRepository
-from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
-from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
+from lykke.infrastructure.repository_factories import (
+    SqlAlchemyReadOnlyRepositoryFactory,
+)
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.handler_factory import CommandHandlerFactory
-from lykke.presentation.workers.tasks.chat import process_chat_message_task
 
 
 class _Model:
@@ -45,22 +44,10 @@ def _is_reply(change: dict) -> bool:
     return change["entity_type"] == "message" and data.get("role") == "assistant"
 
 
-@pytest.fixture
-def queued(monkeypatch):
-    """Messages handed to the background worker."""
-    jobs: list[dict[str, UUID]] = []
-
-    async def kiq(**kwargs):
-        jobs.append(kwargs)
-
-    monkeypatch.setattr(process_chat_message_task, "kiq", kiq)
-    return jobs
-
-
 @pytest.mark.asyncio
-async def test_a_message_creates_a_task_and_a_live_reply(authenticated_client, queued):
-    client, user = await authenticated_client()
-    client.put("/me", json={"settings": {"llm_provider": "openai"}})
+async def test_a_message_creates_a_task_and_a_live_reply(authenticated_client, background):
+    client = await authenticated_client()
+    client.put("/settings", json={"settings": {"llm_provider": "openai"}})
 
     with client.websocket_connect("/days/today/context") as socket:
         socket.send_json({"type": "sync_request"})
@@ -70,19 +57,20 @@ async def test_a_message_creates_a_task_and_a_live_reply(authenticated_client, q
         sent = client.post("/me/messages", json={"content": "Remind me to call mom"})
         assert sent.status_code == 201
         assert sent.json()["role"] == "user"
-        assert queued == [{"user_id": user.id, "message_id": UUID(sent.json()["id"])}]
+        assert background.commands == [
+            ProcessChatMessageCommand(message_id=UUID(sent.json()["id"]))
+        ]
 
-        # Run the background job here, with a scripted model.
-        gateway = RedisPubSubGateway()
-        owner = await UnauthenticatedIdentityAccess().get_user_by_id(user.id)
+        # Run it here, with a scripted model.
         handler = CommandHandlerFactory(
-            user=owner,
+            settings=value_objects.Settings(llm_provider=value_objects.LLMProvider.ANTHROPIC),
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
-            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=gateway),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(
+                pubsub_gateway=client.app.state.pubsub_gateway
+            ),
             llm_gateway_factory_provider=_ModelFactory,
         ).create(ProcessChatMessageHandler)
-        await handler.handle(ProcessChatMessageCommand(message_id=queued[0]["message_id"]))
-        await gateway.close()
+        await handler.handle(background.commands[0])
 
         live = []
         while not any(_is_reply(change) for change in live):
@@ -91,14 +79,14 @@ async def test_a_message_creates_a_task_and_a_live_reply(authenticated_client, q
     assert "task" in {change["entity_type"] for change in live}
     reply = next(change for change in live if _is_reply(change))
     assert reply["entity_data"]["content"] == "Added it to today."
-    assert "Call mom" in {task.name for task in await TaskRepository(user=user).all()}
-    assert len(await MessageRepository(user=user).all()) == 2
+    assert "Call mom" in {task.name for task in await TaskRepository().all()}
+    assert len(await MessageRepository().all()) == 2
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("content", ["", "   ", "x" * 10_001])
-async def test_rejects_empty_and_huge_messages(authenticated_client, queued, content):
-    client, _ = await authenticated_client()
+async def test_rejects_empty_and_huge_messages(authenticated_client, background, content):
+    client = await authenticated_client()
 
     assert client.post("/me/messages", json={"content": content}).status_code == 422
-    assert queued == []
+    assert background.commands == []

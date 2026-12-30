@@ -1,20 +1,16 @@
 """Unit tests for presentation layer mappers."""
 
-from lykke.domain.entities import UserEntity
-from lykke.domain.value_objects import UserSetting
-from lykke.presentation.api.schemas.mappers import map_user_to_schema
-from lykke.presentation.api.schemas.user import UserSettingsSchema
+from lykke.domain.value_objects import Settings
+from lykke.presentation.api.schemas.mappers import map_settings_to_schema
 
 
-def test_map_user_to_schema_accepts_user_setting_dataclass() -> None:
-    """Ensure map_user_to_schema works with the expected UserSetting dataclass."""
-    settings = UserSetting(template_defaults=["a", "b", "c", "d", "e", "f", "g"])
-    user = UserEntity(
-        name="Test",
-        settings=settings,
+def test_map_settings_to_schema() -> None:
+    settings = Settings(
+        name="Test", template_defaults=["a", "b", "c", "d", "e", "f", "g"]
     )
 
-    schema = map_user_to_schema(user)
+    schema = map_settings_to_schema(settings)
 
-    assert schema.settings.template_defaults == ["a", "b", "c", "d", "e", "f", "g"]
     assert schema.name == "Test"
+    assert schema.template_defaults == ["a", "b", "c", "d", "e", "f", "g"]
+    assert schema.calendar_entry_notification_settings.rules

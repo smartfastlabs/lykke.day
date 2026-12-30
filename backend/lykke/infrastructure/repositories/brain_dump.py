@@ -14,11 +14,11 @@ from lykke.infrastructure.repositories.base.utils import (
     filter_init_false_fields,
 )
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class BrainDumpRepository(
-    UserScopedBaseRepository[BrainDumpEntity, value_objects.BrainDumpQuery]
+    BaseRepository[BrainDumpEntity, value_objects.BrainDumpQuery]
 ):
     Object = BrainDumpEntity
     table = brain_dumps_tbl
@@ -29,10 +29,9 @@ class BrainDumpRepository(
         """Convert a BrainDump entity to a database row dict."""
         return {
             "id": item.id,
-            "user_id": item.user_id,
             "date": item.date,
             "day_id": item.day_id
-            or DayEntity.id_from_date_and_user(item.date, item.user_id),
+            or DayEntity.id_from_date(item.date),
             "text": encrypt_text(item.text),
             "status": item.status.value,
             "type": item.type.value,

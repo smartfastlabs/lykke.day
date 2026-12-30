@@ -44,7 +44,7 @@ class GetDayEntityHandler(BaseQueryHandler[GetDayEntityQuery, DayEntity]):
 
     async def handle(self, query: GetDayEntityQuery) -> DayEntity:
         """Handle day lookup query."""
-        day_id = DayEntity.id_from_date_and_user(query.date, self.user.id)
+        day_id = DayEntity.id_from_date(query.date)
         return await self.day_ro_repo.get(day_id)
 
 
@@ -153,7 +153,7 @@ class GetDayRoutinesHandler(BaseQueryHandler[GetDayRoutinesQuery, list[RoutineEn
             if routine_definition.id in routine_definition_ids:
                 routines.append(
                     RoutineEntity.from_definition(
-                        routine_definition, date, self.user.id
+                        routine_definition, date
                     )
                 )
         return routines
@@ -200,7 +200,7 @@ class GetDayPushNotificationsHandler(
     ) -> list[PushNotificationEntity]:
         """Handle push notifications lookup query."""
         start_of_day, end_of_day = get_utc_day_bounds(
-            query.date, timezone=self.user.settings.timezone
+            query.date, timezone=self.settings.timezone
         )
         notifications = await self.push_notification_ro_repo.search(
             value_objects.PushNotificationQuery(
@@ -230,7 +230,7 @@ class GetDayMessagesHandler(BaseQueryHandler[GetDayMessagesQuery, list[MessageEn
     async def handle(self, query: GetDayMessagesQuery) -> list[MessageEntity]:
         """Handle messages lookup query."""
         start_of_day, end_of_day = get_utc_day_bounds(
-            query.date, timezone=self.user.settings.timezone
+            query.date, timezone=self.settings.timezone
         )
         messages = await self.message_ro_repo.search(
             value_objects.MessageQuery(

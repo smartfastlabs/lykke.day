@@ -19,11 +19,10 @@ from lykke.infrastructure.repositories import TaskRepository
 
 
 @pytest.mark.asyncio
-async def test_get(task_repo, test_user, test_date):
+async def test_get(task_repo, test_date):
     """Test getting a task by ID."""
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Test Task",
         status=TaskStatus.READY,
         type=TaskType.ACTIVITY,
@@ -38,7 +37,6 @@ async def test_get(task_repo, test_user, test_date):
 
     assert result.id == task.id
     assert result.name == "Test Task"
-    assert result.user_id == test_user.id
 
 
 @pytest.mark.asyncio
@@ -49,11 +47,10 @@ async def test_get_not_found(task_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(task_repo, test_user, test_date):
+async def test_put(task_repo, test_date):
     """Test creating a new task."""
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="New Task",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -66,16 +63,14 @@ async def test_put(task_repo, test_user, test_date):
     result = await task_repo.put(task)
 
     assert result.name == "New Task"
-    assert result.user_id == test_user.id
     assert result.scheduled_date == test_date
 
 
 @pytest.mark.asyncio
-async def test_put_update(task_repo, test_user, test_date):
+async def test_put_update(task_repo, test_date):
     """Test updating an existing task."""
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Original Task",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -101,11 +96,10 @@ async def test_put_update(task_repo, test_user, test_date):
 
 
 @pytest.mark.asyncio
-async def test_all(task_repo, test_user, test_date, test_date_tomorrow):
+async def test_all(task_repo, test_date, test_date_tomorrow):
     """Test getting all tasks."""
     task1 = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Task 1",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -116,7 +110,6 @@ async def test_all(task_repo, test_user, test_date, test_date_tomorrow):
     )
     task2 = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Task 2",
         status=TaskStatus.READY,
         type=TaskType.ACTIVITY,
@@ -136,11 +129,10 @@ async def test_all(task_repo, test_user, test_date, test_date_tomorrow):
 
 
 @pytest.mark.asyncio
-async def test_search_query(task_repo, test_user, test_date, test_date_tomorrow):
+async def test_search_query(task_repo, test_date, test_date_tomorrow):
     """Test searching tasks with TaskQuery."""
     task1 = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Task Today",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -151,7 +143,6 @@ async def test_search_query(task_repo, test_user, test_date, test_date_tomorrow)
     )
     task2 = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Task Tomorrow",
         status=TaskStatus.READY,
         type=TaskType.ACTIVITY,
@@ -172,11 +163,10 @@ async def test_search_query(task_repo, test_user, test_date, test_date_tomorrow)
 
 
 @pytest.mark.asyncio
-async def test_delete(task_repo, test_user, test_date):
+async def test_delete(task_repo, test_date):
     """Test deleting a task."""
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Task to Delete",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.ACTIVITY,
@@ -195,38 +185,11 @@ async def test_delete(task_repo, test_user, test_date):
         await task_repo.get(task.id)
 
 
-@pytest.mark.asyncio
-async def test_user_isolation(task_repo, test_user, create_test_user, test_date):
-    """Test that different users' tasks are properly isolated."""
-    # Create task for test_user
-    task = TaskEntity(
-        id=uuid4(),
-        user_id=test_user.id,
-        name="User1 Task",
-        status=TaskStatus.NOT_STARTED,
-        type=TaskType.ACTIVITY,
-        description="Test description",
-        category=TaskCategory.HOUSE,
-        frequency=TaskFrequency.DAILY,
-        scheduled_date=test_date,
-    )
-    await task_repo.put(task)
 
-    # Create another user
-    user2 = await create_test_user()
-    task_repo2 = TaskRepository(user=user2)
-
-    # User2 should not see user1's task
-    with pytest.raises(NotFoundError):
-        await task_repo2.get(task.id)
-
-    # User1 should still see their task
-    result = await task_repo.get(task.id)
-    assert result.user_id == test_user.id
 
 
 @pytest.mark.asyncio
-async def test_task_with_time_window(task_repo, test_user, test_date):
+async def test_task_with_time_window(task_repo, test_date):
     """Test creating a task with a time window."""
     time_window = TimeWindow(
         start_time=datetime.time(10, 0),
@@ -235,7 +198,6 @@ async def test_task_with_time_window(task_repo, test_user, test_date):
 
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Scheduled Task",
         status=TaskStatus.READY,
         type=TaskType.ACTIVITY,
@@ -253,7 +215,7 @@ async def test_task_with_time_window(task_repo, test_user, test_date):
     assert result.time_window.end_time == datetime.time(12, 0)
 
 
-def test_row_to_entity_parses_time_strings(test_user, test_date):
+def test_row_to_entity_parses_time_strings(test_date):
     """Ensure time-only strings in time_window JSON deserialize without ValueError."""
     time_window_dict = {
         "start_time": "20:00:00",
@@ -263,7 +225,6 @@ def test_row_to_entity_parses_time_strings(test_user, test_date):
     }
     row = {
         "id": uuid4(),
-        "user_id": test_user.id,
         "date": test_date,
         "scheduled_date": test_date,
         "name": "String schedule task",
@@ -285,7 +246,7 @@ def test_row_to_entity_parses_time_strings(test_user, test_date):
     assert entity.time_window.start_time == datetime.time(20, 0)
 
 
-def test_entity_to_row_and_back_preserves_enums(test_user, test_date):
+def test_entity_to_row_and_back_preserves_enums(test_date):
     """Test that converting a task entity to row and back preserves enum values correctly.
 
     This is a regression test for a bug where str(task.status) was producing
@@ -294,7 +255,6 @@ def test_entity_to_row_and_back_preserves_enums(test_user, test_date):
     # Create a task entity with various enum values
     task = TaskEntity(
         id=uuid4(),
-        user_id=test_user.id,
         name="Enum Test Task",
         status=TaskStatus.NOT_STARTED,
         type=TaskType.CHORE,

@@ -5,10 +5,9 @@ import datetime
 from lykke.core.utils.dates import (
     get_current_datetime,
     get_current_datetime_in_timezone,
-    get_current_time,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import CalendarEntryEntity, TaskEntity
+from lykke.domain.entities import CalendarEntryEntity
 
 
 def calculate_cutoff_time(
@@ -29,36 +28,6 @@ def calculate_cutoff_time(
         get_current_datetime_in_timezone(timezone).tzinfo
     )
     return cutoff_datetime_local.time()
-
-
-def filter_upcoming_tasks(
-    tasks: list[TaskEntity],
-    look_ahead: datetime.timedelta,
-    *,
-    timezone: str | None = None,
-) -> list[TaskEntity]:
-    """Filter tasks to only include those that are upcoming within the look-ahead window.
-
-    Args:
-        tasks: List of tasks to filter
-        look_ahead: The time window to look ahead
-
-    Returns:
-        List of tasks that are upcoming within the look-ahead window
-    """
-    now: datetime.time = get_current_time(timezone)
-    cutoff_time = calculate_cutoff_time(look_ahead, timezone=timezone)
-
-    # If cutoff is before now, it means we're looking at tomorrow
-    if cutoff_time < now:
-        return tasks
-
-    result: list[TaskEntity] = []
-    for task in tasks:
-        if task.is_eligible_for_upcoming(now, cutoff_time):
-            result.append(task)
-
-    return result
 
 
 def filter_upcoming_calendar_entries(

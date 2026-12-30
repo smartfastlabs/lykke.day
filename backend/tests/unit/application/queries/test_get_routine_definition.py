@@ -11,7 +11,8 @@ from lykke.application.queries.routine_definition import (
 )
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
-from lykke.domain.entities import RoutineDefinitionEntity, UserEntity
+from lykke.domain.entities import RoutineDefinitionEntity
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_routine_definition_repo_double,
@@ -22,20 +23,17 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_get_routine_definition_returns_routine_definition_by_id():
     """Verify get_routine_definition returns the correct routine definition."""
-    user_id = uuid4()
     routine_definition_id = uuid4()
 
     routine_definition = RoutineDefinitionEntity(
         id=routine_definition_id,
-        user_id=user_id,
         name="Morning Routine Definition",
         category=value_objects.TaskCategory.HEALTH,
         routine_definition_schedule=value_objects.RecurrenceSchedule(
@@ -50,9 +48,9 @@ async def test_get_routine_definition_returns_routine_definition_by_id():
         routine_definition
     )
     ro_repos = create_read_only_repos_double(routine_definition_repo=routine_repo)
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = GetRoutineDefinitionHandler(
-        user=user,
+        settings=settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 
@@ -70,7 +68,6 @@ async def test_get_routine_definition_returns_routine_definition_by_id():
 @pytest.mark.asyncio
 async def test_get_routine_definition_raises_not_found_for_invalid_id():
     """Verify get_routine_definition raises NotFoundError for invalid ID."""
-    user_id = uuid4()
     invalid_id = uuid4()
 
     # Setup repository to raise NotFoundError
@@ -79,9 +76,9 @@ async def test_get_routine_definition_raises_not_found_for_invalid_id():
         NotFoundError("Routine definition not found")
     )
     ro_repos = create_read_only_repos_double(routine_definition_repo=routine_repo)
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = GetRoutineDefinitionHandler(
-        user=user,
+        settings=settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 

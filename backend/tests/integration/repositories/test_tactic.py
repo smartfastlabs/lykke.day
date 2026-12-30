@@ -6,14 +6,12 @@ import pytest
 
 from lykke.core.exceptions import NotFoundError
 from lykke.domain.entities import TacticEntity
-from lykke.infrastructure.repositories import TacticRepository
 
 
 @pytest.mark.asyncio
-async def test_get(tactic_repo, test_user):
+async def test_get(tactic_repo):
     """Test getting a tactic by ID."""
     tactic = TacticEntity(
-        user_id=test_user.id,
         name="Guided meditation",
         description="Short calming meditation",
     )
@@ -33,10 +31,9 @@ async def test_get_not_found(tactic_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(tactic_repo, test_user):
+async def test_put(tactic_repo):
     """Test creating a new tactic."""
     tactic = TacticEntity(
-        user_id=test_user.id,
         name="Quick journal entry",
         description="Write a few sentences",
     )
@@ -48,15 +45,13 @@ async def test_put(tactic_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_all(tactic_repo, test_user):
+async def test_all(tactic_repo):
     """Test getting all tactics."""
     tactic1 = TacticEntity(
-        user_id=test_user.id,
         name="Walk outside",
         description="Short walk to reset",
     )
     tactic2 = TacticEntity(
-        user_id=test_user.id,
         name="Box breathing",
         description="Inhale 4, hold 4, exhale 4, hold 4",
     )
@@ -68,20 +63,3 @@ async def test_all(tactic_repo, test_user):
     ids = [t.id for t in all_tactics]
     assert tactic1.id in ids
     assert tactic2.id in ids
-
-
-@pytest.mark.asyncio
-async def test_user_isolation(tactic_repo, test_user, create_test_user):
-    """Test that different users' tactics are properly isolated."""
-    tactic = TacticEntity(
-        user_id=test_user.id,
-        name="Box breathing",
-        description="Inhale 4, hold 4, exhale 4, hold 4",
-    )
-    await tactic_repo.put(tactic)
-
-    user2 = await create_test_user()
-    tactic_repo2 = TacticRepository(user=user2)
-
-    with pytest.raises(NotFoundError):
-        await tactic_repo2.get(tactic.id)

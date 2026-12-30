@@ -45,7 +45,7 @@ class ConnectGoogleHandler(
     async def handle(self, command: ConnectGoogleCommand) -> ConnectGoogleResult:
         """Connect the account. Doing it again updates it instead of adding a copy."""
         token = await self.google_sign_in_gateway.sign_in(
-            self.user.id, open_browser=command.open_browser, port=command.port
+            open_browser=command.open_browser, port=command.port
         )
         found = await self.google_gateway.list_calendars(token)
         # Every account has one primary calendar, named after its address. Other calendars
@@ -71,7 +71,6 @@ class ConnectGoogleHandler(
                 calendar = known.get(item.platform_id)
                 if calendar is None:
                     calendar = CalendarEntity(
-                        user_id=self.user.id,
                         name=item.name,
                         platform="google",
                         platform_id=item.platform_id,

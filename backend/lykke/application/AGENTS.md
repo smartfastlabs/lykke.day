@@ -105,22 +105,6 @@ application/
 
 ---
 
-### Identity Access (`application/identity/`)
-
-**Purpose:** Explicit identity boundaries for unauthenticated flows and current-user self access.
-
-**Location:** `backend/lykke/application/identity/`
-
-**Key Components:**
-- `access_protocols.py` - `UnauthenticatedIdentityAccessProtocol`, `CurrentUserAccessProtocol`
-
-**What It Does:**
-- Replaces generic unscoped user repositories with explicit identity interfaces
-- Separates cross-user auth flows from current-user updates
-- Makes identity access intent explicit in handlers and dependencies
-
----
-
 ### Events (`application/events/`)
 
 **Purpose:** Domain event handling and signal registration.

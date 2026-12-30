@@ -28,7 +28,6 @@ class CreateUserCheckInHandler(
         scores = command.scores if command.scores is not None else {}
         async with self.new_uow() as uow:
             entity = UserCheckInEntity(
-                user_id=self.user.id,
                 source=value_objects.UserCheckInSource.USER,
                 source_name=None,
                 source_metadata={},

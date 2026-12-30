@@ -100,8 +100,9 @@ def main() -> int:
     tables_dir = lykke_dir / "infrastructure" / "database" / "tables"
     repos_dir = lykke_dir / "infrastructure" / "repositories"
 
-    # Entities that are never exposed via API (should be excluded from checks)
-    excluded_entities = {"AuthToken", "DeviceSession"}
+    # Entities that are never exposed via API, or, like UseCaseConfig, have a schema for
+    # each kind instead of one for them all
+    excluded_entities = {"AuthToken", "DeviceSession", "UseCaseConfig"}
 
     if not entities_dir.exists():
         print(f"Error: {entities_dir} not found", file=sys.stderr)

@@ -6,11 +6,11 @@ from lykke.domain import value_objects
 from lykke.domain.entities import TimeBlockDefinitionEntity
 from lykke.infrastructure.database.tables import time_block_definitions_tbl
 
-from .base import UserScopedBaseRepository
+from .base import BaseRepository
 
 
 class TimeBlockDefinitionRepository(
-    UserScopedBaseRepository[TimeBlockDefinitionEntity, value_objects.TimeBlockDefinitionQuery]
+    BaseRepository[TimeBlockDefinitionEntity, value_objects.TimeBlockDefinitionQuery]
 ):
     """Repository for TimeBlockDefinition entities."""
 
@@ -25,7 +25,6 @@ class TimeBlockDefinitionRepository(
         """Convert a TimeBlockDefinition entity to a database row dict."""
         row: dict[str, Any] = {
             "id": time_block_definition.id,
-            "user_id": time_block_definition.user_id,
             "name": time_block_definition.name,
             "description": time_block_definition.description,
             "type": time_block_definition.type.value,

@@ -15,16 +15,22 @@ from lykke.application.commands.calendar import (
 )
 from lykke.core.exceptions import ConflictError
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
-from lykke.domain.value_objects import CalendarSyncError
+from lykke.domain.value_objects import CalendarSyncError, Settings
 from lykke.infrastructure.database.tables import (
     calendar_entries_tbl,
     calendar_entry_series_tbl,
     calendars_tbl,
 )
-from lykke.infrastructure.database.utils import get_engine
-from lykke.infrastructure.gateways import RedisLockGateway, StubPubSubGateway, google
+from lykke.infrastructure.database.utils import get_write_engine
+from lykke.infrastructure.gateways import (
+    InMemoryLockGateway,
+    InMemoryPubSubGateway,
+    google,
+)
 from lykke.infrastructure.repositories import CalendarEntrySeriesRepository
-from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
+from lykke.infrastructure.repository_factories import (
+    SqlAlchemyReadOnlyRepositoryFactory,
+)
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.handler_factory import CommandHandlerFactory
 from tests.support.fake_google_calendar import FakeGoogleCalendar, http_error
@@ -32,24 +38,22 @@ from tests.support.fake_google_calendar import FakeGoogleCalendar, http_error
 TOMORROW = (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0)
 
 
-class RecordingPubSub(StubPubSubGateway):
+class RecordingPubSub(InMemoryPubSubGateway):
     """Remembers everything that would have been sent to open apps."""
 
     def __init__(self) -> None:
         super().__init__()
         self.sent: list[object] = []
 
-    async def publish_to_user_channel(self, user_id, channel_type, message) -> None:
+    async def append(self, stream, message) -> str:
         self.sent.append(message)
-
-    async def append_to_user_stream(self, user_id, stream_type, message, maxlen=None):
-        self.sent.append(message)
+        return await super().append(stream, message)
 
 
 class Setup:
     """The owner's calendar, a fake Google, and ways to sync the two."""
 
-    def __init__(self, user, calendar, calendar_repo, entry_repo, series_repo) -> None:
+    def __init__(self, calendar, calendar_repo, entry_repo, series_repo) -> None:
         self.google = FakeGoogleCalendar()
         self.pubsub = RecordingPubSub()
         self.calendar_id = calendar.id
@@ -57,7 +61,7 @@ class Setup:
         self.entry_repo = entry_repo
         self.series_repo = series_repo
         self.handlers = CommandHandlerFactory(
-            user=user,
+            settings=Settings(),
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=self.pubsub),
         )
@@ -81,14 +85,13 @@ class Setup:
 
 @pytest_asyncio.fixture
 async def setup(
-    test_user,
     auth_token_repo,
     calendar_repo,
     calendar_entry_repo,
     monkeypatch,
 ):
     # IDs are derived from Google's, so rows left by another test would be the same rows.
-    async with get_engine().begin() as conn:
+    async with get_write_engine().begin() as conn:
         for table in (calendar_entries_tbl, calendar_entry_series_tbl):
             await conn.execute(delete(table).where(table.c.platform == "google"))
         await conn.execute(
@@ -96,11 +99,10 @@ async def setup(
         )
 
     token = await auth_token_repo.put(
-        AuthTokenEntity(user_id=test_user.id, platform="google", token="t")
+        AuthTokenEntity(platform="google", token="t")
     )
     calendar = await calendar_repo.put(
         CalendarEntity(
-            user_id=test_user.id,
             name="Me",
             platform="google",
             platform_id="me@example.com",
@@ -109,11 +111,10 @@ async def setup(
         )
     )
     setup = Setup(
-        test_user,
         calendar,
         calendar_repo,
         calendar_entry_repo,
-        CalendarEntrySeriesRepository(user=test_user),
+        CalendarEntrySeriesRepository(),
     )
     monkeypatch.setattr(google, "build", lambda *_args, **_kwargs: setup.google)
     return setup
@@ -290,10 +291,10 @@ async def test_leaves_disabled_calendars_alone(setup) -> None:
 
 
 @pytest.mark.asyncio
-async def test_syncs_do_not_overlap(setup, test_user) -> None:
+async def test_syncs_do_not_overlap(setup) -> None:
     setup.google.add("dentist", "Dentist", TOMORROW)
 
-    async with RedisLockGateway().hold(f"calendar-sync:{test_user.id}") as acquired:
+    async with InMemoryLockGateway().hold("calendar-sync") as acquired:
         assert acquired
         for start in (setup.sync, setup.poll):
             with pytest.raises(ConflictError):

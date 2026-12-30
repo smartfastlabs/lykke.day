@@ -47,7 +47,6 @@ class UpdatePushSubscriptionHandler(
             if command.update_data.device_name is not None:
                 subscription = PushSubscriptionEntity(
                     id=subscription.id,
-                    user_id=subscription.user_id,
                     device_name=command.update_data.device_name,
                     endpoint=subscription.endpoint,
                     p256dh=subscription.p256dh,

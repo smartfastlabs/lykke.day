@@ -23,7 +23,7 @@ from lykke.core.exceptions import GoogleConnectionError
 from lykke.domain.entities import AuthTokenEntity
 
 if TYPE_CHECKING:
-    from uuid import UUID
+    pass
 
 CLIENT_FILE = Path(__file__).resolve().parents[3] / "google-client.json"
 SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
@@ -44,13 +44,11 @@ class GoogleSignInGateway(GoogleSignInGatewayProtocol):
         CLIENT_FILE.touch(mode=0o600)
         CLIENT_FILE.write_text(json.dumps(config))
 
-    async def sign_in(
-        self, user_id: UUID, *, open_browser: bool, port: int
-    ) -> AuthTokenEntity:
+    async def sign_in(self, *, open_browser: bool, port: int) -> AuthTokenEntity:
         """Let the owner sign in with their browser, and return what Google grants."""
         try:
             return await asyncio.to_thread(
-                self._sign_in_sync, user_id, open_browser=open_browser, port=port
+                self._sign_in_sync, open_browser=open_browser, port=port
             )
         except OAuth2Error as error:
             raise GoogleConnectionError(
@@ -62,9 +60,7 @@ class GoogleSignInGateway(GoogleSignInGatewayProtocol):
             ) from error
 
     @staticmethod
-    def _sign_in_sync(
-        user_id: UUID, *, open_browser: bool, port: int
-    ) -> AuthTokenEntity:
+    def _sign_in_sync(*, open_browser: bool, port: int) -> AuthTokenEntity:
         flow = InstalledAppFlow.from_client_secrets_file(
             str(CLIENT_FILE),
             SCOPES,
@@ -82,7 +78,6 @@ class GoogleSignInGateway(GoogleSignInGatewayProtocol):
             prompt="consent select_account",
         )
         return AuthTokenEntity(
-            user_id=user_id,
             platform="google",
             token=credentials.token,
             refresh_token=credentials.refresh_token,

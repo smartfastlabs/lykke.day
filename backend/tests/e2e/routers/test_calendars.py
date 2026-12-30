@@ -8,7 +8,7 @@ import pytest
 
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
 from lykke.infrastructure.database.tables import calendars_tbl
-from lykke.infrastructure.database.utils import get_engine
+from lykke.infrastructure.database.utils import get_write_engine
 from lykke.infrastructure.gateways import google
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
@@ -21,13 +21,12 @@ from tests.support.fake_google_calendar import FakeGoogleCalendar
 @pytest.mark.asyncio
 async def test_list_calendars(authenticated_client):
     """Test listing calendars."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create an auth token first (calendar depends on it)
-    auth_token_repo = AuthTokenRepository(user=user)
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -35,9 +34,8 @@ async def test_list_calendars(authenticated_client):
     auth_token = await auth_token_repo.put(auth_token)
 
     # Create a calendar via repository
-    calendar_repo = CalendarRepository(user=user)
+    calendar_repo = CalendarRepository()
     calendar = CalendarEntity(
-        user_id=user.id,
         name="Test Calendar",
         auth_token_id=auth_token.id,
         platform="google",
@@ -61,13 +59,12 @@ async def test_list_calendars(authenticated_client):
 @pytest.mark.asyncio
 async def test_get_calendar(authenticated_client):
     """Test getting a single calendar by UUID."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create an auth token first
-    auth_token_repo = AuthTokenRepository(user=user)
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -75,9 +72,8 @@ async def test_get_calendar(authenticated_client):
     auth_token = await auth_token_repo.put(auth_token)
 
     # Create a calendar via repository
-    calendar_repo = CalendarRepository(user=user)
+    calendar_repo = CalendarRepository()
     calendar = CalendarEntity(
-        user_id=user.id,
         name="Get Test Calendar",
         auth_token_id=auth_token.id,
         platform="google",
@@ -92,13 +88,12 @@ async def test_get_calendar(authenticated_client):
     data = response.json()
     assert data["id"] == str(calendar.id)
     assert data["name"] == "Get Test Calendar"
-    assert data["user_id"] == str(user.id)
 
 
 @pytest.mark.asyncio
 async def test_get_calendar_not_found(authenticated_client):
     """Test getting a non-existent calendar returns 404."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     fake_id = uuid4()
     response = client.get(f"/calendars/{fake_id}")
@@ -109,13 +104,12 @@ async def test_get_calendar_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_update_calendar(authenticated_client):
     """Test updating an existing calendar."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create an auth token first
-    auth_token_repo = AuthTokenRepository(user=user)
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -123,9 +117,8 @@ async def test_update_calendar(authenticated_client):
     auth_token = await auth_token_repo.put(auth_token)
 
     # Create a calendar via repository
-    calendar_repo = CalendarRepository(user=user)
+    calendar_repo = CalendarRepository()
     calendar = CalendarEntity(
-        user_id=user.id,
         name="Update Test Calendar",
         auth_token_id=auth_token.id,
         platform="google",
@@ -136,7 +129,6 @@ async def test_update_calendar(authenticated_client):
 
     # Update the calendar
     update_data = {
-        "user_id": str(user.id),
         "name": "Updated Calendar Name",
         "auth_token_id": str(auth_token.id),
         "platform": "google",
@@ -153,13 +145,12 @@ async def test_update_calendar(authenticated_client):
 @pytest.mark.asyncio
 async def test_update_calendar_not_found(authenticated_client):
     """Test updating a non-existent calendar returns 404."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create an auth token first
-    auth_token_repo = AuthTokenRepository(user=user)
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -168,7 +159,6 @@ async def test_update_calendar_not_found(authenticated_client):
 
     fake_id = uuid4()
     update_data = {
-        "user_id": str(user.id),
         "name": "Does Not Exist",
         "auth_token_id": str(auth_token.id),
         "platform": "google",
@@ -182,13 +172,12 @@ async def test_update_calendar_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_delete_calendar(authenticated_client):
     """Test deleting a calendar."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create an auth token first
-    auth_token_repo = AuthTokenRepository(user=user)
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -196,9 +185,8 @@ async def test_delete_calendar(authenticated_client):
     auth_token = await auth_token_repo.put(auth_token)
 
     # Create a calendar via repository
-    calendar_repo = CalendarRepository(user=user)
+    calendar_repo = CalendarRepository()
     calendar = CalendarEntity(
-        user_id=user.id,
         name="Delete Test Calendar",
         auth_token_id=auth_token.id,
         platform="google",
@@ -220,7 +208,7 @@ async def test_delete_calendar(authenticated_client):
 @pytest.mark.asyncio
 async def test_delete_calendar_not_found(authenticated_client):
     """Test deleting a non-existent calendar returns 404."""
-    client, _user = await authenticated_client()
+    client = await authenticated_client()
 
     fake_id = uuid4()
     response = client.delete(f"/calendars/{fake_id}")
@@ -231,13 +219,12 @@ async def test_delete_calendar_not_found(authenticated_client):
 @pytest.mark.asyncio
 async def test_list_calendars_pagination(authenticated_client):
     """Test pagination parameters for listing calendars."""
-    client, user = await authenticated_client()
+    client = await authenticated_client()
 
     # Create an auth token first
-    auth_token_repo = AuthTokenRepository(user=user)
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -245,10 +232,9 @@ async def test_list_calendars_pagination(authenticated_client):
     auth_token = await auth_token_repo.put(auth_token)
 
     # Create multiple calendars
-    calendar_repo = CalendarRepository(user=user)
+    calendar_repo = CalendarRepository()
     for i in range(3):
         calendar = CalendarEntity(
-            user_id=user.id,
             name=f"Pagination Test {i}",
             auth_token_id=auth_token.id,
             platform="google",
@@ -276,13 +262,12 @@ def fake_google(monkeypatch):
     return fake
 
 
-async def _create_google_calendar(user) -> CalendarEntity:
-    token = await AuthTokenRepository(user=user).put(
-        AuthTokenEntity(user_id=user.id, platform="google", token="t")
+async def _create_google_calendar() -> CalendarEntity:
+    token = await AuthTokenRepository().put(
+        AuthTokenEntity(platform="google", token="t")
     )
-    return await CalendarRepository(user=user).put(
+    return await CalendarRepository().put(
         CalendarEntity(
-            user_id=user.id,
             name="Me",
             platform="google",
             platform_id=f"{uuid4()}@example.com",
@@ -293,8 +278,8 @@ async def _create_google_calendar(user) -> CalendarEntity:
 
 @pytest.mark.asyncio
 async def test_turning_sync_on_and_syncing_now(authenticated_client, fake_google):
-    client, user = await authenticated_client()
-    calendar = await _create_google_calendar(user)
+    client = await authenticated_client()
+    calendar = await _create_google_calendar()
     event_id = uuid4().hex
     fake_google.add(event_id, "Dentist", datetime.now(UTC) + timedelta(days=1))
 
@@ -308,7 +293,7 @@ async def test_turning_sync_on_and_syncing_now(authenticated_client, fake_google
 
     assert synced["last_sync_at"] is not None
     assert synced["sync_error"] is None
-    entries = await CalendarEntryRepository(user=user).all()
+    entries = await CalendarEntryRepository().all()
     assert [entry.platform_id for entry in entries] == [event_id]
 
     turned_off = client.put(f"/calendars/{calendar.id}", json={"sync_enabled": False})
@@ -317,14 +302,14 @@ async def test_turning_sync_on_and_syncing_now(authenticated_client, fake_google
 
 @pytest.mark.asyncio
 async def test_a_change_made_during_a_sync_is_kept(authenticated_client, fake_google):
-    client, user = await authenticated_client()
-    calendar = await _create_google_calendar(user)
+    client = await authenticated_client()
+    calendar = await _create_google_calendar()
     client.put(f"/calendars/{calendar.id}", json={"sync_enabled": True})
 
     def turn_off() -> None:
         # Runs on the gateway's own thread, while the sync is waiting for Google.
         async def update() -> None:
-            async with get_engine().begin() as conn:
+            async with get_write_engine().begin() as conn:
                 await conn.execute(
                     calendars_tbl.update()
                     .where(calendars_tbl.c.id == calendar.id)

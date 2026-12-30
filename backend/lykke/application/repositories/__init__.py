@@ -8,10 +8,6 @@ from .auth_token_repository import (
     AuthTokenRepositoryReadOnlyProtocol,
     AuthTokenRepositoryReadWriteProtocol,
 )
-from .bot_personality_repository import (
-    BotPersonalityRepositoryReadOnlyProtocol,
-    BotPersonalityRepositoryReadWriteProtocol,
-)
 from .brain_dump_repository import (
     BrainDumpRepositoryReadOnlyProtocol,
     BrainDumpRepositoryReadWriteProtocol,
@@ -84,21 +80,19 @@ from .trigger_repository import (
     TriggerRepositoryReadOnlyProtocol,
     TriggerRepositoryReadWriteProtocol,
 )
-from .user_check_in_repository import (
-    UserCheckInRepositoryReadOnlyProtocol,
-    UserCheckInRepositoryReadWriteProtocol,
-)
 from .usecase_config_repository import (
     UseCaseConfigRepositoryReadOnlyProtocol,
     UseCaseConfigRepositoryReadWriteProtocol,
+)
+from .user_check_in_repository import (
+    UserCheckInRepositoryReadOnlyProtocol,
+    UserCheckInRepositoryReadWriteProtocol,
 )
 
 # Exported repository protocols (sorted alphabetically)
 __all__ = [
     "AuthTokenRepositoryReadOnlyProtocol",
     "AuthTokenRepositoryReadWriteProtocol",
-    "BotPersonalityRepositoryReadOnlyProtocol",
-    "BotPersonalityRepositoryReadWriteProtocol",
     "BrainDumpRepositoryReadOnlyProtocol",
     "BrainDumpRepositoryReadWriteProtocol",
     "CalendarEntryRepositoryReadOnlyProtocol",

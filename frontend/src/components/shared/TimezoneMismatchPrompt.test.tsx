@@ -3,34 +3,27 @@ import { render, fireEvent, waitFor, screen } from "@solidjs/testing-library";
 
 import TimezoneMismatchPrompt, { __test__ } from "./TimezoneMismatchPrompt";
 
-const { updateProfileMock, refetchMock, addSuccessMock, addErrorMock } = vi.hoisted(
+const { updateSettingsMock, refetchMock, addSuccessMock, addErrorMock } = vi.hoisted(
   () => ({
-    updateProfileMock: vi.fn(),
+    updateSettingsMock: vi.fn(),
     refetchMock: vi.fn(),
     addSuccessMock: vi.fn(),
     addErrorMock: vi.fn(),
   }),
 );
 
-let userTimezone: string | null = "America/New_York";
-let userId = "user-1";
+let savedTimezone: string | null = "America/New_York";
 
 vi.mock("@/providers/auth", () => ({
   useAuth: () => ({
-    user: () => ({
-      id: userId,
-      name: "Test",
-      settings: { timezone: userTimezone, template_defaults: [] },
-      created_at: "2026-02-07T00:00:00Z",
-      updated_at: null,
-    }),
+    settings: () => ({ timezone: savedTimezone, template_defaults: [] }),
     refetch: refetchMock,
   }),
 }));
 
 vi.mock("@/utils/api", () => ({
-  authAPI: {
-    updateProfile: updateProfileMock,
+  settingsAPI: {
+    update: updateSettingsMock,
   },
 }));
 
@@ -46,13 +39,12 @@ describe("TimezoneMismatchPrompt", () => {
   const originalLocalStorage = window.localStorage;
 
   beforeEach(() => {
-    updateProfileMock.mockReset();
+    updateSettingsMock.mockReset();
     refetchMock.mockReset();
     addSuccessMock.mockReset();
     addErrorMock.mockReset();
 
-    userId = "user-1";
-    userTimezone = "America/New_York";
+    savedTimezone = "America/New_York";
     const store = new Map<string, string>();
     const mockLocalStorage = {
       getItem: (key: string) => store.get(key) ?? null,
@@ -87,7 +79,7 @@ describe("TimezoneMismatchPrompt", () => {
       }) as unknown as Intl.DateTimeFormat) as unknown as typeof Intl.DateTimeFormat;
   }
 
-  it("shows when device timezone differs from user timezone", async () => {
+  it("shows when device timezone differs from the saved one", async () => {
     setBrowserTimezone("America/Los_Angeles");
     render(() => <TimezoneMismatchPrompt />);
 
@@ -103,8 +95,7 @@ describe("TimezoneMismatchPrompt", () => {
     setBrowserTimezone("America/Los_Angeles");
 
     const signature = __test__.makeDismissSignature({
-      userId,
-      currentUserTimezone: userTimezone,
+      savedTimezone,
       detectedTimezone: "America/Los_Angeles",
     });
     __test__.writeDismissedSignature(signature);
@@ -116,9 +107,9 @@ describe("TimezoneMismatchPrompt", () => {
     });
   });
 
-  it("updates timezone via /api/me and refetches user when accepted", async () => {
+  it("saves the new timezone when accepted", async () => {
     setBrowserTimezone("America/Los_Angeles");
-    updateProfileMock.mockResolvedValue({});
+    updateSettingsMock.mockResolvedValue({});
 
     render(() => <TimezoneMismatchPrompt />);
 
@@ -129,8 +120,8 @@ describe("TimezoneMismatchPrompt", () => {
     await fireEvent.click(screen.getByText("Use America/Los_Angeles"));
 
     await waitFor(() => {
-      expect(updateProfileMock).toHaveBeenCalledWith({
-        settings: { timezone: "America/Los_Angeles" },
+      expect(updateSettingsMock).toHaveBeenCalledWith({
+        timezone: "America/Los_Angeles",
       });
       expect(refetchMock).toHaveBeenCalled();
       expect(addSuccessMock).toHaveBeenCalled();
@@ -148,7 +139,7 @@ describe("TimezoneMismatchPrompt", () => {
     });
 
     await fireEvent.click(
-      screen.getByLabelText("Keep account timezone America/New_York"),
+      screen.getByLabelText("Keep timezone America/New_York"),
     );
 
     const raw = window.localStorage.getItem(__test__.DISMISSED_SIGNATURES_KEY);

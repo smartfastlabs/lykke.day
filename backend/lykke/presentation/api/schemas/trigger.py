@@ -15,8 +15,6 @@ class TriggerCreateSchema(BaseSchema):
 class TriggerSchema(TriggerCreateSchema, BaseEntitySchema):
     """API schema for Trigger entity."""
 
-    user_id: UUID
-
 
 class TriggerUpdateSchema(BaseSchema):
     """API schema for Trigger update requests."""

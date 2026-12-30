@@ -8,7 +8,6 @@ from lykke.domain.entities import (
     AuthTokenEntity,
     CalendarEntity,
     CalendarEntrySeriesEntity,
-    UserEntity,
 )
 from lykke.domain.value_objects.task import EventCategory, TaskFrequency
 from lykke.infrastructure.repositories import (
@@ -18,19 +17,17 @@ from lykke.infrastructure.repositories import (
 )
 
 
-async def create_calendar_for_user(user: UserEntity, calendar_id: UUID) -> CalendarEntity:
-    auth_token_repo = AuthTokenRepository(user=user)
+async def create_calendar(calendar_id: UUID) -> CalendarEntity:
+    auth_token_repo = AuthTokenRepository()
     auth_token = AuthTokenEntity(
-        user_id=user.id,
         platform="google",
         token="test-token",
     )
     auth_token = await auth_token_repo.put(auth_token)
 
-    calendar_repo = CalendarRepository(user=user)
+    calendar_repo = CalendarRepository()
     calendar = CalendarEntity(
         id=calendar_id,
-        user_id=user.id,
         name="Test Calendar",
         auth_token_id=auth_token.id,
         platform_id=f"calendar-{calendar_id}",
@@ -41,12 +38,11 @@ async def create_calendar_for_user(user: UserEntity, calendar_id: UUID) -> Calen
 
 @pytest.mark.asyncio
 async def test_list_calendar_entry_series(authenticated_client):
-    client, user = await authenticated_client()
-    repo = CalendarEntrySeriesRepository(user=user)
+    client = await authenticated_client()
+    repo = CalendarEntrySeriesRepository()
     calendar_id = uuid4()
-    await create_calendar_for_user(user, calendar_id)
+    await create_calendar(calendar_id)
     series = CalendarEntrySeriesEntity(
-        user_id=user.id,
         calendar_id=calendar_id,
         name="Morning Standup",
         platform_id="series-1",
@@ -66,12 +62,11 @@ async def test_list_calendar_entry_series(authenticated_client):
 
 @pytest.mark.asyncio
 async def test_get_and_update_calendar_entry_series(authenticated_client):
-    client, user = await authenticated_client()
-    repo = CalendarEntrySeriesRepository(user=user)
+    client = await authenticated_client()
+    repo = CalendarEntrySeriesRepository()
     calendar_id = uuid4()
-    await create_calendar_for_user(user, calendar_id)
+    await create_calendar(calendar_id)
     series = CalendarEntrySeriesEntity(
-        user_id=user.id,
         calendar_id=calendar_id,
         name="Weekly Planning",
         platform_id="series-2",
@@ -102,16 +97,15 @@ async def test_get_and_update_calendar_entry_series(authenticated_client):
 
 @pytest.mark.asyncio
 async def test_search_calendar_entry_series_by_calendar(authenticated_client):
-    client, user = await authenticated_client()
-    repo = CalendarEntrySeriesRepository(user=user)
+    client = await authenticated_client()
+    repo = CalendarEntrySeriesRepository()
     target_calendar_id = uuid4()
     other_calendar_id = uuid4()
 
-    await create_calendar_for_user(user, target_calendar_id)
-    await create_calendar_for_user(user, other_calendar_id)
+    await create_calendar(target_calendar_id)
+    await create_calendar(other_calendar_id)
 
     matching_series = CalendarEntrySeriesEntity(
-        user_id=user.id,
         calendar_id=target_calendar_id,
         name="Yoga Sessions",
         platform_id="series-3",
@@ -120,7 +114,6 @@ async def test_search_calendar_entry_series_by_calendar(authenticated_client):
         event_category=EventCategory.PERSONAL,
     )
     other_series = CalendarEntrySeriesEntity(
-        user_id=user.id,
         calendar_id=other_calendar_id,
         name="Non Matching",
         platform_id="series-4",

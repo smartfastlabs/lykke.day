@@ -1,7 +1,6 @@
 """Unit tests for BrainDumpEntity domain methods."""
 
 from datetime import date
-from uuid import uuid4
 
 from lykke.domain import value_objects
 from lykke.domain.entities import BrainDumpEntity, DayEntity
@@ -14,9 +13,8 @@ from lykke.domain.events.day_events import (
 
 
 def test_mark_added_emits_event() -> None:
-    user_id = uuid4()
     day_date = date(2025, 11, 27)
-    item = BrainDumpEntity(user_id=user_id, date=day_date, text="Remember to call")
+    item = BrainDumpEntity(date=day_date, text="Remember to call")
 
     item.mark_added()
     events = item.collect_events()
@@ -25,14 +23,13 @@ def test_mark_added_emits_event() -> None:
     assert isinstance(events[0], BrainDumpAddedEvent)
     assert events[0].item_id == item.id
     assert events[0].item_text == item.text
-    assert events[0].day_id == DayEntity.id_from_date_and_user(day_date, user_id)
+    assert events[0].day_id == DayEntity.id_from_date(day_date)
     assert events[0].date == day_date
 
 
 def test_update_status_emits_event() -> None:
-    user_id = uuid4()
     day_date = date(2025, 11, 27)
-    item = BrainDumpEntity(user_id=user_id, date=day_date, text="Pick up coffee")
+    item = BrainDumpEntity(date=day_date, text="Pick up coffee")
 
     updated = item.update_status(value_objects.BrainDumpStatus.COMPLETE)
     events = updated.collect_events()
@@ -47,7 +44,6 @@ def test_update_status_emits_event() -> None:
 
 def test_update_status_no_change_no_event() -> None:
     item = BrainDumpEntity(
-        user_id=uuid4(),
         date=date(2025, 11, 27),
         text="Refill filters",
     )
@@ -61,7 +57,6 @@ def test_update_status_no_change_no_event() -> None:
 
 def test_update_type_emits_event() -> None:
     item = BrainDumpEntity(
-        user_id=uuid4(),
         date=date(2025, 11, 27),
         text="Capture action",
     )
@@ -78,7 +73,6 @@ def test_update_type_emits_event() -> None:
 
 def test_mark_removed_emits_event() -> None:
     item = BrainDumpEntity(
-        user_id=uuid4(),
         date=date(2025, 11, 27),
         text="Call mom",
     )

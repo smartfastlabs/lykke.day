@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 class DaySchema(BaseEntitySchema):
     """API schema for Day entity."""
 
-    user_id: UUID
     date: date
     status: DayStatus
     scheduled_at: datetime | None = None

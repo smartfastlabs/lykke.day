@@ -20,7 +20,7 @@ from lykke.application.queries.task_definition import (
     SearchTaskDefinitionsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import TaskDefinitionEntity, UserEntity
+from lykke.domain.entities import TaskDefinitionEntity
 from lykke.presentation.api.schemas import (
     PagedResponseSchema,
     QuerySchema,
@@ -31,7 +31,6 @@ from lykke.presentation.api.schemas import (
 from lykke.presentation.api.schemas.mappers import map_task_definition_to_schema
 
 from .dependencies.factories import create_command_handler, create_query_handler
-from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
@@ -72,7 +71,6 @@ async def search_task_definitions(
 )
 async def create_task_definition(
     task_definition_data: TaskDefinitionCreateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[
         CreateTaskDefinitionHandler,
         Depends(create_command_handler(CreateTaskDefinitionHandler)),
@@ -81,7 +79,6 @@ async def create_task_definition(
     """Create a new task definition."""
     # Convert schema to data object
     task_definition = TaskDefinitionEntity(
-        user_id=user.id,
         name=task_definition_data.name,
         description=task_definition_data.description,
         type=task_definition_data.type,

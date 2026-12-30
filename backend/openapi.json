@@ -12,7 +12,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Sign this device in with the owner's password.",
+        "description": "Sign this device in with the password.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -56,22 +56,21 @@
         }
       }
     },
-    "/me": {
+    "/settings": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "settings"
         ],
-        "summary": "Get Current User Profile",
-        "description": "Return the currently authenticated user.",
-        "operationId": "get_current_user_profile_me_get",
+        "summary": "Get Settings",
+        "description": "Get the settings.",
+        "operationId": "get_settings_settings_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserSchema"
+                  "$ref": "#/components/schemas/SettingsSchema"
                 }
               }
             }
@@ -80,17 +79,16 @@
       },
       "put": {
         "tags": [
-          "auth",
-          "user"
+          "settings"
         ],
-        "summary": "Update Current User Profile",
-        "description": "Update the current authenticated user.",
-        "operationId": "update_current_user_profile_me_put",
+        "summary": "Update Settings",
+        "description": "Change the settings that are in the request, and leave the rest alone.",
+        "operationId": "update_settings_settings_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserUpdateSchema"
+                "$ref": "#/components/schemas/SettingsUpdateSchema"
               }
             }
           },
@@ -102,7 +100,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserSchema"
+                  "$ref": "#/components/schemas/SettingsSchema"
                 }
               }
             }
@@ -123,8 +121,7 @@
     "/me/base-personalities": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "List Base Personalities",
         "description": "List available base personalities.",
@@ -150,8 +147,7 @@
     "/me/llm/system-prompt-preview": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Get General Llm System Prompt Preview",
         "description": "Return the general LLM system prompt preview.",
@@ -173,8 +169,7 @@
     "/me/tomorrow/ensure-scheduled": {
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Ensure Tomorrow Scheduled",
         "description": "Ensure tomorrow exists and is scheduled. Returns the Day.",
@@ -196,8 +191,7 @@
     "/me/tomorrow/reschedule": {
       "put": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Reschedule Tomorrow",
         "description": "Reschedule tomorrow by cleaning up and recreating all non-adhoc tasks.",
@@ -219,8 +213,7 @@
     "/me/tomorrow/day": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Get Tomorrow Day",
         "description": "Get tomorrow's Day (requires it to be scheduled).",
@@ -242,8 +235,7 @@
     "/me/tomorrow/calendar-entries": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Get Tomorrow Calendar Entries",
         "description": "Get tomorrow's calendar entries (requires it to be scheduled).",
@@ -269,8 +261,7 @@
     "/me/tomorrow/tasks": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Get Tomorrow Tasks",
         "description": "Get tomorrow's tasks (requires it to be scheduled).",
@@ -296,8 +287,7 @@
     "/me/tomorrow/routines": {
       "get": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Get Tomorrow Routines",
         "description": "Get tomorrow's routines (requires it to be scheduled).",
@@ -321,8 +311,7 @@
       },
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Add Routine To Tomorrow",
         "description": "Add a routine's tasks to tomorrow (creates tomorrow's routine if needed).",
@@ -370,8 +359,7 @@
     "/me/today/alarms": {
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Add Alarm To Today",
         "description": "Add an alarm to today.",
@@ -448,8 +436,7 @@
       },
       "delete": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Remove Alarm From Today",
         "description": "Remove an alarm from today.",
@@ -534,8 +521,7 @@
     "/me/tomorrow/alarms": {
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Add Alarm To Tomorrow",
         "description": "Add an alarm to tomorrow.",
@@ -612,8 +598,7 @@
       },
       "delete": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Remove Alarm From Tomorrow",
         "description": "Remove an alarm from tomorrow.",
@@ -698,8 +683,7 @@
     "/me/tomorrow/alarms/{alarm_id}": {
       "patch": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Update Alarm Status For Tomorrow",
         "description": "Update an alarm's status for tomorrow.",
@@ -768,8 +752,7 @@
     "/me/today/alarms/{alarm_id}": {
       "patch": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Update Alarm Status For Today",
         "description": "Update an alarm's status for today.",
@@ -838,8 +821,7 @@
     "/me/today/brain-dump": {
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Add Brain Dump To Today",
         "description": "Add a brain dump to today.",
@@ -882,8 +864,7 @@
     "/me/today/brain-dump/{item_id}": {
       "patch": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Update Brain Dump Status",
         "description": "Update a brain dump's status for today.",
@@ -933,8 +914,7 @@
       },
       "delete": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Remove Brain Dump From Today",
         "description": "Remove a brain dump from today.",
@@ -978,8 +958,7 @@
     "/me/messages": {
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Send Message",
         "description": "Send the assistant a message. Its reply arrives through live updates.",
@@ -1021,8 +1000,7 @@
     "/me/today/routines": {
       "post": {
         "tags": [
-          "auth",
-          "user"
+          "me"
         ],
         "summary": "Add Routine To Today",
         "description": "Add a routine's tasks to today (creates today's routine if needed).",
@@ -1070,8 +1048,7 @@
     "/me/check-ins/": {
       "post": {
         "tags": [
-          "check-ins",
-          "user"
+          "check-ins"
         ],
         "summary": "Create User Check In",
         "description": "Create a user-authored check-in (scores and/or free-form text).",
@@ -1588,7 +1565,7 @@
           "calendar-entries"
         ],
         "summary": "Delete Calendar Entry",
-        "description": "Delete a calendar entry (user-scoped).",
+        "description": "Delete a calendar entry.",
         "operationId": "delete_calendar_entry_calendar_entries__uuid__delete",
         "parameters": [
           {
@@ -5356,11 +5333,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "date": {
             "type": "string",
             "format": "date",
@@ -5403,7 +5375,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "date",
           "text",
           "status",
@@ -5586,11 +5557,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -5677,7 +5643,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "name",
           "calendar_id",
           "platform_id",
@@ -5814,11 +5779,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "calendar_id": {
             "type": "string",
             "format": "uuid",
@@ -5893,7 +5853,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "calendar_id",
           "name",
           "platform_id",
@@ -6161,11 +6120,6 @@
               }
             ]
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "sync_enabled": {
             "type": "boolean",
             "title": "Sync Enabled",
@@ -6198,8 +6152,7 @@
         "required": [
           "name",
           "platform_id",
-          "platform",
-          "user_id"
+          "platform"
         ],
         "title": "CalendarSchema",
         "description": "API schema for Calendar entity."
@@ -6334,11 +6287,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "date": {
             "type": "string",
             "format": "date",
@@ -6420,7 +6368,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "date",
           "status"
         ],
@@ -6711,17 +6658,11 @@
                 "type": "null"
               }
             ]
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
           }
         },
         "type": "object",
         "required": [
-          "slug",
-          "user_id"
+          "slug"
         ],
         "title": "DayTemplateSchema",
         "description": "API schema for DayTemplate entity."
@@ -7133,11 +7074,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "factoid_type": {
             "type": "string",
             "title": "Factoid Type"
@@ -7197,7 +7133,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "factoid_type",
           "criticality",
           "content",
@@ -7430,11 +7365,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "role": {
             "type": "string",
             "title": "Role"
@@ -7474,7 +7404,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "role",
           "content",
           "created_at"
@@ -8080,18 +8009,6 @@
             ],
             "title": "Created After"
           },
-          "push_subscription_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Push Subscription Id"
-          },
           "status": {
             "anyOf": [
               {
@@ -8177,11 +8094,6 @@
               }
             ],
             "title": "Id"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
           },
           "push_subscription_ids": {
             "items": {
@@ -8281,7 +8193,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "content",
           "status",
           "sent_at"
@@ -8419,11 +8330,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "device_name": {
             "anyOf": [
               {
@@ -8455,7 +8361,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "endpoint",
           "p256dh",
           "auth",
@@ -9020,11 +8925,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -9060,7 +8960,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "name",
           "category",
           "routine_definition_schedule"
@@ -9360,11 +9259,6 @@
             "format": "date",
             "title": "Date"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "routine_definition_id": {
             "type": "string",
             "format": "uuid",
@@ -9432,7 +9326,6 @@
         "type": "object",
         "required": [
           "date",
-          "user_id",
           "routine_definition_id",
           "name",
           "category",
@@ -9457,6 +9350,227 @@
         ],
         "title": "SendMessageRequestSchema",
         "description": "API schema for sending a message."
+      },
+      "SettingsSchema": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "template_defaults": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Template Defaults"
+          },
+          "llm_provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LLMProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "base_personality_slug": {
+            "type": "string",
+            "title": "Base Personality Slug",
+            "default": "default"
+          },
+          "llm_personality_amendments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Llm Personality Amendments"
+          },
+          "morning_overview_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Morning Overview Time"
+          },
+          "alarm_presets": {
+            "items": {
+              "$ref": "#/components/schemas/AlarmPresetSchema"
+            },
+            "type": "array",
+            "title": "Alarm Presets"
+          },
+          "calendar_entry_notification_settings": {
+            "$ref": "#/components/schemas/CalendarEntryNotificationSettingsSchema-Output"
+          },
+          "status_signals": {
+            "items": {
+              "$ref": "#/components/schemas/StatusSignalSchema"
+            },
+            "type": "array",
+            "title": "Status Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_defaults",
+          "calendar_entry_notification_settings"
+        ],
+        "title": "SettingsSchema",
+        "description": "Schema for the settings."
+      },
+      "SettingsUpdateSchema": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "template_defaults": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 7
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Defaults"
+          },
+          "llm_provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LLMProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "base_personality_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Personality Slug"
+          },
+          "llm_personality_amendments": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Personality Amendments"
+          },
+          "morning_overview_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Morning Overview Time"
+          },
+          "alarm_presets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AlarmPresetSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Presets"
+          },
+          "calendar_entry_notification_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarEntryNotificationSettingsSchema-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status_signals": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StatusSignalSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Signals"
+          }
+        },
+        "type": "object",
+        "title": "SettingsUpdateSchema",
+        "description": "Schema for changing some of the settings."
       },
       "StatusSignalGoalSchema": {
         "properties": {
@@ -9689,18 +9803,12 @@
           "description": {
             "type": "string",
             "title": "Description"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "description",
-          "user_id"
+          "description"
         ],
         "title": "TacticSchema",
         "description": "API schema for Tactic entity."
@@ -9895,19 +10003,13 @@
           },
           "type": {
             "$ref": "#/components/schemas/TaskType"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
           }
         },
         "type": "object",
         "required": [
           "name",
           "description",
-          "type",
-          "user_id"
+          "type"
         ],
         "title": "TaskDefinitionSchema",
         "description": "API schema for TaskDefinition entity."
@@ -9994,11 +10096,6 @@
               }
             ],
             "title": "Id"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
           },
           "scheduled_date": {
             "type": "string",
@@ -10117,7 +10214,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "scheduled_date",
           "name",
           "status",
@@ -10340,11 +10436,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -10362,7 +10453,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "name",
           "description",
           "type",
@@ -10648,18 +10738,12 @@
           "description": {
             "type": "string",
             "title": "Description"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "description",
-          "user_id"
+          "description"
         ],
         "title": "TriggerSchema",
         "description": "API schema for Trigger entity."
@@ -10776,11 +10860,6 @@
             ],
             "title": "Id"
           },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
           "source": {
             "$ref": "#/components/schemas/UserCheckInSource"
           },
@@ -10829,7 +10908,6 @@
         },
         "type": "object",
         "required": [
-          "user_id",
           "source",
           "checkin_at",
           "created_at"
@@ -10846,253 +10924,6 @@
         ],
         "title": "UserCheckInSource",
         "description": "Who or what created the check-in."
-      },
-      "UserSchema": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/UserSettingsSchema"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "settings",
-          "created_at"
-        ],
-        "title": "UserSchema",
-        "description": "Schema for the current authenticated user."
-      },
-      "UserSettingsSchema": {
-        "properties": {
-          "template_defaults": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Template Defaults"
-          },
-          "llm_provider": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LLMProvider"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "timezone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone"
-          },
-          "base_personality_slug": {
-            "type": "string",
-            "title": "Base Personality Slug",
-            "default": "default"
-          },
-          "llm_personality_amendments": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Llm Personality Amendments"
-          },
-          "morning_overview_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Morning Overview Time"
-          },
-          "alarm_presets": {
-            "items": {
-              "$ref": "#/components/schemas/AlarmPresetSchema"
-            },
-            "type": "array",
-            "title": "Alarm Presets"
-          },
-          "calendar_entry_notification_settings": {
-            "$ref": "#/components/schemas/CalendarEntryNotificationSettingsSchema-Output"
-          },
-          "status_signals": {
-            "items": {
-              "$ref": "#/components/schemas/StatusSignalSchema"
-            },
-            "type": "array",
-            "title": "Status Signals"
-          }
-        },
-        "type": "object",
-        "required": [
-          "template_defaults",
-          "calendar_entry_notification_settings"
-        ],
-        "title": "UserSettingsSchema",
-        "description": "Schema for user settings."
-      },
-      "UserSettingsUpdateSchema": {
-        "properties": {
-          "template_defaults": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array",
-                "maxItems": 7,
-                "minItems": 7
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Defaults"
-          },
-          "llm_provider": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LLMProvider"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "timezone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone"
-          },
-          "base_personality_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Base Personality Slug"
-          },
-          "llm_personality_amendments": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Llm Personality Amendments"
-          },
-          "morning_overview_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Morning Overview Time"
-          },
-          "alarm_presets": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/AlarmPresetSchema"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alarm Presets"
-          },
-          "calendar_entry_notification_settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CalendarEntryNotificationSettingsSchema-Input"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status_signals": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/StatusSignalSchema"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status Signals"
-          }
-        },
-        "type": "object",
-        "title": "UserSettingsUpdateSchema",
-        "description": "Schema for updating user settings."
       },
       "UserStatusCheckInPreviewSchema": {
         "properties": {
@@ -11118,34 +10949,6 @@
         "type": "object",
         "title": "UserStatusCheckInPreviewSchema",
         "description": "Schema for generated user status check-in previews."
-      },
-      "UserUpdateSchema": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserSettingsUpdateSchema"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "title": "UserUpdateSchema",
-        "description": "Schema for updating a user profile."
       },
       "ValidationError": {
         "properties": {

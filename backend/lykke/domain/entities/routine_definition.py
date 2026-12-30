@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class RoutineDefinitionEntity(BaseEntityObject):
-    user_id: UUID
     name: str
 
     category: value_objects.TaskCategory
@@ -31,7 +30,6 @@ class RoutineDefinitionEntity(BaseEntityObject):
         """Return a copy of this routine definition with updated tasks."""
         return RoutineDefinitionEntity(
             id=self.id,
-            user_id=self.user_id,
             name=self.name,
             category=self.category,
             routine_definition_schedule=self.routine_definition_schedule,
@@ -52,7 +50,6 @@ class RoutineDefinitionEntity(BaseEntityObject):
         updated.record_event(
             RoutineDefinitionUpdatedEvent(
                 update_object=RoutineDefinitionUpdateObject(tasks=updated.tasks),
-                user_id=self.user_id,
             )
         )
         return updated
@@ -96,7 +93,6 @@ class RoutineDefinitionEntity(BaseEntityObject):
         updated.record_event(
             RoutineDefinitionUpdatedEvent(
                 update_object=RoutineDefinitionUpdateObject(tasks=updated.tasks),
-                user_id=self.user_id,
             )
         )
         return updated
@@ -120,7 +116,6 @@ class RoutineDefinitionEntity(BaseEntityObject):
         updated.record_event(
             RoutineDefinitionUpdatedEvent(
                 update_object=RoutineDefinitionUpdateObject(tasks=updated.tasks),
-                user_id=self.user_id,
             )
         )
         return updated

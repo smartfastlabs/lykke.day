@@ -7,11 +7,12 @@ import {
   type ParentProps,
 } from "solid-js";
 
-import type { CurrentUser } from "@/types/api/user";
-import { authAPI } from "@/utils/api";
+import type { Settings } from "@/types/api/settings";
+import { settingsAPI } from "@/utils/api";
 
 interface AuthContextValue {
-  user: Accessor<CurrentUser | null | undefined>;
+  /** Null when this device isn't signed in. */
+  settings: Accessor<Settings | null | undefined>;
   isAuthenticated: Accessor<boolean>;
   isLoading: Accessor<boolean>;
   error: Accessor<Error | undefined>;
@@ -20,20 +21,16 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue>();
 
-async function fetchCurrentUser(): Promise<CurrentUser | null> {
-  return authAPI.me();
-}
-
 export function AuthProvider(props: ParentProps) {
-  const [userResource, { refetch }] = createResource(fetchCurrentUser);
+  const [settingsResource, { refetch }] = createResource(settingsAPI.get);
 
-  const user = createMemo(() => userResource());
-  const isLoading = createMemo(() => userResource.loading);
-  const error = createMemo<Error | undefined>(() => userResource.error as Error | undefined);
-  const isAuthenticated = createMemo(() => Boolean(user()));
+  const settings = createMemo(() => settingsResource());
+  const isLoading = createMemo(() => settingsResource.loading);
+  const error = createMemo<Error | undefined>(() => settingsResource.error as Error | undefined);
+  const isAuthenticated = createMemo(() => Boolean(settings()));
 
   const value: AuthContextValue = {
-    user,
+    settings,
     isAuthenticated,
     isLoading,
     error,

@@ -8,7 +8,6 @@ from lykke.domain.entities.base import BaseEntityObject
 
 @dataclass(kw_only=True)
 class PushSubscriptionEntity(BaseEntityObject):
-    user_id: UUID
     device_name: str | None = None
     endpoint: str
     p256dh: str
@@ -17,10 +16,9 @@ class PushSubscriptionEntity(BaseEntityObject):
     id: UUID = field(default=None, init=True)  # type: ignore[assignment]
 
     def __post_init__(self) -> None:
-        """Generate a deterministic UUID5 based on endpoint and user_id."""
+        """Generate a deterministic UUID5 based on the endpoint."""
         current_id = object.__getattribute__(self, "id")
         if current_id is None:
             namespace = uuid.uuid5(uuid.NAMESPACE_DNS, "lykke.day")
-            name = f"{self.endpoint}:{self.user_id}"
-            generated_id = uuid.uuid5(namespace, name)
+            generated_id = uuid.uuid5(namespace, self.endpoint)
             object.__setattr__(self, "id", generated_id)

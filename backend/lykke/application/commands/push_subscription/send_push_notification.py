@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from loguru import logger
 
@@ -142,7 +142,6 @@ class SendPushNotificationHandler(
                     await uow.delete(invalid)
             notification = PushNotificationEntity(
                 id=notification_id,
-                user_id=self.user.id,
                 push_subscription_ids=all_subscription_ids,
                 content=content_str,
                 status=status,

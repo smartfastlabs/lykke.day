@@ -7,7 +7,7 @@ const GoogleCommand: Component<{ does: string; command: string }> = (props) => (
     <code class="whitespace-nowrap rounded bg-stone-100 px-1.5 py-0.5 text-stone-800">
       {props.command}
     </code>{" "}
-    in the backend folder on the computer that runs Lykke.
+    in the lykke.day folder on the computer that runs Lykke.
   </p>
 );
 

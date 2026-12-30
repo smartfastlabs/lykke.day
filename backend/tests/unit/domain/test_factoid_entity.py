@@ -1,7 +1,6 @@
 """Unit tests for FactoidEntity domain logic."""
 
 import time
-from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -16,7 +15,6 @@ def factoid() -> FactoidEntity:
     """Create a test factoid entity."""
     return FactoidEntity(
         id=uuid4(),
-        user_id=uuid4(),
         factoid_type=value_objects.FactoidType.EPISODIC,
         criticality=value_objects.FactoidCriticality.NORMAL,
         content="User mentioned they love hiking on weekends.",
@@ -25,16 +23,13 @@ def factoid() -> FactoidEntity:
 
 def test_factoid_creation() -> None:
     """Test creating a factoid entity."""
-    user_id = uuid4()
     content = "User prefers morning meetings"
 
     factoid = FactoidEntity(
-        user_id=user_id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content=content,
     )
 
-    assert factoid.user_id == user_id
     assert factoid.factoid_type == value_objects.FactoidType.SEMANTIC
     assert factoid.criticality == value_objects.FactoidCriticality.NORMAL
     assert factoid.content == content
@@ -149,24 +144,20 @@ def test_mark_ai_suggested(factoid: FactoidEntity) -> None:
 
 def test_factoid_types() -> None:
     """Test all factoid types."""
-    user_id = uuid4()
 
     episodic = FactoidEntity(
-        user_id=user_id,
         factoid_type=value_objects.FactoidType.EPISODIC,
         content="User went to Paris last summer",
     )
     assert episodic.factoid_type == value_objects.FactoidType.EPISODIC
 
     semantic = FactoidEntity(
-        user_id=user_id,
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="User is allergic to peanuts",
     )
     assert semantic.factoid_type == value_objects.FactoidType.SEMANTIC
 
     procedural = FactoidEntity(
-        user_id=user_id,
         factoid_type=value_objects.FactoidType.PROCEDURAL,
         content="User prefers step-by-step instructions",
     )
@@ -178,7 +169,6 @@ def test_factoid_with_embedding() -> None:
     embedding = [0.1, 0.2, 0.3, 0.4, 0.5]
 
     factoid = FactoidEntity(
-        user_id=uuid4(),
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="Test content",
         embedding=embedding,
@@ -190,7 +180,6 @@ def test_factoid_with_embedding() -> None:
 def test_factoid_immutability() -> None:
     """Test that factoid operations return new instances."""
     original = FactoidEntity(
-        user_id=uuid4(),
         factoid_type=value_objects.FactoidType.SEMANTIC,
         content="Original",
     )

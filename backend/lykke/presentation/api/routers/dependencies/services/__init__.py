@@ -1,70 +1,43 @@
-"""
-Service dependency injection functions.
+"""What routes need from the running app. Works for HTTP and WebSocket routes."""
 
-Each function returns an instance of a service, which can be used
-with FastAPI's Depends() in route handlers.
-"""
-
-from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, cast
 
-from fastapi import Depends, Request, WebSocket
+from fastapi import Depends
+from starlette.requests import HTTPConnection
 
+from lykke.application.background import BackgroundProtocol
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.application.queries import (
     GetDayBrainDumpsHandler,
     GetDayCalendarEntriesHandler,
-    GetDayContextHandler,
     GetDayEntityHandler,
     GetDayMessagesHandler,
     GetDayPushNotificationsHandler,
     GetDayRoutinesHandler,
     GetDayTasksHandler,
-    GetIncrementalChangesHandler,
 )
 from lykke.application.unit_of_work import (
     ReadOnlyRepositoryFactory,
     UnitOfWorkFactory,
 )
-from lykke.domain.entities import UserEntity
-from lykke.infrastructure.gateways import RedisPubSubGateway
+from lykke.domain.value_objects import Settings
+from lykke.infrastructure.gateways import SettingsFile
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
-from lykke.presentation.api.routers.dependencies.user import (
-    get_current_user,
-)
 from lykke.presentation.handler_factory import QueryHandlerFactory
-from lykke.presentation.workers.tasks.post_commit_workers import WorkersToSchedule
-from lykke.presentation.workers.tasks.registry import WorkerRegistry
 
 
-async def get_pubsub_gateway(
-    websocket: WebSocket,
-) -> AsyncIterator[PubSubGatewayProtocol]:
-    """Get a PubSubGateway instance using the shared Redis connection pool.
+def get_pubsub_gateway(connection: HTTPConnection) -> PubSubGatewayProtocol:
+    """Get the live updates that everything in this process shares."""
+    return cast("PubSubGatewayProtocol", connection.app.state.pubsub_gateway)
 
-    Uses the shared Redis connection pool from app.state. The gateway uses
-    the shared pool, so closing it only closes the client connection, not
-    the pool itself. This maintains compatibility with FastAPI's dependency
-    injection pattern.
 
-    Args:
-        websocket: FastAPI WebSocket object to access app state
-    """
-    # Get the shared Redis connection pool from app state
-    # If None (e.g., in tests), gateway will create its own connection
-    redis_pool = getattr(websocket.app.state, "redis_pool", None)
-
-    # Create gateway with shared pool if available, otherwise create new connection
-    gateway = RedisPubSubGateway(redis_pool=redis_pool)
-    try:
-        yield gateway
-    finally:
-        # Close the gateway (only closes client connection, not the shared pool)
-        await gateway.close()
+def get_background(connection: HTTPConnection) -> BackgroundProtocol:
+    """Get what runs commands in the background."""
+    return cast("BackgroundProtocol", connection.app.state.background)
 
 
 def get_read_only_repository_factory() -> ReadOnlyRepositoryFactory:
@@ -72,52 +45,19 @@ def get_read_only_repository_factory() -> ReadOnlyRepositoryFactory:
     return SqlAlchemyReadOnlyRepositoryFactory()
 
 
-async def get_unit_of_work_factory(
-    request: Request,
-) -> AsyncIterator[UnitOfWorkFactory]:
-    """Get a UnitOfWorkFactory instance for HTTP requests.
-
-    Creates a RedisPubSubGateway with proper cleanup to avoid connection leaks.
-
-    Args:
-        request: FastAPI Request object
-
-    Yields:
-        UnitOfWorkFactory instance
-    """
-    redis_pool = getattr(request.app.state, "redis_pool", None)
-    pubsub_gateway = RedisPubSubGateway(redis_pool=redis_pool)
-    try:
-        yield SqlAlchemyUnitOfWorkFactory(
-            pubsub_gateway=pubsub_gateway,
-            workers_to_schedule_factory=lambda: WorkersToSchedule(WorkerRegistry()),
-        )
-    finally:
-        await pubsub_gateway.close()
+async def get_current_settings() -> Settings:
+    """Get the settings as they are at the start of the request."""
+    return SettingsFile().get()
 
 
-async def get_unit_of_work_factory_websocket(
-    websocket: WebSocket,
-) -> AsyncIterator[UnitOfWorkFactory]:
-    """Get a UnitOfWorkFactory instance for WebSocket requests.
-
-    Creates a RedisPubSubGateway with proper cleanup to avoid connection leaks.
-
-    Args:
-        websocket: FastAPI WebSocket object
-
-    Yields:
-        UnitOfWorkFactory instance
-    """
-    redis_pool = getattr(websocket.app.state, "redis_pool", None)
-    pubsub_gateway = RedisPubSubGateway(redis_pool=redis_pool)
-    try:
-        yield SqlAlchemyUnitOfWorkFactory(
-            pubsub_gateway=pubsub_gateway,
-            workers_to_schedule_factory=lambda: WorkersToSchedule(WorkerRegistry()),
-        )
-    finally:
-        await pubsub_gateway.close()
+def get_unit_of_work_factory(
+    pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
+    background: Annotated[BackgroundProtocol, Depends(get_background)],
+) -> UnitOfWorkFactory:
+    """Get a UnitOfWorkFactory instance."""
+    return SqlAlchemyUnitOfWorkFactory(
+        pubsub_gateway=pubsub_gateway, background=background
+    )
 
 
 @dataclass(frozen=True)
@@ -133,14 +73,14 @@ class DayContextPartHandlers:
     messages: GetDayMessagesHandler
 
 
-async def day_context_part_handlers_websocket(
-    user: Annotated[UserEntity, Depends(get_current_user)],
+def get_day_context_part_handlers(
+    settings: Annotated[Settings, Depends(get_current_settings)],
     ro_repo_factory: Annotated[
         ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
     ],
 ) -> DayContextPartHandlers:
-    """Get DayContext part handlers for WebSocket handlers."""
-    factory = QueryHandlerFactory(user=user, ro_repo_factory=ro_repo_factory)
+    """Get the handlers that load a day in parts."""
+    factory = QueryHandlerFactory(settings=settings, ro_repo_factory=ro_repo_factory)
     return DayContextPartHandlers(
         day=factory.create(GetDayEntityHandler),
         tasks=factory.create(GetDayTasksHandler),
@@ -150,5 +90,3 @@ async def day_context_part_handlers_websocket(
         push_notifications=factory.create(GetDayPushNotificationsHandler),
         messages=factory.create(GetDayMessagesHandler),
     )
-
-

@@ -1,7 +1,6 @@
 """Unit tests for UpdateBrainDumpStatusHandler."""
 
 from datetime import date as dt_date
-from uuid import uuid4
 
 import pytest
 from dobles import allow
@@ -12,8 +11,9 @@ from lykke.application.commands.brain_dump import (
 )
 from lykke.core.exceptions import DomainError
 from lykke.domain import value_objects
-from lykke.domain.entities import BrainDumpEntity, UserEntity
+from lykke.domain.entities import BrainDumpEntity
 from lykke.domain.events.day_events import BrainDumpStatusChangedEvent
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_brain_dump_repo_double,
     create_read_only_repos_double,
@@ -26,17 +26,14 @@ class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
         self._ro_repos = ro_repos
 
-    def create(self, user: object) -> object:
-        _ = user
+    def create(self) -> object:
         return self._ro_repos
 
 
 @pytest.mark.asyncio
 async def test_update_brain_dump_status_updates_item():
-    user_id = uuid4()
     item_date = dt_date(2025, 11, 27)
     item = BrainDumpEntity(
-        user_id=user_id,
         date=item_date,
         text="Finish task",
     )
@@ -47,9 +44,9 @@ async def test_update_brain_dump_status_updates_item():
     ro_repos = create_read_only_repos_double(brain_dump_repo=brain_dump_repo)
     uow = create_uow_double(brain_dump_repo=brain_dump_repo)
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = UpdateBrainDumpStatusHandler(
-        user=user,
+        settings=settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -71,9 +68,7 @@ async def test_update_brain_dump_status_updates_item():
 
 @pytest.mark.asyncio
 async def test_update_brain_dump_status_wrong_date():
-    user_id = uuid4()
     item = BrainDumpEntity(
-        user_id=user_id,
         date=dt_date(2025, 11, 27),
         text="Finish task",
     )
@@ -84,9 +79,9 @@ async def test_update_brain_dump_status_wrong_date():
     ro_repos = create_read_only_repos_double(brain_dump_repo=brain_dump_repo)
     uow = create_uow_double(brain_dump_repo=brain_dump_repo)
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, name="Test")
+    settings = Settings(name="Test")
     handler = UpdateBrainDumpStatusHandler(
-        user=user,
+        settings=settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

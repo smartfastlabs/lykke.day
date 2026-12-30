@@ -27,9 +27,9 @@ from lykke.domain.entities import (
     BrainDumpEntity,
     DayEntity,
     DayTemplateEntity,
-    UserEntity,
 )
 from lykke.domain.events.day_events import BrainDumpTypeChangedEvent
+from lykke.domain.value_objects import Settings
 from tests.support.dobles import (
     create_brain_dump_repo_double,
     create_day_repo_double,
@@ -128,18 +128,16 @@ class _QueryFactory:
 class _RepositoryFactory:
     ro_repos: object
 
-    def create(self, user: UserEntity) -> object:
-        _ = user
+    def create(self) -> object:
         return self.ro_repos
 
 
 @pytest.mark.asyncio
 async def test_process_brain_dump_add_task_creates_adhoc_task() -> None:
-    user_id = uuid4()
     date = dt_date(2025, 11, 27)
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(date, user_id=user_id, template=template)
-    item = BrainDumpEntity(user_id=user_id, date=date, text="Write project brief")
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(date, template=template)
+    item = BrainDumpEntity(date=date, text="Write project brief")
 
     result = {
         "name": "Write project brief",
@@ -163,7 +161,7 @@ async def test_process_brain_dump_add_task_creates_adhoc_task() -> None:
     allow(brain_dump_repo).get.with_args(item.id).and_return(item)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(date, user_id)
+    day_id = DayEntity.id_from_date(date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     ro_repos = create_read_only_repos_double(
@@ -183,7 +181,7 @@ async def test_process_brain_dump_add_task_creates_adhoc_task() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -214,11 +212,10 @@ async def test_process_brain_dump_add_task_creates_adhoc_task() -> None:
 
 @pytest.mark.asyncio
 async def test_process_brain_dump_update_task_records_action() -> None:
-    user_id = uuid4()
     date = dt_date(2025, 11, 27)
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(date, user_id=user_id, template=template)
-    item = BrainDumpEntity(user_id=user_id, date=date, text="Finished the report")
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(date, template=template)
+    item = BrainDumpEntity(date=date, text="Finished the report")
 
     task_id = uuid4()
     prompt_context = value_objects.LLMPromptContext(
@@ -236,7 +233,7 @@ async def test_process_brain_dump_update_task_records_action() -> None:
     allow(brain_dump_repo).get.with_args(item.id).and_return(item)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(date, user_id)
+    day_id = DayEntity.id_from_date(date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     ro_repos = create_read_only_repos_double(
@@ -256,7 +253,7 @@ async def test_process_brain_dump_update_task_records_action() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -285,11 +282,10 @@ async def test_process_brain_dump_update_task_records_action() -> None:
 @pytest.mark.asyncio
 async def test_process_brain_dump_update_reminder_records_task_action() -> None:
     """Update-reminder tool records RecordTaskActionCommand (reminders are tasks)."""
-    user_id = uuid4()
     date = dt_date(2025, 11, 27)
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(date, user_id=user_id, template=template)
-    item = BrainDumpEntity(user_id=user_id, date=date, text="Mark reminder complete")
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(date, template=template)
+    item = BrainDumpEntity(date=date, text="Mark reminder complete")
 
     reminder_task_id = uuid4()
     prompt_context = value_objects.LLMPromptContext(
@@ -307,7 +303,7 @@ async def test_process_brain_dump_update_reminder_records_task_action() -> None:
     allow(brain_dump_repo).get.with_args(item.id).and_return(item)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(date, user_id)
+    day_id = DayEntity.id_from_date(date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     ro_repos = create_read_only_repos_double(
@@ -327,7 +323,7 @@ async def test_process_brain_dump_update_reminder_records_task_action() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -358,11 +354,10 @@ async def test_process_brain_dump_update_reminder_records_task_action() -> None:
 
 @pytest.mark.asyncio
 async def test_process_brain_dump_marks_item_as_command_on_tool_call() -> None:
-    user_id = uuid4()
     date = dt_date(2025, 11, 27)
-    template = DayTemplateEntity(user_id=user_id, slug="default")
-    day = DayEntity.create_for_date(date, user_id=user_id, template=template)
-    item = BrainDumpEntity(user_id=user_id, date=date, text="Follow up on invoice")
+    template = DayTemplateEntity(slug="default")
+    day = DayEntity.create_for_date(date, template=template)
+    item = BrainDumpEntity(date=date, text="Follow up on invoice")
 
     prompt_context = value_objects.LLMPromptContext(
         day=day,
@@ -377,7 +372,7 @@ async def test_process_brain_dump_marks_item_as_command_on_tool_call() -> None:
     allow(brain_dump_repo).get.with_args(item.id).and_return(item)
 
     day_repo = create_day_repo_double()
-    day_id = DayEntity.id_from_date_and_user(date, user_id)
+    day_id = DayEntity.id_from_date(date)
     allow(day_repo).get.with_args(day_id).and_return(day)
 
     ro_repos = create_read_only_repos_double(
@@ -397,7 +392,7 @@ async def test_process_brain_dump_marks_item_as_command_on_tool_call() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        user=UserEntity(id=user_id, name="Test"),
+        settings=Settings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),

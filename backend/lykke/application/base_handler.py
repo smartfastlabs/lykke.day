@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
 from inspect import get_annotations
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
@@ -23,7 +22,7 @@ if TYPE_CHECKING:
     from lykke.application.unit_of_work import (
         UnitOfWorkFactory,
     )
-    from lykke.domain.entities import UserEntity
+    from lykke.domain.value_objects import Settings
 
 
 class BaseHandler:
@@ -52,7 +51,7 @@ class BaseHandler:
 
     def __init__(
         self,
-        user: UserEntity,
+        settings: Settings,
         *,
         command_factory: CommandHandlerFactoryProtocol | None = None,
         uow_factory: UnitOfWorkFactory | None = None,
@@ -62,9 +61,9 @@ class BaseHandler:
         """Initialize the handler with its dependencies.
 
         Args:
-            user: The user entity for this handler instance
+            settings: The settings when this handler was created
         """
-        self.user = user
+        self.settings = settings
         self.command_factory = command_factory
         self.gateway_factory = gateway_factory
         self._uow_factory = uow_factory
@@ -146,7 +145,7 @@ class BaseHandler:
 
     def _get_ro_repos(self) -> ReadOnlyRepositories:
         if self._repositories is None:
-            self._repositories = self._repository_factory.create(self.user)
+            self._repositories = self._repository_factory.create()
         return self._repositories
 
     @staticmethod

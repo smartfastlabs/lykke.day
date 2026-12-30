@@ -5,13 +5,13 @@ from sqlalchemy.sql import Select
 from lykke.domain import value_objects
 from lykke.domain.entities import CalendarEntrySeriesEntity
 from lykke.infrastructure.database.tables import calendar_entry_series_tbl
-from lykke.infrastructure.repositories.base import BaseQuery, UserScopedBaseRepository
+from lykke.infrastructure.repositories.base import BaseQuery, BaseRepository
 
 CalendarEntrySeriesQuery = value_objects.CalendarEntrySeriesQuery
 
 
 class CalendarEntrySeriesRepository(
-    UserScopedBaseRepository[CalendarEntrySeriesEntity, CalendarEntrySeriesQuery]
+    BaseRepository[CalendarEntrySeriesEntity, CalendarEntrySeriesQuery]
 ):
     Object = CalendarEntrySeriesEntity
     table = calendar_entry_series_tbl
@@ -34,7 +34,6 @@ class CalendarEntrySeriesRepository(
     def entity_to_row(series: CalendarEntrySeriesEntity) -> dict[str, Any]:
         row: dict[str, Any] = {
             "id": series.id,
-            "user_id": series.user_id,
             "calendar_id": series.calendar_id,
             "name": series.name,
             "platform_id": series.platform_id,

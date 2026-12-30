@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
 
 from lykke.domain.entities.base import BaseEntityObject
 from lykke.domain.events.base import EntityUpdatedEvent
@@ -12,7 +11,6 @@ from lykke.domain.value_objects.update import AuthTokenUpdateObject
 
 @dataclass(kw_only=True)
 class AuthTokenEntity(BaseEntityObject):
-    user_id: UUID
     platform: str
     token: str
     refresh_token: str | None = None
@@ -27,11 +25,7 @@ class AuthTokenEntity(BaseEntityObject):
         """Take over what a newer sign-in to the same account was granted."""
         renewed = granted.clone(id=self.id, created_at=self.created_at)
         # Events are sent to apps, so this one doesn't say what the new secrets are.
-        renewed.add_event(
-            EntityUpdatedEvent(
-                user_id=self.user_id, update_object=AuthTokenUpdateObject()
-            )
-        )
+        renewed.add_event(EntityUpdatedEvent(update_object=AuthTokenUpdateObject()))
         return renewed
 
     def google_credentials(self) -> Any:

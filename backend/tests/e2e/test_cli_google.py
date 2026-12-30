@@ -8,12 +8,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from sqlalchemy import text
 
 from lykke.infrastructure.gateways import google, google_sign_in
 from lykke.presentation.cli import __main__ as cli
-from tests.e2e.test_cli import database  # noqa: F401
 from tests.support.fake_google_calendar import FakeGoogleCalendar, http_error
+from tests.support.sqlite import read, write
 
 
 class FakeGoogle:
@@ -73,7 +72,7 @@ class FakeGoogle:
 
 
 @pytest.fixture
-def fake_google(database, monkeypatch, tmp_path):  # noqa: F811
+def fake_google(database, monkeypatch, tmp_path):
     fake = FakeGoogle()
     monkeypatch.setenv("OAUTHLIB_INSECURE_TRANSPORT", "1")  # the stand-in has no TLS
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
@@ -112,11 +111,6 @@ def _connect(*args: str) -> int:
     return _lykke_google("connect", "--port", "0", *args)
 
 
-def _rows(engine, query: str) -> list[tuple]:
-    with engine.connect() as conn:
-        return [tuple(row) for row in conn.execute(text(query))]
-
-
 CALENDARS = "SELECT platform_id, sync_enabled FROM calendars ORDER BY platform_id"
 
 
@@ -126,7 +120,7 @@ def connected(fake_google, client_file, capsys):
     return fake_google
 
 
-def test_setup_connects_and_imports_calendars(connected, database, capsys):  # noqa: F811
+def test_setup_connects_and_imports_calendars(connected, database, capsys):
     output = capsys.readouterr().out
     assert "Connected me@example.com" in output
     assert "refresh-1" not in output
@@ -140,11 +134,11 @@ def test_setup_connects_and_imports_calendars(connected, database, capsys):  # n
     assert exchange["code_verifier"]
 
     assert google_sign_in.CLIENT_FILE.stat().st_mode & 0o777 == 0o600
-    assert _rows(database, CALENDARS) == [
+    assert read(database, CALENDARS) == [
         ("me@example.com", True),
         ("team@group.calendar.google.com", False),
     ]
-    assert _rows(database, "SELECT refresh_token, client_id FROM auth_tokens") == [
+    assert read(database, "SELECT refresh_token, client_id FROM auth_tokens") == [
         ("refresh-1", "mine")
     ]
 
@@ -152,38 +146,38 @@ def test_setup_connects_and_imports_calendars(connected, database, capsys):  # n
     assert "me@example.com: waiting for the first sync" in capsys.readouterr().out
 
 
-def test_reconnecting_makes_no_duplicates(connected, database, capsys):  # noqa: F811
-    with database.begin() as conn:
-        conn.execute(
-            text(
-                "UPDATE calendars SET name = 'Mine', sync_error = 'RECONNECT', "
-                "sync_failures = 9, next_sync_at = now() + interval '1 hour', "
-                "sync_token = 'keep' WHERE sync_enabled"
-            )
-        )
+def test_reconnecting_makes_no_duplicates(connected, database, capsys):
+    write(
+        database,
+        "UPDATE calendars SET name = 'Mine', sync_error = 'RECONNECT', "
+        "sync_failures = 9, next_sync_at = '2030-01-01 00:00:00.000000', "
+        "sync_token = 'keep' WHERE sync_enabled",
+    )
     assert _lykke_google() == 0
     assert "Mine: needs `make google-connect`" in capsys.readouterr().out
 
     assert _connect() == 0
 
     assert "Reconnected me@example.com" in capsys.readouterr().out
-    assert _rows(database, "SELECT refresh_token FROM auth_tokens") == [("refresh-2",)]
-    assert len(_rows(database, CALENDARS)) == 2
-    assert _rows(
+    assert read(database, "SELECT refresh_token FROM auth_tokens") == [("refresh-2",)]
+    assert len(read(database, CALENDARS)) == 2
+    assert read(
         database,
         "SELECT name, sync_error, sync_failures, next_sync_at, sync_token "
         "FROM calendars WHERE sync_enabled",
     ) == [("Mine", None, 0, None, "keep")]
 
 
-def test_a_second_account_leaves_the_first_alone(connected, database):  # noqa: F811
-    with database.begin() as conn:
-        conn.execute(text("UPDATE calendars SET sync_enabled = true"))
+def test_a_second_account_leaves_the_first_alone(connected, database):
+    write(
+        database,
+        "UPDATE calendars SET sync_enabled = true",
+    )
     connected.sign_in("work@example.org", "team@group.calendar.google.com")
 
     assert _connect() == 0
 
-    assert _rows(
+    assert read(
         database,
         "SELECT platform_id, refresh_token FROM calendars "
         "JOIN auth_tokens ON auth_tokens.id = auth_token_id ORDER BY platform_id",
@@ -194,54 +188,51 @@ def test_a_second_account_leaves_the_first_alone(connected, database):  # noqa: 
     ]
 
 
-def test_disconnecting_forgets_the_sign_in(connected, database, capsys):  # noqa: F811
+def test_disconnecting_forgets_the_sign_in(connected, database, capsys):
     assert _lykke_google("disconnect", "you@example.com", "--yes") == 1
     assert _lykke_google("disconnect", "--yes") == 0
 
     assert connected.posts[-1] == ("/revoke", {"token": ["refresh-1"]})
-    assert _rows(database, "SELECT * FROM auth_tokens") == []
-    assert [on for _, on in _rows(database, CALENDARS)] == [False, False]
+    assert read(database, "SELECT * FROM auth_tokens") == []
+    assert [on for _, on in read(database, CALENDARS)] == [False, False]
 
     # Connecting again picks the same calendars back up.
     assert _connect() == 0
-    assert len(_rows(database, CALENDARS)) == 2
-    assert _rows(database, "SELECT count(*) FROM calendars WHERE auth_token_id IS NULL") == [
+    assert len(read(database, CALENDARS)) == 2
+    assert read(database, "SELECT count(*) FROM calendars WHERE auth_token_id IS NULL") == [
         (0,)
     ]
 
 
 def test_disconnecting_can_remove_events_even_offline(
-    connected, database, monkeypatch, capsys  # noqa: F811
+    connected, database, monkeypatch, capsys
 ):
-    with database.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO calendar_entry_series (id, user_id, calendar_id, name, "
-                "platform_id, platform, frequency, created_at, updated_at) "
-                "SELECT gen_random_uuid(), user_id, id, 'Standup', 's', 'google', "
-                "'WEEKLY', now(), now() FROM calendars WHERE sync_enabled"
-            )
-        )
-        conn.execute(
-            text(
-                "INSERT INTO calendar_entries (id, user_id, calendar_id, "
-                "calendar_entry_series_id, name, platform_id, platform, status, "
-                "starts_at, frequency, created_at, updated_at, date, day_id) "
-                "SELECT gen_random_uuid(), user_id, calendar_id, id, 'Standup', 'e', "
-                "'google', 'confirmed', now(), 'WEEKLY', now(), now(), now(), "
-                "gen_random_uuid() FROM calendar_entry_series"
-            )
-        )
+    write(
+        database,
+        "INSERT INTO calendar_entry_series (id, calendar_id, name, "
+        "platform_id, platform, frequency, created_at, updated_at) "
+        "SELECT lower(hex(randomblob(16))), id, 'Standup', 's', 'google', "
+        "'WEEKLY', datetime(), datetime() FROM calendars WHERE sync_enabled",
+    )
+    write(
+        database,
+        "INSERT INTO calendar_entries (id, calendar_id, "
+        "calendar_entry_series_id, name, platform_id, platform, status, "
+        "starts_at, frequency, created_at, updated_at, date, day_id) "
+        "SELECT lower(hex(randomblob(16))), calendar_id, id, 'Standup', 'e', "
+        "'google', 'confirmed', datetime(), 'WEEKLY', datetime(), datetime(), date(), "
+        "lower(hex(randomblob(16))) FROM calendar_entry_series",
+    )
     monkeypatch.setattr(google, "_REVOKE_URL", "http://127.0.0.1:9/")
 
     assert _lykke_google("disconnect", "--yes", "--delete-events") == 0
 
     assert "remove Lykke's access yourself" in capsys.readouterr().out
     for table in ("calendar_entries", "calendar_entry_series", "calendars", "auth_tokens"):
-        assert _rows(database, f"SELECT * FROM {table}") == []
+        assert read(database, f"SELECT * FROM {table}") == []
 
 
-def test_explains_what_went_wrong(fake_google, client_file, tmp_path, database, capsys):  # noqa: F811
+def test_explains_what_went_wrong(fake_google, client_file, tmp_path, database, capsys):
     assert _connect() == 1
     assert "Run `make google-setup`" in capsys.readouterr().err
 
@@ -259,7 +250,7 @@ def test_explains_what_went_wrong(fake_google, client_file, tmp_path, database, 
     fake_google.calendar.calendars_error = http_error(403)
     assert _connect() == 1
     assert "Google Calendar API" in capsys.readouterr().err
-    assert _rows(database, "SELECT * FROM auth_tokens") == []
+    assert read(database, "SELECT * FROM auth_tokens") == []
 
 
 def test_guide_accepts_a_dropped_file(fake_google, client_file, tmp_path, monkeypatch, capsys):

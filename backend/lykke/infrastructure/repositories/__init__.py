@@ -1,5 +1,4 @@
 from .auth_token import AuthTokenRepository
-from .bot_personality import BotPersonalityRepository
 from .brain_dump import BrainDumpRepository
 from .calendar import CalendarRepository
 from .calendar_entry import CalendarEntryRepository
@@ -18,12 +17,11 @@ from .task import TaskRepository
 from .task_definition import TaskDefinitionRepository
 from .time_block_definition import TimeBlockDefinitionRepository
 from .trigger import TriggerRepository
-from .user_check_in import UserCheckInRepository
 from .usecase_config import UseCaseConfigRepository
+from .user_check_in import UserCheckInRepository
 
 __all__ = [
     "AuthTokenRepository",
-    "BotPersonalityRepository",
     "BrainDumpRepository",
     "CalendarEntryRepository",
     "CalendarEntrySeriesRepository",

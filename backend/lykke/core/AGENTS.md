@@ -58,13 +58,11 @@ class Settings(BaseSettings):
     """Application settings."""
     
     API_PREFIX: str = ""
-    TIMEZONE: str = "America/Chicago"
     DEBUG: bool = False
-    DATABASE_URL: str = "postgresql+psycopg://localhost/lykke"
-    REDIS_URL: str = "redis://localhost:6379"
+    DATA_DIR: Path = Path("~/.lykke")
     VAPID_SECRET_KEY: str = ""
     VAPID_PUBLIC_KEY: str = ""
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     # ... other settings
     
     model_config = SettingsConfigDict(

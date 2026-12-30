@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime as dt_datetime
 from typing import Annotated, Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from loguru import logger
 
 from lykke.application.commands import (
@@ -19,23 +19,14 @@ from lykke.application.commands import (
     UpdateDayHandler,
 )
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
-from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.queries import (
     EntityLoadResult,
-    GetDayBrainDumpsHandler,
     GetDayBrainDumpsQuery,
-    GetDayCalendarEntriesHandler,
     GetDayCalendarEntriesQuery,
     GetDayContextHandler,
-    GetDayEntityHandler,
     GetDayEntityQuery,
-    GetDayMessagesHandler,
     GetDayMessagesQuery,
-    GetDayPushNotificationsHandler,
     GetDayPushNotificationsQuery,
-    GetDayRoutinesHandler,
-    GetDayRoutinesQuery,
-    GetDayTasksHandler,
     GetDayTasksQuery,
     GetIncrementalChangesHandler,
 )
@@ -51,11 +42,11 @@ from lykke.domain.entities import (
     BrainDumpEntity,
     CalendarEntryEntity,
     DayEntity,
+    DeviceSessionEntity,
     MessageEntity,
     PushNotificationEntity,
     RoutineEntity,
     TaskEntity,
-    UserEntity,
 )
 from lykke.domain.events.day_events import NewDayEvent
 from lykke.domain.value_objects import DayUpdateObject
@@ -81,20 +72,17 @@ from lykke.presentation.api.schemas.websocket_message import (
     WebSocketSyncResponseSchema,
     WebSocketTopicEventSchema,
 )
-from .dependencies.factories import (
-    create_command_handler,
-    create_command_handler_websocket,
-    create_query_handler_websocket,
-)
-from .dependencies.services import (
-    DayContextPartHandlers,
-    day_context_part_handlers_websocket,
-    get_pubsub_gateway,
-)
-from .dependencies.user import (
+
+from .dependencies.device import (
     authenticate_device,
     close_when_signed_out,
-    get_current_user,
+)
+from .dependencies.factories import create_command_handler, create_query_handler
+from .dependencies.services import (
+    DayContextPartHandlers,
+    get_current_settings,
+    get_day_context_part_handlers,
+    get_pubsub_gateway,
 )
 
 router = APIRouter()
@@ -123,22 +111,21 @@ class _ReplayLimitExceededError(RuntimeError):
 
 @router.put("/today/reschedule", response_model=DayContextSchema)
 async def reschedule_today(
-    user: Annotated[UserEntity, Depends(get_current_user)],
+    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
     handler: Annotated[
         RescheduleDayHandler, Depends(create_command_handler(RescheduleDayHandler))
     ],
 ) -> DayContextSchema:
     """Reschedule today by cleaning up and recreating all tasks."""
-    today = get_current_date(user.settings.timezone)
+    today = get_current_date(settings.timezone)
     context = await handler.handle(RescheduleDayCommand(date=today))
-    return map_day_context_to_schema(context, user_timezone=user.settings.timezone)
+    return map_day_context_to_schema(context, user_timezone=settings.timezone)
 
 
 @router.patch("/{day_id}", response_model=DaySchema)
 async def update_day(
     day_id: UUID,
     update_data: DayUpdateSchema,
-    user: Annotated[UserEntity, Depends(get_current_user)],
     handler: Annotated[
         UpdateDayHandler, Depends(create_command_handler(UpdateDayHandler))
     ],
@@ -209,14 +196,12 @@ async def send_error(websocket: WebSocket, code: str, message: str) -> None:
 
 
 async def _get_last_sync_state(
-    *, pubsub_gateway: PubSubGatewayProtocol, user_id: UUID
+    pubsub_gateway: PubSubGatewayProtocol,
 ) -> tuple[str | None, str | None, str | None]:
     last_change_stream_id: str | None = None
     last_change_timestamp: str | None = None
     latest_domain_event_id: str | None = None
-    latest_entry = await pubsub_gateway.get_latest_user_stream_entry(
-        user_id=user_id, stream_type="entity-changes"
-    )
+    latest_entry = await pubsub_gateway.get_latest("entity-changes")
     if latest_entry:
         last_change_stream_id, latest_payload = latest_entry
         if isinstance(latest_payload, dict):
@@ -225,9 +210,7 @@ async def _get_last_sync_state(
             ) or latest_payload.get("stored_at")
     if last_change_timestamp is None:
         last_change_timestamp = dt_datetime.now(UTC).isoformat()
-    latest_domain_event_entry = await pubsub_gateway.get_latest_user_stream_entry(
-        user_id=user_id, stream_type="latest-domain-event"
-    )
+    latest_domain_event_entry = await pubsub_gateway.get_latest("domain-events")
     if latest_domain_event_entry:
         latest_domain_event_id = latest_domain_event_entry[0]
 
@@ -244,31 +227,15 @@ def _is_client_domain_event_out_of_date(
     return last_seen_domain_event_id != latest_domain_event_id
 
 
-def _stream_id_timestamp(stream_id: str) -> int | None:
-    if "-" not in stream_id:
-        return None
-    raw_ms = stream_id.split("-", maxsplit=1)[0]
-    try:
-        return int(raw_ms)
-    except ValueError:
-        return None
-
-
-def _is_replay_window_expired(
-    *,
-    since_stream_id: str,
-    oldest_stream_id: str | None,
-    now_utc: dt_datetime,
+async def _can_replay(
+    pubsub_gateway: PubSubGatewayProtocol, since_stream_id: str
 ) -> bool:
-    since_ms = _stream_id_timestamp(since_stream_id)
-    if since_ms is None:
-        return True
-    if oldest_stream_id is not None:
-        oldest_ms = _stream_id_timestamp(oldest_stream_id)
-        if oldest_ms is None or since_ms < oldest_ms:
-            return True
-    now_ms = int(now_utc.timestamp() * 1000)
-    return (now_ms - since_ms) > (REPLAY_WINDOW_MAX_AGE_SECONDS * 1000)
+    """Whether to send what changed since a stream ID, rather than everything."""
+    if not await pubsub_gateway.has_everything_after("entity-changes", since_stream_id):
+        return False
+    since_ms = int(since_stream_id.split("-", maxsplit=1)[0])
+    age = dt_datetime.now(UTC).timestamp() - since_ms / 1000
+    return age <= REPLAY_WINDOW_MAX_AGE_SECONDS
 
 
 def _build_partial_context(
@@ -528,7 +495,6 @@ async def _send_day_context_parts(
     part_handlers: DayContextPartHandlers,
     schedule_day_handler: ScheduleDayHandler,
     pubsub_gateway: PubSubGatewayProtocol,
-    user_id: UUID,
     date_value: date,
     user_timezone: str | None,
     parts: list[DayContextPartKey],
@@ -549,10 +515,7 @@ async def _send_day_context_parts(
         last_change_stream_id,
         last_change_timestamp,
         latest_domain_event_id,
-    ) = await _get_last_sync_state(
-        pubsub_gateway=pubsub_gateway,
-        user_id=user_id,
-    )
+    ) = await _get_last_sync_state(pubsub_gateway)
 
     for index, part_key in enumerate(parts):
         partial_context, tasks_cache = await _load_day_context_part(
@@ -582,25 +545,25 @@ async def _send_day_context_parts(
 @router.websocket("/today/context")
 async def days_context_websocket(
     websocket: WebSocket,
-    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
+    device: Annotated[DeviceSessionEntity, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     day_context_handler: Annotated[
         GetDayContextHandler,
-        Depends(create_query_handler_websocket(GetDayContextHandler)),
+        Depends(create_query_handler(GetDayContextHandler)),
     ],
     device_handler: Annotated[
-        GetDeviceHandler, Depends(create_query_handler_websocket(GetDeviceHandler))
+        GetDeviceHandler, Depends(create_query_handler(GetDeviceHandler))
     ],
     day_context_part_handlers: Annotated[
-        DayContextPartHandlers, Depends(day_context_part_handlers_websocket)
+        DayContextPartHandlers, Depends(get_day_context_part_handlers)
     ],
     incremental_changes_handler_ws: Annotated[
         GetIncrementalChangesHandler,
-        Depends(create_query_handler_websocket(GetIncrementalChangesHandler)),
+        Depends(create_query_handler(GetIncrementalChangesHandler)),
     ],
     schedule_day_handler: Annotated[
         ScheduleDayHandler,
-        Depends(create_command_handler_websocket(ScheduleDayHandler)),
+        Depends(create_command_handler(ScheduleDayHandler)),
     ],
 ) -> None:
     """WebSocket endpoint for real-time DayContext sync.
@@ -618,30 +581,22 @@ async def days_context_websocket(
     await websocket.accept()
 
     try:
-        user_id = day_context_handler.user.id
-        logger.info(f"Days context WebSocket connection established for user {user_id}")
+        logger.info("Days context WebSocket connection established")
 
-        ack = WebSocketConnectionAckSchema(user_id=user_id)
+        ack = WebSocketConnectionAckSchema()
         await send_ws_message(websocket, ack.model_dump(mode="json"))
 
-        user_timezone = None
-        user_timezone = (
-            day_context_handler.user.settings.timezone
-            if day_context_handler.user.settings
-            else None
-        )
+        user_timezone = day_context_handler.settings.timezone
         today_date = get_current_date(user_timezone)
         date_state = {"value": today_date}
         subscription_state: dict[str, set[str]] = {"topics": set()}
         stream_state: dict[str, str] = {"last_id": "0-0"}
-        latest_entry = await pubsub_gateway.get_latest_user_stream_entry(
-            user_id=user_id, stream_type="entity-changes"
-        )
+        latest_entry = await pubsub_gateway.get_latest("entity-changes")
         if latest_entry:
             stream_state["last_id"] = latest_entry[0]
 
-        async with pubsub_gateway.subscribe_to_user_channel(
-            user_id=user_id, channel_type="domain-events"
+        async with pubsub_gateway.subscribe(
+            "domain-events"
         ) as domain_events_subscription:
             message_task = asyncio.create_task(
                 _handle_client_messages(
@@ -683,7 +638,7 @@ async def days_context_websocket(
             )
 
             signed_out_task = asyncio.create_task(
-                close_when_signed_out(websocket, device.session_id, device_handler)
+                close_when_signed_out(websocket, device.id, device_handler)
             )
 
             done, pending = await asyncio.wait(
@@ -712,9 +667,7 @@ async def days_context_websocket(
                     await task
 
     except WebSocketDisconnect:
-        logger.info(
-            f"Days context WebSocket disconnected for user {user_id if 'user_id' in locals() else 'unknown'}"
-        )
+        logger.info("Days context WebSocket disconnected")
 
     except Exception as e:
         logger.error(f"Days context WebSocket error: {e}")
@@ -781,10 +734,7 @@ async def _handle_client_messages(
                 _latest_change_stream_id,
                 _latest_change_timestamp,
                 latest_domain_event_id,
-            ) = await _get_last_sync_state(
-                pubsub_gateway=pubsub_gateway,
-                user_id=get_day_context_handler.user.id,
-            )
+            ) = await _get_last_sync_state(pubsub_gateway)
             is_incremental_request = bool(
                 sync_request.since_change_stream_id or sync_request.since_timestamp
             )
@@ -793,8 +743,7 @@ async def _handle_client_messages(
                 latest_domain_event_id=latest_domain_event_id,
             ):
                 logger.info(
-                    "Client domain event id is out of date; forcing full resync "
-                    f"for user {get_day_context_handler.user.id}"
+                    "Client domain event id is out of date; forcing full resync"
                 )
                 parts = []
                 if sync_request.partial_keys:
@@ -808,7 +757,6 @@ async def _handle_client_messages(
                     part_handlers=day_context_part_handlers,
                     schedule_day_handler=schedule_day_handler,
                     pubsub_gateway=pubsub_gateway,
-                    user_id=get_day_context_handler.user.id,
                     date_value=date_state["value"],
                     user_timezone=user_timezone,
                     parts=parts,
@@ -831,20 +779,8 @@ async def _handle_client_messages(
                         since_stream_id = f"{int(since_dt.timestamp() * 1000)}-0"
 
                     since_stream_id = since_stream_id or "0-0"
-                    oldest_entry = await pubsub_gateway.get_oldest_user_stream_entry(
-                        user_id=get_day_context_handler.user.id,
-                        stream_type="entity-changes",
-                    )
-                    oldest_stream_id = oldest_entry[0] if oldest_entry else None
-                    if _is_replay_window_expired(
-                        since_stream_id=since_stream_id,
-                        oldest_stream_id=oldest_stream_id,
-                        now_utc=dt_datetime.now(UTC),
-                    ):
-                        logger.info(
-                            "Replay window expired; forcing full resync "
-                            f"for user {get_day_context_handler.user.id}"
-                        )
+                    if not await _can_replay(pubsub_gateway, since_stream_id):
+                        logger.info("Replay window expired; forcing full resync")
                         parts = []
                         if sync_request.partial_keys:
                             parts = list(sync_request.partial_keys)
@@ -857,7 +793,6 @@ async def _handle_client_messages(
                             part_handlers=day_context_part_handlers,
                             schedule_day_handler=schedule_day_handler,
                             pubsub_gateway=pubsub_gateway,
-                            user_id=get_day_context_handler.user.id,
                             date_value=date_state["value"],
                             user_timezone=user_timezone,
                             parts=parts,
@@ -873,7 +808,6 @@ async def _handle_client_messages(
                     ) = await _read_change_stream_since(
                         pubsub_gateway=pubsub_gateway,
                         get_incremental_changes_handler=get_incremental_changes_handler,
-                        user_id=get_day_context_handler.user.id,
                         date_value=date_state["value"],
                         user_timezone=user_timezone,
                         since_stream_id=since_stream_id,
@@ -881,11 +815,8 @@ async def _handle_client_messages(
                     if last_stream_id:
                         stream_state["last_id"] = last_stream_id
 
-                    latest_domain_event_entry = (
-                        await pubsub_gateway.get_latest_user_stream_entry(
-                            user_id=get_day_context_handler.user.id,
-                            stream_type="latest-domain-event",
-                        )
+                    latest_domain_event_entry = await pubsub_gateway.get_latest(
+                        "domain-events"
                     )
                     response = WebSocketSyncResponseSchema(
                         changes=changes,
@@ -916,7 +847,6 @@ async def _handle_client_messages(
                         part_handlers=day_context_part_handlers,
                         schedule_day_handler=schedule_day_handler,
                         pubsub_gateway=pubsub_gateway,
-                        user_id=get_day_context_handler.user.id,
                         date_value=date_state["value"],
                         user_timezone=user_timezone,
                         parts=parts,
@@ -947,7 +877,6 @@ async def _handle_client_messages(
                         part_handlers=day_context_part_handlers,
                         schedule_day_handler=schedule_day_handler,
                         pubsub_gateway=pubsub_gateway,
-                        user_id=get_day_context_handler.user.id,
                         date_value=date_state["value"],
                         user_timezone=user_timezone,
                         parts=parts,
@@ -996,11 +925,7 @@ async def _handle_realtime_domain_events(
     """Handle domain events for topic subscriptions and new day signals."""
     while True:
         try:
-            domain_event_message = await domain_events_subscription.get_message(
-                timeout=1.0
-            )
-            if not domain_event_message:
-                continue
+            domain_event_message = await domain_events_subscription.get_message()
             try:
                 domain_event = deserialize_domain_event(domain_event_message)
             except Exception as deserialize_error:
@@ -1022,7 +947,6 @@ async def _handle_realtime_domain_events(
                         part_handlers=day_context_part_handlers,
                         schedule_day_handler=schedule_day_handler,
                         pubsub_gateway=pubsub_gateway,
-                        user_id=day_context_handler.user.id,
                         date_value=next_date,
                         user_timezone=user_timezone,
                         parts=list(DAY_CONTEXT_PART_ORDER),
@@ -1049,7 +973,6 @@ async def _read_change_stream_since(
     *,
     pubsub_gateway: PubSubGatewayProtocol,
     get_incremental_changes_handler: GetIncrementalChangesHandler,
-    user_id: UUID,
     date_value: date,
     user_timezone: str | None,
     since_stream_id: str,
@@ -1061,12 +984,8 @@ async def _read_change_stream_since(
     current_id = since_stream_id
 
     while True:
-        entries = await pubsub_gateway.read_user_stream(
-            user_id=user_id,
-            stream_type="entity-changes",
-            last_id=current_id,
-            count=200,
-            block_ms=1,
+        entries = await pubsub_gateway.read(
+            "entity-changes", after=current_id, limit=200
         )
         if not entries:
             break
@@ -1120,9 +1039,7 @@ def _entity_load_result_to_data(
             user_timezone=user_timezone,
         ).model_dump(mode="json")
     if result.entity_type == "day":
-        return map_day_to_schema(cast(DayEntity, result.entity)).model_dump(
-            mode="json"
-        )
+        return map_day_to_schema(cast(DayEntity, result.entity)).model_dump(mode="json")
     if result.entity_type == "message":
         return map_message_to_schema(cast(MessageEntity, result.entity)).model_dump(
             mode="json"
@@ -1186,15 +1103,10 @@ async def _handle_change_stream_events(
     stream_state: dict[str, str],
 ) -> None:
     """Handle real-time entity change stream events."""
-    user_id = get_incremental_changes_handler.user.id
     while True:
         try:
-            entries = await pubsub_gateway.read_user_stream(
-                user_id=user_id,
-                stream_type="entity-changes",
-                last_id=stream_state["last_id"],
-                count=100,
-                block_ms=1000,
+            entries = await pubsub_gateway.read(
+                "entity-changes", after=stream_state["last_id"], limit=100, timeout=10
             )
             if not entries:
                 continue
@@ -1219,8 +1131,8 @@ async def _handle_change_stream_events(
                     continue
 
                 last_timestamp = payload.get("occurred_at") or payload.get("stored_at")
-                latest_domain_event_entry = await pubsub_gateway.get_latest_user_stream_entry(
-                    user_id=user_id, stream_type="latest-domain-event"
+                latest_domain_event_entry = await pubsub_gateway.get_latest(
+                    "domain-events"
                 )
                 response = WebSocketSyncResponseSchema(
                     changes=[change],

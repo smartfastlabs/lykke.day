@@ -7,7 +7,7 @@ would keep the old ones.
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -20,7 +20,6 @@ from lykke.domain.entities import (
     RoutineDefinitionEntity,
     RoutineEntity,
     TaskEntity,
-    UserEntity,
 )
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
@@ -44,15 +43,12 @@ TIME_BLOCK = value_objects.DayTimeBlock(
 ACTION = value_objects.Action(type=value_objects.ActionType.PUNT)
 
 
-def auth_token(user_id: UUID) -> AuthTokenEntity:
-    return AuthTokenEntity(
-        user_id=user_id, platform="google", token="token", scopes=["calendar"]
-    )
+def auth_token() -> AuthTokenEntity:
+    return AuthTokenEntity(platform="google", token="token", scopes=["calendar"])
 
 
-def calendar_entry(user_id: UUID) -> CalendarEntryEntity:
+def calendar_entry() -> CalendarEntryEntity:
     return CalendarEntryEntity(
-        user_id=user_id,
         name="Standup",
         calendar_id=uuid4(),
         platform_id=str(uuid4()),
@@ -65,20 +61,18 @@ def calendar_entry(user_id: UUID) -> CalendarEntryEntity:
     )
 
 
-def day(user_id: UUID) -> DayEntity:
+def day() -> DayEntity:
     return DayEntity(
-        user_id=user_id,
         date=TODAY,
         tags=[value_objects.DayTag.WORKDAY],
-        template=DayTemplateEntity(user_id=user_id, slug="default"),
+        template=DayTemplateEntity(slug="default"),
         time_blocks=[TIME_BLOCK],
         active_time_block_id=TIME_BLOCK.time_block_definition_id,
     )
 
 
-def routine(user_id: UUID) -> RoutineEntity:
+def routine() -> RoutineEntity:
     return RoutineEntity(
-        user_id=user_id,
         date=TODAY,
         routine_definition_id=uuid4(),
         name="Morning",
@@ -87,9 +81,8 @@ def routine(user_id: UUID) -> RoutineEntity:
     )
 
 
-def routine_definition(user_id: UUID) -> RoutineDefinitionEntity:
+def routine_definition() -> RoutineDefinitionEntity:
     return RoutineDefinitionEntity(
-        user_id=user_id,
         name="Morning",
         category=value_objects.TaskCategory.HOUSE,
         description="",
@@ -101,9 +94,8 @@ def routine_definition(user_id: UUID) -> RoutineDefinitionEntity:
     )
 
 
-def task(user_id: UUID) -> TaskEntity:
+def task() -> TaskEntity:
     return TaskEntity(
-        user_id=user_id,
         scheduled_date=TODAY,
         name="Dishes",
         status=value_objects.TaskStatus.READY,
@@ -136,20 +128,19 @@ def task(user_id: UUID) -> TaskEntity:
     ],
 )
 async def test_put_clears_the_field(
-    test_user: UserEntity,
     repository: Callable[..., Any],
-    build: Callable[[UUID], Any],
+    build: Callable[[], Any],
     field: str,
     empty: object,
     create_calendar: Callable[..., Any],
     routine_definition_repo: RoutineDefinitionRepository,
 ) -> None:
-    repo = repository(user=test_user)
-    entity = build(test_user.id)
+    repo = repository()
+    entity = build()
     if isinstance(entity, CalendarEntryEntity):
-        entity.calendar_id = (await create_calendar(user_id=test_user.id)).id
+        entity.calendar_id = (await create_calendar()).id
     if isinstance(entity, RoutineEntity):
-        definition = await routine_definition_repo.put(routine_definition(test_user.id))
+        definition = await routine_definition_repo.put(routine_definition())
         entity.routine_definition_id = definition.id
     await repo.put(entity)
     assert getattr(await repo.get(entity.id), field)
@@ -161,18 +152,18 @@ async def test_put_clears_the_field(
 
 
 @pytest.mark.asyncio
-async def test_a_day_keeps_its_time_blocks(test_user: UserEntity) -> None:
-    repo = DayRepository(user=test_user)
-    saved = await repo.put(day(test_user.id))
+async def test_a_day_keeps_its_time_blocks() -> None:
+    repo = DayRepository()
+    saved = await repo.put(day())
 
     assert (await repo.get(saved.id)).time_blocks == [TIME_BLOCK]
 
 
 @pytest.mark.asyncio
-async def test_days_can_be_searched_by_date(test_user: UserEntity) -> None:
-    repo = DayRepository(user=test_user)
-    today = await repo.put(day(test_user.id))
-    await repo.put(DayEntity(user_id=test_user.id, date=date(2026, 3, 10)))
+async def test_days_can_be_searched_by_date() -> None:
+    repo = DayRepository()
+    today = await repo.put(day())
+    await repo.put(DayEntity(date=date(2026, 3, 10)))
 
     found = await repo.search(value_objects.DayQuery(date=TODAY))
 

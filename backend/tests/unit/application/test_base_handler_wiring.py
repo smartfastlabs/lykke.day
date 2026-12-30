@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from uuid import uuid4
 
 from lykke.application.base_handler import BaseHandler
 from lykke.application.commands.base import BaseCommandHandler, Command
@@ -13,7 +12,7 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
 )
 from lykke.application.queries.base import BaseQueryHandler, Query
 from lykke.application.repositories import BrainDumpRepositoryReadOnlyProtocol
-from lykke.domain.entities import UserEntity
+from lykke.domain.value_objects import Settings
 
 
 class _DummyCommand(Command):
@@ -75,8 +74,7 @@ class _GatewayFactory:
 class _RepositoryFactory:
     ro_repos: object
 
-    def create(self, user: UserEntity) -> object:
-        _ = user
+    def create(self) -> object:
         return self.ro_repos
 
 
@@ -88,7 +86,7 @@ class _DummyHandler(BaseHandler):
 
 
 def test_base_handler_wires_dependencies() -> None:
-    user = UserEntity(id=uuid4(), name="Test")
+    settings = Settings(name="Test")
     repo_sentinel = object()
     ro_repos = SimpleNamespace(brain_dump_ro_repo=repo_sentinel)
 
@@ -97,7 +95,7 @@ def test_base_handler_wires_dependencies() -> None:
     llm_gateway_factory_sentinel = object()
 
     handler = _DummyHandler(
-        user=user,
+        settings=settings,
         command_factory=_CommandFactory(
             handlers={_DummyCommandHandler: command_handler_sentinel},
             query_factory=_QueryFactory(handler=query_handler_sentinel),

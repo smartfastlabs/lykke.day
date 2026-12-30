@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from typing import Any
-from uuid import UUID
 
 from pydantic import Field
 
@@ -33,7 +32,6 @@ class FactoidUpdateSchema(BaseSchema):
 class FactoidSchema(BaseEntitySchema):
     """Schema for Factoid entity."""
 
-    user_id: UUID
     factoid_type: str
     criticality: str
     content: str

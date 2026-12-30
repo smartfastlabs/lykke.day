@@ -95,7 +95,6 @@ def task_update_schema_to_partial_vo(
 
 def create_schema_to_entity(
     data: RoutineDefinitionCreateSchema,
-    user_id: UUID,
 ) -> RoutineDefinitionEntity:
     """Convert RoutineDefinitionCreateSchema to RoutineDefinitionEntity."""
     schedule = _schema_to_recurrence_schedule(data.routine_definition_schedule)
@@ -103,7 +102,6 @@ def create_schema_to_entity(
     time_window = _schema_to_time_window(data.time_window)
     tasks = [_task_schema_to_vo(t, include_id=True) for t in (data.tasks or [])]
     return RoutineDefinitionEntity(
-        user_id=user_id,
         name=data.name,
         category=data.category,
         routine_definition_schedule=schedule,

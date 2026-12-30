@@ -5,7 +5,6 @@ from dataclasses import fields, is_dataclass
 from datetime import datetime, time as dt_time
 from enum import Enum
 from typing import Any, TypeVar, get_origin, get_type_hints
-from uuid import UUID
 
 import pydantic
 
@@ -169,22 +168,6 @@ def str_to_time(value: str | dt_time | None) -> dt_time | None:
     if isinstance(value, dt_time):
         return value
     return dt_time.fromisoformat(value)
-
-
-def str_to_uuid(value: str | UUID | None) -> UUID | None:
-    """Convert a string to a UUID.
-
-    Args:
-        value: UUID string, UUID object, or None
-
-    Returns:
-        The UUID object, or None
-    """
-    if value is None:
-        return None
-    if isinstance(value, UUID):
-        return value
-    return UUID(value)
 
 
 def convert_enum_fields(

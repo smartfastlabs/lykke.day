@@ -41,7 +41,6 @@ from lykke.domain.entities import (
     PushNotificationEntity,
     TaskEntity,
     UserCheckInEntity,
-    UserEntity,
 )
 
 _SMART_NOTIFICATION_LOOKAHEAD = timedelta(minutes=60)
@@ -60,7 +59,7 @@ def _score_from_check_ins(
             normalized_key = key.strip()
             try:
                 numeric_value = float(v)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             values_by_key.setdefault(normalized_key, []).append(numeric_value)
 
@@ -203,12 +202,7 @@ def _filter_prompt_context_for_smart_notifications(
                 filtered_tasks.append(task)
             continue
 
-        due_time = (
-            tw.cutoff_time
-            or tw.end_time
-            or tw.start_time
-            or tw.available_time
-        )
+        due_time = tw.cutoff_time or tw.end_time or tw.start_time or tw.available_time
         if due_time is None:
             continue
 
@@ -243,7 +237,6 @@ def _filter_prompt_context_for_smart_notifications(
 class SmartNotificationCommand(Command):
     """Command to evaluate day context and send smart notification if warranted."""
 
-    user: UserEntity
     triggered_by: str | None = None  # "scheduled", "task_status_change", etc.
 
 
@@ -267,7 +260,7 @@ class SmartNotificationHandler(
         """Evaluate day context and send notification if warranted.
 
         Args:
-            command: The command containing user_id and trigger info
+            command: The command containing the trigger info
         """
         # Check if smart notifications are enabled
         if not settings.SMART_NOTIFICATIONS_ENABLED:
@@ -281,7 +274,7 @@ class SmartNotificationHandler(
         prompt_context = await self.get_llm_prompt_context_handler.handle(
             GetLLMPromptContextQuery(date=date)
         )
-        timezone = self.user.settings.timezone if self.user.settings else None
+        timezone = self.settings.timezone
         current_time = get_current_datetime_in_timezone(timezone)
         prompt_context = _filter_prompt_context_for_smart_notifications(
             prompt_context, current_time=current_time
@@ -345,7 +338,7 @@ class SmartNotificationHandler(
             """Decide whether to send a smart notification."""
             if not should_notify:
                 logger.debug(
-                    f"LLM decided not to send notification for user {self.user.id}",
+                    f"LLM decided not to send notification",
                 )
                 return None
             if message is None or not message.strip():
@@ -364,7 +357,7 @@ class SmartNotificationHandler(
                 reason=reason,
             )
             logger.debug(
-                f"LLM decided to send {decision.priority} priority notification for user {self.user.id}",
+                f"LLM decided to send {decision.priority} priority notification",
             )
             if decision.priority not in ["high", "medium"]:
                 return
@@ -380,7 +373,7 @@ class SmartNotificationHandler(
             ]
             if recent_delivered:
                 logger.debug(
-                    f"Skipping smart notification for user {self.user.id} due to cooldown window",
+                    f"Skipping smart notification due to cooldown window",
                 )
                 return None
 
@@ -404,12 +397,11 @@ class SmartNotificationHandler(
                 subscriptions = await self.push_subscription_ro_repo.all()
                 if not subscriptions:
                     logger.debug(
-                        f"No push subscriptions found for user {self.user.id}",
+                        "No push subscriptions found",
                     )
                     content_str = json.dumps(filtered_content)
                     async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
-                            user_id=self.user.id,
                             push_subscription_ids=[],
                             content=content_str,
                             status="skipped",
@@ -437,11 +429,11 @@ class SmartNotificationHandler(
                     )
                 )
                 logger.info(
-                    f"Sent smart notification to {len(subscriptions)} subscription(s) for user {self.user.id}",
+                    f"Sent smart notification to {len(subscriptions)} subscription(s)",
                 )
             except Exception as exc:  # pylint: disable=broad-except
                 logger.error(
-                    f"Failed to send push notification for user {self.user.id}: {exc}",
+                    f"Failed to send push notification: {exc}",
                 )
                 logger.exception(exc)
             return None

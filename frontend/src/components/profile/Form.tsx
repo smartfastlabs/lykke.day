@@ -3,9 +3,9 @@ import { FormError, Input, Select, SubmitButton } from "@/components/forms";
 import { dayTemplateAPI } from "@/utils/api";
 import type { DayTemplate } from "@/types/api";
 import type {
-  CurrentUser,
-  UserProfileUpdate,
-} from "@/types/api/user";
+  Settings,
+  SettingsUpdate,
+} from "@/types/api/settings";
 
 const WEEKDAY_LABELS = [
   "Monday",
@@ -18,11 +18,11 @@ const WEEKDAY_LABELS = [
 ];
 
 interface ProfileFormProps {
-  initialData: CurrentUser;
-  onSubmit: (payload: UserProfileUpdate) => Promise<void>;
+  initialData: Settings;
+  onSubmit: (payload: SettingsUpdate) => Promise<void>;
   isLoading?: boolean;
   error?: string;
-  onChange?: (payload: UserProfileUpdate) => void;
+  onChange?: (payload: SettingsUpdate) => void;
   showSubmitButton?: boolean;
   formId?: string;
   submitText?: string;
@@ -33,12 +33,12 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
   const [dayTemplates] = createResource<DayTemplate[]>(dayTemplateAPI.getAll);
   const [name, setName] = createSignal(props.initialData.name ?? "");
   const [timezone, setTimezone] = createSignal(
-    props.initialData.settings.timezone ?? ""
+    props.initialData.timezone ?? ""
   );
   const [templateDefaults, setTemplateDefaults] = createSignal<string[]>(
     Array.from(
       { length: 7 },
-      (_, idx) => props.initialData.settings.template_defaults[idx] ?? "default"
+      (_, idx) => props.initialData.template_defaults[idx] ?? "default"
     )
   );
 
@@ -61,12 +61,10 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
     });
   };
 
-  const buildPayload = (): UserProfileUpdate => ({
+  const buildPayload = (): SettingsUpdate => ({
     name: name().trim() || null,
-    settings: {
-      template_defaults: templateDefaults().map((value) => value.trim() || "default"),
-      timezone: timezone().trim() || null,
-    },
+    template_defaults: templateDefaults().map((value) => value.trim() || "default"),
+    timezone: timezone().trim() || null,
   });
 
   createEffect(() => {

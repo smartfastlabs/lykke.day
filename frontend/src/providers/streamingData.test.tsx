@@ -5,8 +5,8 @@ import type { Alarm, DayContext, Task, TaskStatus } from "@/types/api";
 
 // Mock the API and config modules
 vi.mock("@/utils/api", () => ({
-  authAPI: {
-    me: vi.fn().mockResolvedValue({ id: "test-user" }),
+  settingsAPI: {
+    get: vi.fn().mockResolvedValue({ name: "Test" }),
   },
   taskAPI: {
     setTaskStatus: vi.fn(),
@@ -182,7 +182,6 @@ describe("StreamingDataProvider", () => {
       ws.simulateOpen();
       ws.simulateMessage({
         type: "connection_ack",
-        user_id: "test-user",
       });
 
       await waitFor(() => {
@@ -252,14 +251,12 @@ describe("StreamingDataProvider", () => {
     const mockDayContext: DayContext = {
       day: {
         id: "day-1",
-        user_id: "user-1",
         date: "2026-01-15",
         status: "STARTED",
       },
       tasks: [
         {
           id: "task-1",
-          user_id: "user-1",
           name: "Test Task",
           status: "NOT_STARTED" as TaskStatus,
           scheduled_date: "2026-01-15",
@@ -402,7 +399,6 @@ describe("StreamingDataProvider", () => {
       // Then apply incremental change
       const newTask: Task = {
         id: "task-2",
-        user_id: "user-1",
         name: "New Task",
         status: "NOT_STARTED",
         scheduled_date: "2026-01-15",
@@ -519,14 +515,12 @@ describe("StreamingDataProvider", () => {
     const mockDayContext: DayContext = {
       day: {
         id: "day-1",
-        user_id: "user-1",
         date: "2026-01-15",
         status: "STARTED",
       },
       tasks: [
         {
           id: "task-1",
-          user_id: "user-1",
           name: "Test Task",
           status: "NOT_STARTED" as TaskStatus,
           scheduled_date: "2026-01-15",
@@ -680,7 +674,6 @@ describe("StreamingDataProvider", () => {
       const initialContext: DayContext = {
         day: {
           id: "day-1",
-          user_id: "user-1",
           date: "2099-01-15",
           status: "STARTED",
           alarms: [

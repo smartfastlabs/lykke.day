@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
 
 from lykke.domain import value_objects
 
@@ -16,7 +15,6 @@ from .base import BaseEntityObject
 class UserCheckInEntity(BaseEntityObject):
     """A single check-in: user- or LLM-authored, with optional scores and text."""
 
-    user_id: UUID
     source: value_objects.UserCheckInSource
     source_name: str | None = None  # e.g. user_status_use_case
     source_metadata: dict[str, Any] = field(default_factory=dict)

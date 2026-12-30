@@ -18,7 +18,7 @@ from lykke.application.repositories import (
 )
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
-from lykke.domain.entities import DayEntity, RoutineEntity, UserEntity
+from lykke.domain.entities import DayEntity, RoutineEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
 
 
@@ -61,7 +61,6 @@ class PreviewDayHandler(BaseQueryHandler[PreviewDayQuery, value_objects.DayConte
         # Create preview day
         day = DayEntity.create_for_date(
             target_date,
-            user_id=self.user.id,
             template=template,
         )
 
@@ -92,7 +91,7 @@ class PreviewDayHandler(BaseQueryHandler[PreviewDayQuery, value_objects.DayConte
 
         # Try to get from existing day
         try:
-            day_id = DayEntity.id_from_date_and_user(target_date, self.user.id)
+            day_id = DayEntity.id_from_date(target_date)
             existing_day = await self.day_ro_repo.get(day_id)
             if existing_day.template:
                 return existing_day.template
@@ -100,7 +99,7 @@ class PreviewDayHandler(BaseQueryHandler[PreviewDayQuery, value_objects.DayConte
             pass
 
         # Fall back to user's default template
-        template_slug = self.user.settings.template_defaults[target_date.weekday()]
+        template_slug = self.settings.template_defaults[target_date.weekday()]
         return await self.day_template_ro_repo.search_one(
             value_objects.DayTemplateQuery(slug=template_slug)
         )
@@ -114,8 +113,6 @@ class PreviewDayHandler(BaseQueryHandler[PreviewDayQuery, value_objects.DayConte
                 target_date
             ):
                 routines.append(
-                    RoutineEntity.from_definition(
-                        routine_definition, target_date, self.user.id
-                    )
+                    RoutineEntity.from_definition(routine_definition, target_date)
                 )
         return routines

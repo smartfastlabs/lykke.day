@@ -6,15 +6,13 @@ import pytest
 
 from lykke.core.exceptions import NotFoundError
 from lykke.domain.entities import AuthTokenEntity
-from lykke.infrastructure.repositories import AuthTokenRepository
 
 
 @pytest.mark.asyncio
-async def test_get(auth_token_repo, test_user):
+async def test_get(auth_token_repo):
     """Test getting an auth token by ID."""
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=test_user.id,
         platform="google",
         token="test_token",
         refresh_token="refresh_token",
@@ -36,11 +34,10 @@ async def test_get_not_found(auth_token_repo):
 
 
 @pytest.mark.asyncio
-async def test_put(auth_token_repo, test_user):
+async def test_put(auth_token_repo):
     """Test creating a new auth token."""
     auth_token = AuthTokenEntity(
         id=uuid4(),
-        user_id=test_user.id,
         platform="google",
         token="new_token",
     )
@@ -52,17 +49,15 @@ async def test_put(auth_token_repo, test_user):
 
 
 @pytest.mark.asyncio
-async def test_all(auth_token_repo, test_user):
+async def test_all(auth_token_repo):
     """Test getting all auth tokens."""
     token1 = AuthTokenEntity(
         id=uuid4(),
-        user_id=test_user.id,
         platform="google",
         token="token1",
     )
     token2 = AuthTokenEntity(
         id=uuid4(),
-        user_id=test_user.id,
         platform="notion",
         token="token2",
     )
@@ -74,23 +69,3 @@ async def test_all(auth_token_repo, test_user):
     token_ids = [t.id for t in all_tokens]
     assert token1.id in token_ids
     assert token2.id in token_ids
-
-
-@pytest.mark.asyncio
-async def test_user_isolation(auth_token_repo, test_user, create_test_user):
-    """Test that different users' auth tokens are properly isolated."""
-    token = AuthTokenEntity(
-        id=uuid4(),
-        user_id=test_user.id,
-        platform="google",
-        token="user1_token",
-    )
-    await auth_token_repo.put(token)
-
-    # Create another user
-    user2 = await create_test_user()
-    auth_token_repo2 = AuthTokenRepository(user=user2)
-
-    # User2 should not see user1's token
-    with pytest.raises(NotFoundError):
-        await auth_token_repo2.get(token.id)

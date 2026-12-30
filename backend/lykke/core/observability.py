@@ -26,14 +26,3 @@ def init_sentry_fastapi(app: Any) -> None:
     )
 
     app.add_middleware(SentryAsgiMiddleware)
-
-
-def init_sentry_taskiq() -> None:
-    """Initialize Sentry for Taskiq workers."""
-    if not settings.SENTRY_DSN:
-        return
-
-    sentry_sdk.init(
-        dsn=settings.SENTRY_DSN,
-        environment=settings.ENVIRONMENT,
-    )

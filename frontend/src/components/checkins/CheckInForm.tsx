@@ -52,14 +52,14 @@ const DEFAULT_STATUS_SIGNALS: StatusSignal[] = [
 ];
 
 const CheckInForm: Component<CheckInFormProps> = (props) => {
-  const { user } = useAuth();
+  const { settings } = useAuth();
   const [text, setText] = createSignal("");
   const [scoreValues, setScoreValues] = createSignal<Record<string, string>>({});
   const [isSaving, setIsSaving] = createSignal(false);
   const [formError, setFormError] = createSignal("");
 
   const statusSignals = createMemo(() => {
-    const configured = user()?.settings?.status_signals ?? [];
+    const configured = settings()?.status_signals ?? [];
     return configured.length > 0 ? configured : DEFAULT_STATUS_SIGNALS;
   });
 

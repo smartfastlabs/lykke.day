@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, date as dt_date, datetime
 from typing import Any, cast
-from uuid import UUID
 
 from lykke.domain import value_objects
 from lykke.domain.events.ai_chat_events import MessageLLMRunRecordedEvent
@@ -18,7 +17,6 @@ from .has_date import HasDateMixin
 class MessageEntity(HasDateMixin, BaseEntityObject):
     """Message entity representing a single message."""
 
-    user_id: UUID
     role: value_objects.MessageRole
     type: value_objects.MessageType = value_objects.MessageType.UNKNOWN
     content: str
@@ -56,7 +54,6 @@ class MessageEntity(HasDateMixin, BaseEntityObject):
         updated = self.clone(llm_run_result=result)
         updated._add_event(
             MessageLLMRunRecordedEvent(
-                user_id=self.user_id,
                 message_id=self.id,
                 entity_id=self.id,
                 entity_type="message",

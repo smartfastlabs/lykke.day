@@ -72,7 +72,6 @@ export default function NewRoutineDefinition() {
 
   const routineDefinitionPreview = createMemo<RoutineDefinition>(() => ({
     id: undefined,
-    user_id: "",
     name: draft().name ?? "",
     description: draft().description ?? "",
     category: draft().category ?? "HYGIENE",

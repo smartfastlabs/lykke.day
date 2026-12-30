@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from typing import Any
-from uuid import UUID
 
 from pydantic import Field
 
@@ -14,7 +13,6 @@ from .base import BaseEntitySchema, BaseSchema
 class UserCheckInSchema(BaseEntitySchema):
     """API schema for UserCheckIn entity."""
 
-    user_id: UUID
     source: UserCheckInSource
     source_name: str | None = None
     source_metadata: dict[str, Any] = Field(default_factory=dict)

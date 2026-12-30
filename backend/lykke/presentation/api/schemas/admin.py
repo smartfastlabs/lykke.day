@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from typing import Any
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -16,14 +15,6 @@ class DomainEventSchema(BaseModel):
     stored_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
-    @property
-    def user_id(self) -> UUID | None:
-        """Extract user_id from event_data if present."""
-        user_id = self.event_data.get("user_id")
-        if user_id:
-            return UUID(user_id) if isinstance(user_id, str) else user_id
-        return None
 
     @property
     def occurred_at(self) -> datetime | None:

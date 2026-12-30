@@ -6,7 +6,7 @@ export * from './api.generated';
 export * from './utils';
 
 // Custom API-adjacent types
-export * from './user';
+export * from './settings';
 export * from './routine';
 export * from './notification';
 export * from './factoid';

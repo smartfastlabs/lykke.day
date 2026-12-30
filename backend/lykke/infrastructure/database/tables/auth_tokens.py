@@ -1,7 +1,8 @@
 """Auth tokens table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import JSON, Column, String, Text, Uuid
+
+from lykke.infrastructure.database.types import UtcDateTime
 
 from .base import Base
 
@@ -11,16 +12,13 @@ class AuthToken(Base):
 
     __tablename__ = "auth_tokens"
 
-    id = Column(PGUUID, primary_key=True)
-    user_id = Column(PGUUID, ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True)
     platform = Column(String, nullable=False)
     token = Column(Text, nullable=False)
     refresh_token = Column(Text)
     token_uri = Column(Text)
     client_id = Column(Text)
     client_secret = Column(Text)
-    scopes = Column(JSONB)
-    expires_at = Column(DateTime)
-    created_at = Column(DateTime, nullable=False)
-
-    __table_args__ = (Index("idx_auth_tokens_user_id", "user_id"),)
+    scopes = Column(JSON(none_as_null=True))
+    expires_at = Column(UtcDateTime)
+    created_at = Column(UtcDateTime, nullable=False)
