@@ -143,8 +143,14 @@ class World:
         )
         await repo.put(template.clone(alarms=[*template.alarms, alarm]))
 
-    async def routine(self, name: str, tasks: Iterable[SeedTask]) -> None:
-        """Add a routine to every day."""
+    async def routine(
+        self,
+        name: str,
+        tasks: Iterable[SeedTask],
+        *,
+        weekdays: list[value_objects.DayOfWeek] | None = None,
+    ) -> None:
+        """Add a routine to every day, or to some days of the week."""
         routine_tasks = []
         for task in tasks:
             definition = await TaskDefinitionRepository().put(
@@ -166,7 +172,12 @@ class World:
                 name=name,
                 category=value_objects.TaskCategory.HOUSE,
                 routine_definition_schedule=value_objects.RecurrenceSchedule(
-                    frequency=value_objects.TaskFrequency.DAILY
+                    frequency=(
+                        value_objects.TaskFrequency.CUSTOM_WEEKLY
+                        if weekdays
+                        else value_objects.TaskFrequency.DAILY
+                    ),
+                    weekdays=weekdays,
                 ),
                 tasks=routine_tasks,
             )
@@ -306,9 +317,11 @@ class World:
         query = value_objects.TaskQuery(date=self.date(day))
         return _only(name, await TaskRepository().search(query))
 
+    async def find_day(self, *, day: int = 0) -> DayEntity:
+        return await DayRepository().get(DayEntity.id_from_date(self.date(day)))
+
     async def find_alarm(self, name: str, *, day: int = 0) -> value_objects.Alarm:
-        day_id = DayEntity.id_from_date(self.date(day))
-        return _only(name, (await DayRepository().get(day_id)).alarms)
+        return _only(name, (await self.find_day(day=day)).alarms)
 
     async def pushes(self) -> list[PushNotificationEntity]:
         """Get every notification, oldest first."""

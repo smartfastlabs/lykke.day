@@ -18,6 +18,16 @@ from playwright.async_api import (
 _CLICK_TIMEOUT = 3000
 # Their parts depend on the locale when typed, so these are set in one go.
 _PICKED_TYPES = {"date", "time"}
+# Snapshots leave out what those are set to.
+_PICKED_VALUES = """
+() => [...document.querySelectorAll("input[type=date], input[type=time]")]
+    .filter((field) => field.checkVisibility())
+    .map((field) => {
+        const name = field.labels[0]?.textContent.trim() || field.ariaLabel
+            || field.placeholder;
+        return `- "${name}" is set to "${field.value}"`;
+    })
+"""
 _SWIPE_DISTANCE = 150
 
 
@@ -111,7 +121,7 @@ class Browser:
         path = urlsplit(self.page.url).path
         snapshot = await self.page.locator("body").aria_snapshot()
         lines = [line for line in snapshot.splitlines() if line.strip() != "- img"]
-        return "\n".join([path, *lines])
+        return "\n".join([path, *lines, *await self.page.evaluate(_PICKED_VALUES)])
 
     async def screenshot(self, path: Path) -> None:
         await self.page.screenshot(path=path)

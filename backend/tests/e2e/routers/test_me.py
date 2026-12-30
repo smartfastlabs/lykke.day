@@ -1,5 +1,6 @@
 """E2E tests for the /me endpoints."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -14,7 +15,7 @@ from lykke.infrastructure.repositories import (
 
 
 @pytest.mark.asyncio
-async def test_update_today_high_level_plan_persists(authenticated_client):
+async def test_update_day_basics_persists(authenticated_client):
     client = await authenticated_client()
 
     # Create today's day so reschedule can run
@@ -39,7 +40,11 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     }
     response = client.patch(
         f"/days/{day_id}",
-        json={"high_level_plan": payload},
+        json={
+            "high_level_plan": payload,
+            "starts_at": "2026-03-10T10:00:00Z",
+            "ends_at": "2026-03-11T06:00:00Z",
+        },
     )
 
     assert response.status_code == 200
@@ -56,6 +61,8 @@ async def test_update_today_high_level_plan_persists(authenticated_client):
     assert updated_day.high_level_plan.text == payload["text"]
     assert updated_day.high_level_plan.intentions == payload["intentions"]
     assert updated_day.status.value == "STARTED"
+    assert updated_day.starts_at == datetime(2026, 3, 10, 10, tzinfo=UTC)
+    assert updated_day.ends_at == datetime(2026, 3, 11, 6, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

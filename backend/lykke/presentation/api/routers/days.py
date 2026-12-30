@@ -32,7 +32,7 @@ from lykke.application.queries import (
 )
 from lykke.application.queries.auth import GetDeviceHandler
 from lykke.core.exceptions import NotFoundError
-from lykke.core.utils.dates import DayClock
+from lykke.core.utils.dates import DayClock, ensure_utc
 from lykke.core.utils.domain_event_serialization import (
     deserialize_domain_event,
     serialize_domain_event,
@@ -135,6 +135,8 @@ async def update_day(
     update_object = DayUpdateObject(
         status=update_data.status,
         scheduled_at=update_data.scheduled_at,
+        starts_at=ensure_utc(update_data.starts_at),
+        ends_at=ensure_utc(update_data.ends_at),
         tags=update_data.tags,
         template_id=update_data.template_id,
         high_level_plan=(

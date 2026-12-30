@@ -2443,6 +2443,10 @@ export interface components {
             status?: components["schemas"]["DayStatus"] | null;
             /** Scheduled At */
             scheduled_at?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /** Tags */
             tags?: components["schemas"]["DayTag"][] | null;
             /** Template Id */

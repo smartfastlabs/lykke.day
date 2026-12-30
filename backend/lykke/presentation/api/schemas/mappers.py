@@ -1,7 +1,7 @@
 """Mapper functions to convert domain entities to API schemas."""
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 
 from lykke.core.utils.dates import DayClock
 from lykke.core.utils.serialization import dataclass_to_json_dict
@@ -230,7 +230,10 @@ def map_day_to_schema(
     """Convert Day entity to Day schema."""
     template_schema = map_day_template_to_schema(day.template) if day.template else None
 
-    alarm_schemas = [map_alarm_to_schema(alarm) for alarm in day.alarms]
+    alarms = sorted(
+        day.alarms, key=lambda alarm: alarm.datetime or datetime.max.replace(tzinfo=UTC)
+    )
+    alarm_schemas = [map_alarm_to_schema(alarm) for alarm in alarms]
 
     return DaySchema(
         id=day.id,

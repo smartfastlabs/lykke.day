@@ -43,6 +43,7 @@ export const TomorrowPreviewPage: Component = () => {
       alarm_type: alarm.type,
       url: alarm.url,
     });
+    refetchAll();
   };
 
   return (

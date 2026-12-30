@@ -64,23 +64,22 @@ export const TomorrowRoutinesView: Component = () => {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <For each={routineDefinitions() ?? []}>
                 {(routineDefinition) => {
-                  const isAdded = routineDefinitionIdsForTomorrow().has(
-                    routineDefinition.id!,
-                  );
-                  const isAdding = addingId() === routineDefinition.id;
+                  const isAdded = () =>
+                    routineDefinitionIdsForTomorrow().has(routineDefinition.id!);
+                  const isAdding = () => addingId() === routineDefinition.id;
                   return (
                     <button
                       type="button"
                       class="flex items-center justify-between rounded-md border border-neutral-200 px-3 py-2 text-left hover:border-neutral-300 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed"
                       onClick={() => handleAddRoutine(routineDefinition.id)}
-                      disabled={isAdded || isAdding}
+                      disabled={isAdded() || isAdding()}
                       aria-label={`Add ${routineDefinition.name}`}
                     >
                       <span class="text-sm text-neutral-800">
                         {routineDefinition.name}
                       </span>
                       <span class="text-xs text-neutral-500">
-                        {isAdded ? "Added" : isAdding ? "Adding..." : "Add"}
+                        {isAdded() ? "Added" : isAdding() ? "Adding..." : "Add"}
                       </span>
                     </button>
                   );
