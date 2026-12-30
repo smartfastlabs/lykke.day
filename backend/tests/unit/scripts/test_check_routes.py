@@ -29,7 +29,7 @@ async def get_note(
 @router.post("/", response_model=NoteSchema, status_code=status.HTTP_201_CREATED)
 async def create_note(
     data: NoteCreateSchema,
-    settings: Annotated[Settings, Depends(get_current_settings)],
+    user_settings: Annotated[UserSettings, Depends(get_current_user_settings)],
     handler: Annotated[
         CreateNoteHandler, Depends(create_command_handler(CreateNoteHandler))
     ],
@@ -98,12 +98,12 @@ def test_accepts_routes_that_follow_the_patterns(file):
             "Depends(create_command_handler(CreateNoteHandler))",
         ),
         (
-            "settings: Annotated[Settings, Depends(get_current_settings)]",
-            "*, settings: Settings = Depends(get_current_settings)",
-            "Write settings as Annotated",
+            "user_settings: Annotated[UserSettings, Depends(get_current_user_settings)]",
+            "*, user_settings: UserSettings = Depends(get_current_user_settings)",
+            "Write user_settings as Annotated",
         ),
         (
-            "settings: Annotated[Settings, Depends(get_current_settings)]",
+            "user_settings: Annotated[UserSettings, Depends(get_current_user_settings)]",
             "repo: Annotated[NoteRepositoryReadOnlyProtocol, Depends(get_note_repo)]",
             "Routes don't read or write data themselves",
         ),

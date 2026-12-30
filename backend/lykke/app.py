@@ -16,7 +16,7 @@ from lykke.core.observability import init_sentry_fastapi
 from lykke.infrastructure.gateways import (
     CredentialsFile,
     InMemoryPubSubGateway,
-    SettingsFile,
+    UserSettingsFile,
 )
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
@@ -46,9 +46,9 @@ logger.add(
 async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     """Share what everything in this process uses, and run the background work."""
     with only_instance():
-        settings_file = SettingsFile()
+        user_settings_file = UserSettingsFile()
         # Say so right away if somebody made a mistake in one of these.
-        settings_file.get()
+        user_settings_file.get()
         CredentialsFile().get()
 
         pubsub_gateway = InMemoryPubSubGateway()
@@ -61,7 +61,7 @@ async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
             uow_factory=SqlAlchemyUnitOfWorkFactory(
                 pubsub_gateway=pubsub_gateway, background=background
             ),
-            settings_store=settings_file,
+            user_settings_store=user_settings_file,
             handler_factory=build_domain_event_handler,
         )
 

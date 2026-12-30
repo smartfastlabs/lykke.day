@@ -16,7 +16,7 @@ from lykke.application.gateways.llm_gateway_factory_protocol import (
 from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.application.gateways.settings_store_protocol import (
     CredentialsStoreProtocol,
-    SettingsStoreProtocol,
+    UserSettingsStoreProtocol,
 )
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.application.queries.base import BaseQueryHandler
@@ -25,7 +25,7 @@ from lykke.infrastructure.gateways import (
     GoogleCalendarGateway,
     GoogleSignInGateway,
     InMemoryLockGateway,
-    SettingsFile,
+    UserSettingsFile,
     WebPushGateway,
 )
 
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
         ReadOnlyRepositoryFactory,
         UnitOfWorkFactory,
     )
-    from lykke.domain.value_objects import Settings
+    from lykke.domain.value_objects import UserSettings
 
 QueryHandlerT = TypeVar("QueryHandlerT", bound=BaseQueryHandler)
 CommandHandlerT = TypeVar("CommandHandlerT", bound=BaseCommandHandler)
@@ -59,7 +59,7 @@ def _default_llm_gateway_factory() -> LLMGatewayFactoryProtocol:
 
 def build_domain_event_handler(
     handler_class: type[DomainEventHandler],
-    settings: Settings,
+    user_settings: UserSettings,
     repository_factory: ReadOnlyRepositoryFactory,
     uow_factory: UnitOfWorkFactory | None,
 ) -> DomainEventHandler:
@@ -67,13 +67,13 @@ def build_domain_event_handler(
     command_factory = None
     if uow_factory is not None:
         command_factory = CommandHandlerFactory(
-            settings=settings,
+            user_settings=user_settings,
             ro_repo_factory=repository_factory,
             uow_factory=uow_factory,
         )
 
     return handler_class(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=repository_factory,
         uow_factory=uow_factory,
         command_factory=command_factory,
@@ -87,12 +87,12 @@ class QueryHandlerFactory:
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         ro_repo_factory: ReadOnlyRepositoryFactory,
         ro_repos: ReadOnlyRepositories | None = None,
         gateway_factory: GatewayFactoryProtocol | None = None,
     ) -> None:
-        self.settings = settings
+        self.user_settings = user_settings
         self._ro_repo_factory = ro_repo_factory
         self._ro_repos = ro_repos or ro_repo_factory.create()
         self._gateway_factory = gateway_factory
@@ -118,7 +118,7 @@ class QueryHandlerFactory:
     def create(self, handler_class: type[object]) -> object:
         handler_type = cast("type[BaseQueryHandler]", handler_class)
         return handler_type(
-            settings=self.settings,
+            user_settings=self.user_settings,
             command_factory=self,
             gateway_factory=self._gateway_factory,
             repository_factory=self._ro_repo_factory,
@@ -134,7 +134,7 @@ class CommandHandlerFactory:
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         ro_repo_factory: ReadOnlyRepositoryFactory,
         uow_factory: UnitOfWorkFactory,
         ro_repos: ReadOnlyRepositories | None = None,
@@ -147,12 +147,12 @@ class CommandHandlerFactory:
             Callable[[], LLMGatewayFactoryProtocol] | None
         ) = None,
     ) -> None:
-        self.settings = settings
+        self.user_settings = user_settings
         self._ro_repo_factory = ro_repo_factory
         self.uow_factory = uow_factory
         self._ro_repos = ro_repos or ro_repo_factory.create()
         self.query_factory = query_factory or QueryHandlerFactory(
-            settings=settings,
+            user_settings=user_settings,
             ro_repo_factory=ro_repo_factory,
             ro_repos=self._ro_repos,
             gateway_factory=self,
@@ -187,7 +187,7 @@ class CommandHandlerFactory:
     ) -> CommandHandlerFactory:
         """Create a factory whose handlers have the current settings."""
         return cls(
-            settings=SettingsFile().get(),
+            user_settings=UserSettingsFile().get(),
             ro_repo_factory=ro_repo_factory,
             uow_factory=uow_factory,
         )
@@ -222,7 +222,7 @@ class CommandHandlerFactory:
             return gateway_provider()
         handler_type = cast("type[BaseCommandHandler]", handler_class)
         return handler_type(
-            settings=self.settings,
+            user_settings=self.user_settings,
             uow_factory=self.uow_factory,
             command_factory=self,
             gateway_factory=self,
@@ -241,7 +241,7 @@ class CommandHandlerFactory:
             GoogleCalendarGatewayProtocol: lambda: self.google_gateway,
             GoogleSignInGatewayProtocol: GoogleSignInGateway,
             LockGatewayProtocol: InMemoryLockGateway,
-            SettingsStoreProtocol: SettingsFile,
+            UserSettingsStoreProtocol: UserSettingsFile,
             CredentialsStoreProtocol: CredentialsFile,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,

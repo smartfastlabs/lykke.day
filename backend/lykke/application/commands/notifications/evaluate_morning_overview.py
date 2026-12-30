@@ -76,7 +76,7 @@ class MorningOverviewHandler(
             logger.debug("Smart notifications are disabled")
             return
 
-        if not self.settings.llm_provider:
+        if not self.user_settings.llm_provider:
             logger.debug(f"No LLM provider configured, skipping")
             return
 
@@ -86,10 +86,10 @@ class MorningOverviewHandler(
         await self.run_llm()
 
     async def _is_time(self, since: datetime) -> bool:
-        overview_time = self.settings.morning_overview_time
+        overview_time = self.user_settings.morning_overview_time
         if overview_time is None:
             return False
-        day_clock = self.settings.day_clock
+        day_clock = self.user_settings.day_clock
         now = day_clock.now()
         today = day_clock.today()
         due_at = day_clock.at(today, overview_time)
@@ -201,7 +201,7 @@ class MorningOverviewHandler(
                     )
                     async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
-                            date=self.settings.day_clock.today(),
+                            date=self.user_settings.day_clock.today(),
                             push_subscription_ids=[],
                             content=content_str,
                             status="skipped",

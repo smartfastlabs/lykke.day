@@ -9,7 +9,7 @@ from loguru import logger
 # Import signal here to avoid circular imports
 from lykke.application.base_handler import BaseHandler
 from lykke.application.events.signals import domain_event_signal
-from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
+from lykke.application.gateways.settings_store_protocol import UserSettingsStoreProtocol
 from lykke.application.handler_factory_protocols import (
     CommandHandlerFactoryProtocol,
     GatewayFactoryProtocol,
@@ -17,7 +17,7 @@ from lykke.application.handler_factory_protocols import (
 )
 from lykke.application.unit_of_work import UnitOfWorkFactory
 from lykke.domain.events.base import DomainEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 
 
 class DomainEventHandler(ABC, BaseHandler):
@@ -38,7 +38,7 @@ class DomainEventHandler(ABC, BaseHandler):
             preview_day_handler: PreviewDayHandler
 
             async def handle(self, event: DomainEvent) -> None:
-                # The settings are always available as self.settings
+                # The settings are always available as self.user_settings
                 # Access repositories and handlers directly (same pattern as BaseCommandHandler)
                 tasks = await self.task_ro_repo.search(...)
                 preview = await self.preview_day_handler.preview_day(...)
@@ -58,12 +58,12 @@ class DomainEventHandler(ABC, BaseHandler):
     # Factory references for creating handler instances (class variables)
     _class_ro_repo_factory: ClassVar[ReadOnlyRepositoryFactoryProtocol | None] = None
     _class_uow_factory: ClassVar[UnitOfWorkFactory | None] = None
-    _class_settings_store: ClassVar[SettingsStoreProtocol | None] = None
+    _class_user_settings_store: ClassVar[UserSettingsStoreProtocol | None] = None
     _class_handler_factory: ClassVar[
         Callable[
             [
                 type["DomainEventHandler"],
-                Settings,
+                UserSettings,
                 ReadOnlyRepositoryFactoryProtocol,
                 UnitOfWorkFactory | None,
             ],
@@ -82,7 +82,7 @@ class DomainEventHandler(ABC, BaseHandler):
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         repository_factory: ReadOnlyRepositoryFactoryProtocol,
         uow_factory: UnitOfWorkFactory | None = None,
         command_factory: CommandHandlerFactoryProtocol | None = None,
@@ -90,7 +90,7 @@ class DomainEventHandler(ABC, BaseHandler):
     ) -> None:
         """Initialize the event handler with explicit dependencies."""
         super().__init__(
-            settings,
+            user_settings,
             command_factory=command_factory,
             gateway_factory=gateway_factory,
             uow_factory=uow_factory,
@@ -123,22 +123,22 @@ class DomainEventHandler(ABC, BaseHandler):
         ]
         if not handler_classes:
             return
-        if cls._class_ro_repo_factory is None or cls._class_settings_store is None:
+        if cls._class_ro_repo_factory is None or cls._class_user_settings_store is None:
             logger.warning("No repositories or settings; cannot handle events")
             return
-        settings = cls._class_settings_store.get()
+        user_settings = cls._class_user_settings_store.get()
 
         for handler_class in handler_classes:
             if cls._class_handler_factory is not None:
                 handler = cls._class_handler_factory(
                     handler_class,
-                    settings,
+                    user_settings,
                     cls._class_ro_repo_factory,
                     cls._class_uow_factory,
                 )
             else:
                 handler = handler_class(
-                    settings=settings,
+                    user_settings=user_settings,
                     repository_factory=cls._class_ro_repo_factory,
                     uow_factory=cls._class_uow_factory,
                 )
@@ -149,11 +149,11 @@ class DomainEventHandler(ABC, BaseHandler):
         cls,
         ro_repo_factory: ReadOnlyRepositoryFactoryProtocol | None = None,
         uow_factory: UnitOfWorkFactory | None = None,
-        settings_store: SettingsStoreProtocol | None = None,
+        user_settings_store: UserSettingsStoreProtocol | None = None,
         handler_factory: Callable[
             [
                 type["DomainEventHandler"],
-                Settings,
+                UserSettings,
                 ReadOnlyRepositoryFactoryProtocol,
                 UnitOfWorkFactory | None,
             ],
@@ -172,12 +172,12 @@ class DomainEventHandler(ABC, BaseHandler):
                 Required if any handler needs to inject repositories or handlers.
             uow_factory: Factory for creating UnitOfWork instances.
                 Required if any handler needs to inject command handlers.
-            settings_store: Where each handler's settings come from.
+            user_settings_store: Where each handler's settings come from.
         """
         # Store factories as class variables for use when creating handler instances
         cls._class_ro_repo_factory = ro_repo_factory
         cls._class_uow_factory = uow_factory
-        cls._class_settings_store = settings_store
+        cls._class_user_settings_store = user_settings_store
         cls._class_handler_factory = handler_factory
 
         # Connect the dispatcher to all event types handled by any registered handler

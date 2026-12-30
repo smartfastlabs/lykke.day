@@ -9,7 +9,7 @@ from lykke.application.queries.preview_day import PreviewDayHandler, PreviewDayQ
 from lykke.application.queries.preview_tasks import PreviewTasksHandler
 from lykke.core.exceptions import NotFoundError
 from lykke.domain.entities import DayEntity, DayTemplateEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
     create_day_repo_double,
@@ -39,7 +39,7 @@ async def test_preview_day_uses_provided_template():
         time_blocks=[],
     )
 
-    settings = Settings(name="Test", template_defaults=["default"] * 7)
+    user_settings = UserSettings(name="Test", template_defaults=["default"] * 7)
 
     # Setup repositories
     day_repo = create_day_repo_double()
@@ -67,11 +67,11 @@ async def test_preview_day_uses_provided_template():
         task_definition_repo=task_definition_repo,
     )
     handler = PreviewDayHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.preview_tasks_handler = PreviewTasksHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 
@@ -98,7 +98,7 @@ async def test_preview_day_falls_back_to_user_default_template():
         time_blocks=[],
     )
 
-    settings = Settings(name="Test", template_defaults=["default"] * 7)
+    user_settings = UserSettings(name="Test", template_defaults=["default"] * 7)
 
     # Setup repositories - no existing day
     day_repo = create_day_repo_double()
@@ -126,11 +126,11 @@ async def test_preview_day_falls_back_to_user_default_template():
         task_definition_repo=task_definition_repo,
     )
     handler = PreviewDayHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.preview_tasks_handler = PreviewTasksHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 
@@ -154,7 +154,7 @@ async def test_preview_day_uses_existing_day_template_if_available():
 
     existing_day = DayEntity.create_for_date(task_date, template)
 
-    settings = Settings(name="Test", template_defaults=["default"] * 7)
+    user_settings = UserSettings(name="Test", template_defaults=["default"] * 7)
 
     # Setup repositories with existing day
     day_repo = create_day_repo_double()
@@ -182,11 +182,11 @@ async def test_preview_day_uses_existing_day_template_if_available():
         task_definition_repo=task_definition_repo,
     )
     handler = PreviewDayHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.preview_tasks_handler = PreviewTasksHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 
@@ -209,7 +209,7 @@ async def test_preview_day_returns_calendar_entries():
         time_blocks=[],
     )
 
-    settings = Settings(name="Test", template_defaults=["default"] * 7)
+    user_settings = UserSettings(name="Test", template_defaults=["default"] * 7)
 
     # Create mock calendar entries
     mock_entries = [{"name": "Meeting 1"}, {"name": "Meeting 2"}]
@@ -240,11 +240,11 @@ async def test_preview_day_returns_calendar_entries():
         task_definition_repo=task_definition_repo,
     )
     handler = PreviewDayHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.preview_tasks_handler = PreviewTasksHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
 

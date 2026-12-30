@@ -60,7 +60,7 @@ class CreateCalendarEntryHandler(
             starts_at=starts_at,
             ends_at=ends_at,
             category=command.category,
-            day_clock=self.settings.day_clock,
+            day_clock=self.user_settings.day_clock,
         )
         entry.create()
 

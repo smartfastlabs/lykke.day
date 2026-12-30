@@ -205,18 +205,18 @@ class Harness:
     async def use(self, device: str) -> str:
         """Switch to a device. The others stay open, as if nobody is looking at them."""
         if device not in self.devices:
-            settings = DEVICES[device]
+            user_settings = DEVICES[device]
             browser = await Browser.launch(
                 f"http://127.0.0.1:{self.port}",
                 push_url=f"{self.push_url}?device={device}",
-                viewport=settings.viewport,
+                viewport=user_settings.viewport,
                 timezone=self.flow.timezone,
                 now=self.now(),
             )
-            if settings.is_signed_in:
+            if user_settings.is_signed_in:
                 await browser.sign_in(COOKIE_NAME, self._token)
             self.devices[device] = browser
-            await browser.open(settings.path)
+            await browser.open(user_settings.path)
         self.browser = self.devices[device]
         await self.settle()
         return await self.look()

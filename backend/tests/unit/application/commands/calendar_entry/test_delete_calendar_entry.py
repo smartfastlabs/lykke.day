@@ -12,7 +12,7 @@ from lykke.application.commands.calendar_entry import (
 )
 from lykke.domain.entities import CalendarEntryEntity
 from lykke.domain.events.base import EntityDeletedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from lykke.domain.value_objects.task import TaskFrequency
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
@@ -48,7 +48,7 @@ async def test_delete_calendar_entry_marks_entry_deleted() -> None:
 
     uow = create_uow_double(calendar_entry_repo=calendar_entry_repo)
     handler = DeleteCalendarEntryHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
     )

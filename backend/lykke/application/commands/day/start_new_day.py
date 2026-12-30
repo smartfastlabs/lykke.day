@@ -30,7 +30,7 @@ class StartNewDayHandler(BaseCommandHandler[StartNewDayCommand, None]):
 
     async def handle(self, command: StartNewDayCommand) -> None:
         """Begin today. Doing it again changes nothing."""
-        today = self.settings.day_clock.today()
+        today = self.user_settings.day_clock.today()
         context = await self.schedule_day_handler.handle(ScheduleDayCommand(date=today))
         async with self.new_uow() as uow:
             await self._take_over_what_was_snoozed(uow, context.day)
@@ -41,7 +41,7 @@ class StartNewDayHandler(BaseCommandHandler[StartNewDayCommand, None]):
         self, uow: UnitOfWorkProtocol, today: DayEntity
     ) -> None:
         """Bring along what was snoozed until some time today."""
-        starts_at, _ = self.settings.day_clock.bounds(today.date)
+        starts_at, _ = self.user_settings.day_clock.bounds(today.date)
         yesterday = today.date - timedelta(days=1)
         try:
             previous = await self.day_ro_repo.get(DayEntity.id_from_date(yesterday))

@@ -92,7 +92,7 @@ class LLMHandlerMixin(ABC):
 
     name: str
     template_usecase: str
-    settings: value_objects.Settings
+    user_settings: value_objects.UserSettings
     usecase_config_ro_repo: UseCaseConfigRepositoryReadOnlyProtocol
     llm_gateway_factory: LLMGatewayFactoryProtocol
     _llm_snapshot_context: LLMRunSnapshotContext | None = None
@@ -119,13 +119,13 @@ class LLMHandlerMixin(ABC):
 
     async def run_llm(self) -> LLMRunResult | None:
         """Run the LLM flow for this handler."""
-        if not self.settings.llm_provider:
+        if not self.user_settings.llm_provider:
             logger.debug(f"No LLM provider configured, skipping")
             return None
 
-        llm_provider = self.settings.llm_provider
-        current_time = self.settings.day_clock.now()
-        current_date = self.settings.day_clock.today()
+        llm_provider = self.user_settings.llm_provider
+        current_time = self.user_settings.day_clock.now()
+        current_date = self.user_settings.day_clock.today()
 
         try:
             prompt_input = await self.build_prompt_input(current_date)
@@ -151,14 +151,14 @@ class LLMHandlerMixin(ABC):
 
         system_prompt = await render_system_prompt(
             usecase=self.template_usecase,
-            settings=self.settings,
+            user_settings=self.user_settings,
             usecase_config_ro_repo=self.usecase_config_ro_repo,
         )
         context_prompt = render_context_prompt(
             usecase=self.template_usecase,
             prompt_context=prompt_input.prompt_context,
             current_time=current_time,
-            day_clock=self.settings.day_clock,
+            day_clock=self.user_settings.day_clock,
             extra_template_vars=extra_template_vars,
         )
         ask_prompt = render_ask_prompt(
@@ -237,13 +237,13 @@ class LLMHandlerMixin(ABC):
         self, assessment_model: type[BaseModel]
     ) -> LLMAssessmentResult | None:
         """Run the LLM flow for an assessment payload."""
-        if not self.settings.llm_provider:
+        if not self.user_settings.llm_provider:
             logger.debug(f"No LLM provider configured, skipping")
             return None
 
-        llm_provider = self.settings.llm_provider
-        current_time = self.settings.day_clock.now()
-        current_date = self.settings.day_clock.today()
+        llm_provider = self.user_settings.llm_provider
+        current_time = self.user_settings.day_clock.now()
+        current_date = self.user_settings.day_clock.today()
 
         try:
             prompt_input = await self.build_prompt_input(current_date)
@@ -257,14 +257,14 @@ class LLMHandlerMixin(ABC):
         extra_template_vars = dict(prompt_input.extra_template_vars or {})
         system_prompt = await render_system_prompt(
             usecase=self.template_usecase,
-            settings=self.settings,
+            user_settings=self.user_settings,
             usecase_config_ro_repo=self.usecase_config_ro_repo,
         )
         context_prompt = render_context_prompt(
             usecase=self.template_usecase,
             prompt_context=prompt_input.prompt_context,
             current_time=current_time,
-            day_clock=self.settings.day_clock,
+            day_clock=self.user_settings.day_clock,
             extra_template_vars=extra_template_vars,
         )
         ask_prompt = render_ask_prompt(

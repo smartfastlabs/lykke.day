@@ -65,7 +65,7 @@ from lykke.infrastructure.database.tables import brain_dumps_tbl
 from lykke.infrastructure.gateways import (
     CredentialsFile,
     InMemoryPubSubGateway,
-    SettingsFile,
+    UserSettingsFile,
 )
 from lykke.infrastructure.repositories import (
     BrainDumpRepository,
@@ -119,7 +119,7 @@ class World:
         CredentialsFile().save(
             value_objects.Credentials(hashed_password=hash_password(PASSWORD))
         )
-        world.settings(timezone=str(starts_at.tzinfo))
+        world.user_settings(timezone=str(starts_at.tzinfo))
         return world
 
     def _handlers(self) -> CommandHandlerFactory:
@@ -136,7 +136,7 @@ class World:
 
     @property
     def day_clock(self) -> DayClock:
-        return self.settings().day_clock
+        return self.user_settings().day_clock
 
     def date(self, day: int = 0) -> date:
         return self.day_clock.date_of(self.starts_at) + timedelta(days=day)
@@ -240,10 +240,10 @@ class World:
         )
 
     @staticmethod
-    def settings(**changes: Any) -> value_objects.Settings:
+    def user_settings(**changes: Any) -> value_objects.UserSettings:
         """Change settings, and return all of them."""
-        store = SettingsFile()
-        update = value_objects.SettingsUpdate.from_dict(changes)
+        store = UserSettingsFile()
+        update = value_objects.UserSettingsUpdate.from_dict(changes)
         store.save(update.merge(store.get()))
         return store.get()
 

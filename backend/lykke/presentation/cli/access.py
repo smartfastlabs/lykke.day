@@ -33,7 +33,9 @@ def set_up(args: argparse.Namespace) -> None:
                 "Lykke is already set up. Use `make reset-password` for a new password."
             )
         handlers = get_setup_handlers()
-        name = args.name or ask("What should Lykke call you?", handlers.settings.name)
+        name = args.name or ask(
+            "What should Lykke call you?", handlers.user_settings.name
+        )
         return await handlers.create(SetUpHandler).handle(
             SetUpCommand(name=name or None)
         )

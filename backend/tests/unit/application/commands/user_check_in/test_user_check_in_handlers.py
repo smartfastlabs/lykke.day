@@ -18,7 +18,7 @@ from lykke.application.commands.user_check_in.run_user_status_use_case import (
 from lykke.application.llm.mixin import LLMAssessmentResult
 from lykke.domain import value_objects
 from lykke.domain.entities import UserCheckInEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_uow_double,
@@ -55,10 +55,10 @@ async def test_status_handlers_persist_normalized_llm_checkins(
     expected_limit: int,
 ) -> None:
     """User status use case persists normalized LLM check-ins."""
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     uow = create_uow_double()
     handler = handler_cls(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -102,9 +102,9 @@ async def test_status_handlers_persist_normalized_llm_checkins(
 @pytest.mark.asyncio
 async def test_user_status_use_case_build_prompt_input_uses_recent_checkins() -> None:
     """Prompt input includes recent check-ins using configured query window."""
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = UserStatusUseCaseHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -148,7 +148,7 @@ async def test_user_status_use_case_build_prompt_input_uses_recent_checkins() ->
                 "value": signal.goal.value,
             },
         }
-        for signal in settings.status_signals
+        for signal in user_settings.status_signals
     ]
     assert prompt_input.extra_template_vars == {
         "recent_check_ins": recent_checkins,
@@ -159,10 +159,10 @@ async def test_user_status_use_case_build_prompt_input_uses_recent_checkins() ->
 @pytest.mark.asyncio
 async def test_user_status_use_case_preview_normalizes_generated_checkin() -> None:
     """Preview returns normalized text/scores without persistence."""
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     uow = create_uow_double()
     handler = UserStatusUseCaseHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -195,10 +195,10 @@ async def test_user_status_use_case_preview_normalizes_generated_checkin() -> No
 @pytest.mark.asyncio
 async def test_create_user_check_in_persists_user_source_and_default_scores() -> None:
     """CreateUserCheckInHandler defaults scores and persists as user-authored."""
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     uow = create_uow_double()
     handler = CreateUserCheckInHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )

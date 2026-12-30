@@ -17,7 +17,7 @@ from lykke.domain.entities import (
     DayTemplateEntity,
     MessageEntity,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import create_repo_double
 
 
@@ -59,7 +59,7 @@ def test_render_context_prompt_serializes_llm_prompt_context() -> None:
 @pytest.mark.asyncio
 async def test_render_system_prompt_uses_base_personality_slug() -> None:
     """Ensure system prompt includes base personality template."""
-    settings = Settings(
+    user_settings = UserSettings(
         name="Test", template_defaults=["default"] * 7, base_personality_slug="direct"
     )
 
@@ -68,7 +68,7 @@ async def test_render_system_prompt_uses_base_personality_slug() -> None:
 
     result = await render_system_prompt(
         usecase="notification",
-        settings=settings,
+        user_settings=user_settings,
         usecase_config_ro_repo=usecase_config_repo,
     )
 
@@ -80,11 +80,11 @@ async def test_render_system_prompt_uses_base_personality_slug() -> None:
 
 def test_render_general_system_prompt_excludes_usecase_specific_instructions() -> None:
     """General prompt preview should not include smart notification directives."""
-    settings = Settings(
+    user_settings = UserSettings(
         name="Test", template_defaults=["default"] * 7, base_personality_slug="direct"
     )
 
-    result = render_general_system_prompt(settings=settings)
+    result = render_general_system_prompt(user_settings=user_settings)
 
     assert "direct, no-nonsense tone" in result
     assert "smart notification" not in result.lower()

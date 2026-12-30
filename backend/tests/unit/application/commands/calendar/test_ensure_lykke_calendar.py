@@ -11,7 +11,7 @@ from lykke.application.commands.calendar import (
 from lykke.domain import value_objects
 from lykke.domain.entities import CalendarEntity
 from lykke.domain.events.base import EntityCreatedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_calendar_repo_double,
     create_read_only_repos_double,
@@ -46,7 +46,7 @@ async def test_ensure_lykke_calendar_returns_existing_calendar() -> None:
 
     uow = create_uow_double(calendar_repo=calendar_repo)
     handler = EnsureLykkeCalendarHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -69,7 +69,7 @@ async def test_ensure_lykke_calendar_creates_calendar_when_missing() -> None:
 
     uow = create_uow_double(calendar_repo=calendar_repo)
     handler = EnsureLykkeCalendarHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(ro_repos),
     )

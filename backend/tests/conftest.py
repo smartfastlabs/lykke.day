@@ -9,7 +9,7 @@ from freezegun import freeze_time
 
 from lykke.core.config import app_config
 from lykke.core.utils.dates import DayClock
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from lykke.infrastructure.database.migrations import migrate
 
 
@@ -34,9 +34,9 @@ def database(empty_database, tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def user_settings() -> Settings:
+def user_settings() -> UserSettings:
     """What handlers are told about the person using Lykke."""
-    return Settings(
+    return UserSettings(
         name="Test", template_defaults=["default"] * 5 + ["weekend", "weekend"]
     )
 

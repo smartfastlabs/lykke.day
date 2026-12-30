@@ -12,7 +12,7 @@ from lykke.application.commands.notifications.evaluate_smart_notification import
     SmartNotificationHandler,
 )
 from lykke.application.unit_of_work import ReadOnlyRepositoryFactory, UnitOfWorkFactory
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import create_read_only_repos_double, create_uow_double
 
 
@@ -21,7 +21,7 @@ async def test_smart_notification_handler_has_usecase_config_repo() -> None:
     """Regression test for AttributeError: missing usecase_config_ro_repo.
     """
 
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     ro_repos = create_read_only_repos_double()
     ro_factory = InstanceDouble(
         f"{ReadOnlyRepositoryFactory.__module__}.{ReadOnlyRepositoryFactory.__name__}"
@@ -35,7 +35,7 @@ async def test_smart_notification_handler_has_usecase_config_repo() -> None:
     allow(uow_factory).create.and_return(uow)
 
     handler = SmartNotificationHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=ro_factory,
     )

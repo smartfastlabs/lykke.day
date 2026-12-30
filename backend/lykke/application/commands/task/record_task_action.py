@@ -9,8 +9,8 @@ from lykke.application.repositories import (
     RoutineRepositoryReadOnlyProtocol,
     TaskRepositoryReadOnlyProtocol,
 )
-from lykke.domain import value_objects
 from lykke.application.unit_of_work import UnitOfWorkProtocol
+from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, TaskEntity
 from lykke.domain.services.timing_status import TimingStatusService
 
@@ -83,7 +83,7 @@ class RecordTaskActionHandler(BaseCommandHandler[RecordTaskActionCommand, TaskEn
         updated_tasks = [
             updated_task if task.id == updated_task.id else task for task in tasks
         ]
-        day_clock = self.settings.day_clock
+        day_clock = self.user_settings.day_clock
         now = day_clock.now()
         for routine in routines:
             routine.change_timing_status(

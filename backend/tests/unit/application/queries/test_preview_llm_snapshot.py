@@ -15,7 +15,7 @@ from lykke.application.queries.preview_llm_snapshot import (
 )
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, DayTemplateEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_repo_double,
@@ -90,7 +90,7 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """User status snapshot preview should use assessment payload generation."""
-    settings = Settings(name="Test", llm_provider=value_objects.LLMProvider.OPENAI, timezone='UTC', status_signals=[value_objects.StatusSignal(name='Anxiety', slug='anxiety', description='Stress level', goal=value_objects.StatusSignalGoal(text='Keep this low', value=30)), value_objects.StatusSignal(name='Energy', slug='energy', description='Current energy')])
+    user_settings = UserSettings(name="Test", llm_provider=value_objects.LLMProvider.OPENAI, timezone='UTC', status_signals=[value_objects.StatusSignal(name='Anxiety', slug='anxiety', description='Stress level', goal=value_objects.StatusSignalGoal(text='Keep this low', value=30)), value_objects.StatusSignal(name='Energy', slug='energy', description='Current energy')])
     prompt_context = _build_prompt_context()
 
     usecase_config_repo = create_repo_double(
@@ -108,7 +108,7 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
         user_check_in_repo=user_check_in_repo,
     )
     handler = PreviewLLMSnapshotHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(ro_repos),
     )
     handler.get_llm_prompt_context_handler = _PromptContextHandler(prompt_context)
@@ -140,10 +140,10 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
     async def _fake_render_system_prompt(
         *,
         usecase: str,
-        settings: Settings,
+        user_settings: UserSettings,
         usecase_config_ro_repo: object,
     ) -> str:
-        _ = (usecase, settings, usecase_config_ro_repo)
+        _ = (usecase, user_settings, usecase_config_ro_repo)
         return "system"
 
     monkeypatch.setattr(

@@ -15,7 +15,7 @@ from lykke.domain.entities import (
     TaskEntity,
     TimeBlockDefinitionEntity,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from lykke.domain.value_objects.time_block import TimeBlockCategory, TimeBlockType
 from tests.support.dobles import (
     create_calendar_entry_repo_double,
@@ -41,7 +41,7 @@ class _RepositoryFactory:
 
 
 def _make_settings():
-    return Settings(name="Test")
+    return UserSettings(name="Test")
 
 
 @pytest.mark.asyncio
@@ -118,7 +118,7 @@ async def test_schedule_day_creates_day_and_tasks():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -212,7 +212,7 @@ async def test_schedule_day_returns_existing_day_without_creating():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -286,7 +286,7 @@ async def test_schedule_day_deletes_existing_tasks():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -363,7 +363,7 @@ async def test_schedule_day_raises_error_if_no_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -432,7 +432,7 @@ async def test_schedule_day_uses_template_id_if_provided():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -535,7 +535,7 @@ async def test_schedule_day_copies_timeblocks_from_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -635,7 +635,7 @@ async def test_schedule_day_copies_high_level_plan_from_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -726,7 +726,7 @@ async def test_schedule_day_copies_alarms_from_template():
     allow(preview_handler).preview_day.and_return(day_context)
 
     handler = ScheduleDayHandler(
-        settings=_make_settings(),
+        user_settings=_make_settings(),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

@@ -63,7 +63,7 @@ async def test_a_message_creates_a_task_and_a_live_reply(authenticated_client, b
 
         # Run it here, with a scripted model.
         handler = CommandHandlerFactory(
-            settings=value_objects.Settings(llm_provider=value_objects.LLMProvider.ANTHROPIC),
+            user_settings=value_objects.UserSettings(llm_provider=value_objects.LLMProvider.ANTHROPIC),
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(
                 pubsub_gateway=client.app.state.pubsub_gateway

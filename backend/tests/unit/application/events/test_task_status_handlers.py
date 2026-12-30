@@ -9,7 +9,7 @@ import pytest
 
 from lykke.application.events.handlers.task_status_logger import TaskStatusLoggerHandler
 from lykke.domain.events.task_events import TaskCompletedEvent, TaskStatusChangedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import create_read_only_repos_double
 
 
@@ -23,9 +23,9 @@ class _RepositoryFactory:
 
 @pytest.mark.asyncio
 async def test_task_status_logger_handles_events() -> None:
-    settings = Settings(name="Test")
+    user_settings = UserSettings(name="Test")
     handler = TaskStatusLoggerHandler(
-        settings=settings,
+        user_settings=user_settings,
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
 

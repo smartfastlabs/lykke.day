@@ -15,7 +15,7 @@ from lykke.core.config import app_config
 from lykke.core.exceptions import InvalidFileError
 from lykke.core.utils.files import read_file, replace_file
 from lykke.core.utils.serialization import dataclass_to_json_dict
-from lykke.domain.value_objects import Credentials, Settings
+from lykke.domain.value_objects import Credentials, UserSettings
 
 _HEADER = (
     "# How Lykke works for you. Change it here or in the app.\n"
@@ -43,32 +43,35 @@ def _check(data: Any, known: set[str]) -> dict[str, Any]:
     return data
 
 
-class SettingsFile:
+class UserSettingsFile:
     """Keeps the settings in settings.yaml."""
 
     @property
     def _path(self) -> Path:
         return app_config.data_dir / "settings.yaml"
 
-    def get(self) -> Settings:
+    def get(self) -> UserSettings:
         """Get the settings, or the defaults if nothing was ever changed."""
         content = read_file(self._path)
         if content is None:
-            return Settings()
+            return UserSettings()
         try:
             data = yaml.load(content, _Loader)  # noqa: S506 - based on SafeLoader
-            data = _check(data or {}, {field.name for field in fields(Settings)})
-            settings = Settings.from_dict(data)
-            if data.get("morning_overview_time") and not settings.morning_overview_time:
+            data = _check(data or {}, {field.name for field in fields(UserSettings)})
+            user_settings = UserSettings.from_dict(data)
+            if (
+                data.get("morning_overview_time")
+                and not user_settings.morning_overview_time
+            ):
                 raise ValueError("morning_overview_time should look like 07:30")
         except (yaml.YAMLError, ValueError, TypeError, AttributeError) as error:
             raise InvalidFileError(f"Can't read {self._path}: {error}") from error
-        return settings
+        return user_settings
 
-    def save(self, settings: Settings) -> None:
+    def save(self, user_settings: UserSettings) -> None:
         """Replace the settings."""
         content = yaml.safe_dump(
-            dataclass_to_json_dict(settings), sort_keys=False, allow_unicode=True
+            dataclass_to_json_dict(user_settings), sort_keys=False, allow_unicode=True
         )
         replace_file(self._path, _HEADER + content)
 

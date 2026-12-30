@@ -89,7 +89,7 @@ class ProcessChatMessageHandler(
             return
 
         self._inbound_message = message
-        if not self.settings.llm_provider:
+        if not self.user_settings.llm_provider:
             await self._send_reply(NO_MODEL_REPLY)
             return
 
@@ -116,7 +116,7 @@ class ProcessChatMessageHandler(
             content=body,
             meta={"in_reply_to_message_id": str(self._inbound_message.id)},
             triggered_by=self.name,
-            date=self.settings.day_clock.today(),
+            date=self.user_settings.day_clock.today(),
         )
         reply.create()
         reply.add_event(

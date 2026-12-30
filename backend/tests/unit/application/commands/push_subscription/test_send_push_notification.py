@@ -14,7 +14,7 @@ from lykke.application.commands.push_subscription import (
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.domain import value_objects
 from lykke.domain.entities import PushSubscriptionEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_read_only_repos_double,
     create_uow_double,
@@ -54,7 +54,7 @@ def _build_subscription() -> PushSubscriptionEntity:
 @pytest.mark.asyncio
 async def test_send_push_notification_skips_without_subscriptions() -> None:
     handler = SendPushNotificationHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(create_web_push_gateway_double()),
@@ -77,7 +77,7 @@ async def test_send_push_notification_tracks_success() -> None:
     web_push_gateway.send_notification = send_notification
     subscription = _build_subscription()
     handler = SendPushNotificationHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -115,7 +115,7 @@ async def test_send_push_notification_tracks_partial_failures() -> None:
 
     web_push_gateway.send_notification = send_notification
     handler = SendPushNotificationHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -146,7 +146,7 @@ async def test_send_push_notification_tracks_all_failures() -> None:
     web_push_gateway.send_notification = send_notification
     subscription = _build_subscription()
     handler = SendPushNotificationHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -178,7 +178,7 @@ async def test_send_push_notification_deletes_invalid_subscriptions() -> None:
 
     web_push_gateway.send_notification = send_notification
     handler = SendPushNotificationHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),
@@ -216,7 +216,7 @@ async def test_send_push_notification_includes_click_target_url() -> None:
     web_push_gateway.send_notification = send_notification
     subscription = _build_subscription()
     handler = SendPushNotificationHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
         gateway_factory=_GatewayFactory(web_push_gateway),

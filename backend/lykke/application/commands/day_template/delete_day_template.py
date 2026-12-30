@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
+from lykke.application.gateways.settings_store_protocol import UserSettingsStoreProtocol
 from lykke.application.repositories import DayTemplateRepositoryReadOnlyProtocol
 from lykke.core.exceptions import BadRequestError
 
@@ -21,7 +21,7 @@ class DeleteDayTemplateHandler(BaseCommandHandler[DeleteDayTemplateCommand, None
     """Deletes a day template."""
 
     day_template_ro_repo: DayTemplateRepositoryReadOnlyProtocol
-    settings_store: SettingsStoreProtocol
+    user_settings_store: UserSettingsStoreProtocol
 
     async def handle(self, command: DeleteDayTemplateCommand) -> None:
         """Delete a day template.
@@ -37,7 +37,7 @@ class DeleteDayTemplateHandler(BaseCommandHandler[DeleteDayTemplateCommand, None
             day_template = await self.day_template_ro_repo.get(command.day_template_id)
             used_on = [
                 calendar.day_name[weekday]
-                for weekday, slug in enumerate(self.settings_store.get().template_defaults)
+                for weekday, slug in enumerate(self.user_settings_store.get().template_defaults)
                 if slug == day_template.slug
             ]
             if used_on:

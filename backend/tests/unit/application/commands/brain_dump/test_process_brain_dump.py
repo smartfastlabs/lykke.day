@@ -29,7 +29,7 @@ from lykke.domain.entities import (
     DayTemplateEntity,
 )
 from lykke.domain.events.day_events import BrainDumpTypeChangedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_brain_dump_repo_double,
     create_day_repo_double,
@@ -181,7 +181,7 @@ async def test_process_brain_dump_add_task_creates_adhoc_task() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -253,7 +253,7 @@ async def test_process_brain_dump_update_task_records_action() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -323,7 +323,7 @@ async def test_process_brain_dump_update_reminder_records_task_action() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),
@@ -392,7 +392,7 @@ async def test_process_brain_dump_marks_item_as_command_on_tool_call() -> None:
         query_factory=_QueryFactory(handler=object()),
     )
     handler = ProcessBrainDumpHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         command_factory=command_factory,
         uow_factory=create_uow_factory_double(uow),
         gateway_factory=_GatewayFactory(llm_gateway_factory=_LLMGatewayFactory()),

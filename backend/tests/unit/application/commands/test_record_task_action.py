@@ -17,7 +17,7 @@ from lykke.domain.events.task_events import (
     TaskActionRecordedEvent,
     TaskStateUpdatedEvent,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_day_repo_double,
     create_day_template_repo_double,
@@ -84,7 +84,7 @@ async def test_record_task_action_adds_task_and_day_to_uow():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -161,7 +161,7 @@ async def test_record_task_action_raises_domain_events():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -233,7 +233,7 @@ async def test_record_task_action_raises_if_day_missing():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -293,7 +293,7 @@ async def test_record_task_action_punt_updates_status():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

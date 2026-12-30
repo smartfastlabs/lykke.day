@@ -65,10 +65,10 @@ from .settings import (
     CalendarEntryNotificationRule,
     CalendarEntryNotificationSettings,
     Credentials,
-    Settings,
-    SettingsUpdate,
     StatusSignal,
     StatusSignalGoal,
+    UserSettings,
+    UserSettingsUpdate,
 )
 from .sync import CalendarSyncError
 from .task import (
@@ -204,6 +204,6 @@ __all__ = [
     "UserCheckInQuery",
     "UserCheckInSource",
     "Credentials",
-    "Settings",
-    "SettingsUpdate",
+    "UserSettings",
+    "UserSettingsUpdate",
 ]

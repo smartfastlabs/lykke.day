@@ -15,7 +15,7 @@ from lykke.application.commands.calendar import (
 )
 from lykke.core.exceptions import ConflictError
 from lykke.domain.entities import AuthTokenEntity, CalendarEntity
-from lykke.domain.value_objects import CalendarSyncError, Settings
+from lykke.domain.value_objects import CalendarSyncError, UserSettings
 from lykke.infrastructure.database.tables import (
     calendar_entries_tbl,
     calendar_entry_series_tbl,
@@ -61,7 +61,7 @@ class Setup:
         self.entry_repo = entry_repo
         self.series_repo = series_repo
         self.handlers = CommandHandlerFactory(
-            settings=Settings(),
+            user_settings=UserSettings(),
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
             uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=self.pubsub),
         )

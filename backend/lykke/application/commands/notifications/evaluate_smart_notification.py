@@ -271,7 +271,7 @@ class SmartNotificationHandler(
         prompt_context = await self.get_llm_prompt_context_handler.handle(
             GetLLMPromptContextQuery(date=date)
         )
-        day_clock = self.settings.day_clock
+        day_clock = self.user_settings.day_clock
         current_time = day_clock.now()
         prompt_context = _filter_prompt_context_for_smart_notifications(
             prompt_context, current_time=current_time, day_clock=day_clock
@@ -399,7 +399,7 @@ class SmartNotificationHandler(
                     content_str = json.dumps(filtered_content)
                     async with self.new_uow() as uow:
                         notification = PushNotificationEntity(
-                            date=self.settings.day_clock.today(),
+                            date=self.user_settings.day_clock.today(),
                             push_subscription_ids=[],
                             content=content_str,
                             status="skipped",

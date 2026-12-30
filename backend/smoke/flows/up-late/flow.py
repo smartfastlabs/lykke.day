@@ -11,7 +11,7 @@ async def seed(world: World) -> None:
 
 
 async def check(world: World) -> None:
-    assert world.settings().day_starts_at == time(5)
+    assert world.user_settings().day_starts_at == time(5)
     assert await world.reminder_times("Call with Tokyo") == ["00:35", "00:40"]
 
     task = await world.find_task("Take out contacts")
