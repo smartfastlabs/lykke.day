@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from lykke.domain.value_objects.update import CalendarEntryUpdateObject
 
@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CalendarEntryCreatedEvent",
-    "CalendarEntryDeletedEvent",
     "CalendarEntryUpdatedEvent",
 ]
 
@@ -31,12 +30,3 @@ class CalendarEntryUpdatedEvent(EntityUpdatedEvent[CalendarEntryUpdateObject]):
     """Event raised when a calendar entry is updated."""
 
     calendar_entry_id: UUID
-
-
-@dataclass(frozen=True, kw_only=True)
-class CalendarEntryDeletedEvent(DomainEvent):
-    """Event raised when a calendar entry is deleted."""
-
-    calendar_entry_id: UUID
-    # Include snapshot of entry data for notification payloads
-    entry_snapshot: dict[str, Any]

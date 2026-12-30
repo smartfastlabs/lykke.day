@@ -46,8 +46,7 @@ class DeleteCalendarHandler(BaseCommandHandler[DeleteCalendarCommand, None]):
         for entry in await self.calendar_entry_ro_repo.search(
             value_objects.CalendarEntryQuery(calendar_id=calendar.id)
         ):
-            # Removing a calendar isn't news about each of its events.
-            uow.add(entry.delete_silently())
+            await uow.delete(entry)
         for series in await self.calendar_entry_series_ro_repo.search(
             value_objects.CalendarEntrySeriesQuery(calendar_id=calendar.id)
         ):

@@ -181,6 +181,33 @@ async def test_cancelling_a_series_removes_what_is_left_of_it(setup) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("full", [False, True])
+async def test_an_event_that_starts_repeating_can_still_be_moved_and_cancelled(
+    setup, full: bool
+) -> None:
+    setup.google.add("dentist", "Dentist", TOMORROW)
+    await setup.sync()
+    [before] = await setup.entry_repo.all()
+
+    setup.google.repeat_weekly("dentist", count=2)
+    await setup.sync(full=full)
+    first = setup.google.occurrence_id("dentist", TOMORROW)
+    second = setup.google.occurrence_id("dentist", TOMORROW + timedelta(weeks=1))
+    assert sorted(await setup.entries()) == [first, second]
+    # Still the same entry, so what the owner said about it is kept.
+    assert (await setup.entry_repo.get(before.id)).platform_id == first
+
+    later = TOMORROW + timedelta(hours=3)
+    setup.google.move(first, later)
+    await setup.sync()
+    assert (await setup.entries())[first] == later
+
+    setup.google.cancel(first)
+    await setup.sync()
+    assert list(await setup.entries()) == [second]
+
+
+@pytest.mark.asyncio
 async def test_sends_nothing_to_apps_when_nothing_changed(setup) -> None:
     setup.google.add_weekly("standup", "Standup", TOMORROW, count=3)
     first = await setup.sync()

@@ -66,27 +66,3 @@ def test_build_for_calendar_entry_change_edited() -> None:
     assert payload.body == "Updated Event"
     assert payload.data["change_type"] == "edited"
     assert payload.data["calendar_entry_id"] == str(entry.id)
-
-
-def test_build_for_calendar_entry_change_deleted() -> None:
-    """Test building notification payload for calendar entry deleted event."""
-
-    entry_snapshot = {
-        "id": str(uuid4()),
-        "name": "Deleted Event",
-        "starts_at": "2025-11-27T12:00:00+00:00",
-        "ends_at": "2025-11-27T13:00:00+00:00",
-        "calendar_id": str(uuid4()),
-        "platform_id": "event123",
-        "status": "confirmed",
-    }
-
-    payload = build_notification_payload_for_calendar_entry_change(
-        "deleted", entry_snapshot
-    )
-
-    assert payload.title == "Calendar event deleted"
-    assert payload.body == "Deleted Event"
-    assert payload.data["change_type"] == "deleted"
-    assert payload.data["calendar_entry_id"] == entry_snapshot["id"]
-    assert payload.data["calendar_entry"]["name"] == "Deleted Event"
