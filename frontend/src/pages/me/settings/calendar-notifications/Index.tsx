@@ -15,13 +15,12 @@ const CHANNEL_OPTIONS: Array<{
   value: CalendarEntryNotificationChannel;
   label: string;
 }> = [
-  { value: "TEXT", label: "Text message" },
   { value: "PUSH", label: "Push notification" },
   { value: "KIOSK_ALARM", label: "Kiosk alarm" },
 ];
 
 const DEFAULT_RULES: CalendarEntryNotificationRule[] = [
-  { channel: "TEXT", minutes_before: 10 },
+  { channel: "PUSH", minutes_before: 10 },
   { channel: "PUSH", minutes_before: 5 },
   { channel: "KIOSK_ALARM", minutes_before: 0 },
 ];

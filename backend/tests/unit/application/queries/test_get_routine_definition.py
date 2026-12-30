@@ -50,7 +50,7 @@ async def test_get_routine_definition_returns_routine_definition_by_id():
         routine_definition
     )
     ro_repos = create_read_only_repos_double(routine_definition_repo=routine_repo)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = GetRoutineDefinitionHandler(
         user=user,
         repository_factory=_RepositoryFactory(ro_repos),
@@ -79,7 +79,7 @@ async def test_get_routine_definition_raises_not_found_for_invalid_id():
         NotFoundError("Routine definition not found")
     )
     ro_repos = create_read_only_repos_double(routine_definition_repo=routine_repo)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = GetRoutineDefinitionHandler(
         user=user,
         repository_factory=_RepositoryFactory(ro_repos),

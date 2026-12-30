@@ -56,7 +56,7 @@ async def test_status_handlers_persist_normalized_llm_checkins(
     expected_limit: int,
 ) -> None:
     """User status use case persists normalized LLM check-ins."""
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="hash")
+    user = UserEntity(id=uuid4(), name="Test")
     uow = create_uow_double()
     handler = handler_cls(
         user=user,
@@ -103,7 +103,7 @@ async def test_status_handlers_persist_normalized_llm_checkins(
 @pytest.mark.asyncio
 async def test_user_status_use_case_build_prompt_input_uses_recent_checkins() -> None:
     """Prompt input includes recent check-ins using configured query window."""
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="hash")
+    user = UserEntity(id=uuid4(), name="Test")
     handler = UserStatusUseCaseHandler(
         user=user,
         uow_factory=create_uow_factory_double(create_uow_double()),
@@ -160,7 +160,7 @@ async def test_user_status_use_case_build_prompt_input_uses_recent_checkins() ->
 @pytest.mark.asyncio
 async def test_user_status_use_case_preview_normalizes_generated_checkin() -> None:
     """Preview returns normalized text/scores without persistence."""
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="hash")
+    user = UserEntity(id=uuid4(), name="Test")
     uow = create_uow_double()
     handler = UserStatusUseCaseHandler(
         user=user,
@@ -196,7 +196,7 @@ async def test_user_status_use_case_preview_normalizes_generated_checkin() -> No
 @pytest.mark.asyncio
 async def test_create_user_check_in_persists_user_source_and_default_scores() -> None:
     """CreateUserCheckInHandler defaults scores and persists as user-authored."""
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="hash")
+    user = UserEntity(id=uuid4(), name="Test")
     uow = create_uow_double()
     handler = CreateUserCheckInHandler(
         user=user,

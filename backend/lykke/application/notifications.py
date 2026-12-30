@@ -262,8 +262,6 @@ def pick_calendar_entry_message_template(
 ) -> str:
     """Pick a deterministic template for a calendar entry reminder."""
     rng = random.Random(seed)
-    if channel == value_objects.CalendarEntryNotificationChannel.TEXT:
-        return rng.choice(_TEXT_TEMPLATES)
     if channel == value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM:
         return rng.choice(_KIOSK_TEMPLATES)
     return rng.choice(_PUSH_TEMPLATES)

@@ -25,6 +25,24 @@ class BadRequestError(BaseError):
     _message = "Invalid request"
 
 
+class ConflictError(BaseError):
+    status_code = 409
+    _message = "Something else is still working on this"
+
+
+class GoogleConnectionError(BaseError):
+    """Google couldn't be reached, or didn't do what was asked."""
+
+    status_code = 502
+    _message = "Couldn't connect to Google"
+
+
+class GoogleApiDisabledError(GoogleConnectionError):
+    """The owner's Google client isn't allowed to use the Calendar API."""
+
+    _message = "The Google Calendar API is turned off"
+
+
 class AuthenticationError(BaseError):
     status_code = 403
     _message = "Authentication failed"
@@ -64,7 +82,10 @@ __all__ = [
     "AuthorizationError",
     "BadRequestError",
     "BaseError",
+    "ConflictError",
     "DomainError",
+    "GoogleApiDisabledError",
+    "GoogleConnectionError",
     "NotFoundError",
     "PushNotificationError",
     "ServerError",

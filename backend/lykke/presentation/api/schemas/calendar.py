@@ -3,21 +3,10 @@
 from datetime import datetime
 from uuid import UUID
 
+from lykke.domain.value_objects.sync import CalendarSyncError
 from lykke.domain.value_objects.task import EventCategory
 
 from .base import BaseEntitySchema, BaseSchema
-
-
-class SyncSubscriptionSchema(BaseSchema):
-    """Schema describing a calendar sync subscription."""
-
-    subscription_id: str
-    resource_id: str | None = None
-    expiration: datetime
-    provider: str
-    client_state: str | None = None
-    sync_token: str | None = None
-    webhook_url: str | None = None
 
 
 class CalendarCreateSchema(BaseSchema):
@@ -27,7 +16,6 @@ class CalendarCreateSchema(BaseSchema):
     auth_token_id: UUID | None = None
     platform_id: str
     platform: str
-    last_sync_at: datetime | None = None
     default_event_category: EventCategory | None = None
 
 
@@ -35,15 +23,21 @@ class CalendarSchema(CalendarCreateSchema, BaseEntitySchema):
     """API schema for Calendar entity."""
 
     user_id: UUID
-    sync_subscription: SyncSubscriptionSchema | None = None
-    sync_subscription_id: str | None = None
     sync_enabled: bool = False
+    last_sync_at: datetime | None = None
+    sync_error: CalendarSyncError | None = None
 
 
 class CalendarUpdateSchema(BaseSchema):
     """API schema for Calendar update requests."""
 
     name: str | None = None
-    auth_token_id: UUID | None = None
     default_event_category: EventCategory | None = None
-    last_sync_at: datetime | None = None
+    sync_enabled: bool | None = None
+
+
+class SyncCalendarsRequestSchema(BaseSchema):
+    """API schema for asking for a sync."""
+
+    # Read everything again instead of only what changed.
+    full: bool = False

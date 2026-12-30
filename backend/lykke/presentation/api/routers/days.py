@@ -19,6 +19,7 @@ from lykke.application.commands import (
     UpdateDayHandler,
 )
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
+from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.queries import (
     EntityLoadResult,
     GetDayBrainDumpsHandler,
@@ -39,6 +40,7 @@ from lykke.application.queries import (
     GetIncrementalChangesHandler,
 )
 from lykke.application.unit_of_work import ReadOnlyRepositoryFactory
+from lykke.application.queries.auth import GetDeviceHandler
 from lykke.core.exceptions import NotFoundError
 from lykke.core.utils.dates import get_current_date, get_current_datetime_in_timezone
 from lykke.core.utils.domain_event_serialization import (
@@ -91,7 +93,11 @@ from .dependencies.services import (
     get_pubsub_gateway,
     get_read_only_repository_factory,
 )
-from .dependencies.user import get_current_user
+from .dependencies.user import (
+    authenticate_device,
+    close_when_signed_out,
+    get_current_user,
+)
 
 router = APIRouter()
 
@@ -581,10 +587,14 @@ async def _send_day_context_parts(
 @router.websocket("/today/context")
 async def days_context_websocket(
     websocket: WebSocket,
+    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     day_context_handler: Annotated[
         GetDayContextHandler,
         Depends(create_query_handler_websocket(GetDayContextHandler)),
+    ],
+    device_handler: Annotated[
+        GetDeviceHandler, Depends(create_query_handler_websocket(GetDeviceHandler))
     ],
     day_context_part_handlers: Annotated[
         DayContextPartHandlers, Depends(day_context_part_handlers_websocket)
@@ -677,8 +687,12 @@ async def days_context_websocket(
                 )
             )
 
+            signed_out_task = asyncio.create_task(
+                close_when_signed_out(websocket, device.session_id, device_handler)
+            )
+
             done, pending = await asyncio.wait(
-                [message_task, domain_events_task, change_stream_task],
+                [message_task, domain_events_task, change_stream_task, signed_out_task],
                 return_when=asyncio.FIRST_COMPLETED,
             )
 
@@ -1112,6 +1126,10 @@ def _entity_load_result_to_data(
         ).model_dump(mode="json")
     if result.entity_type == "day":
         return map_day_to_schema(cast(DayEntity, result.entity)).model_dump(
+            mode="json"
+        )
+    if result.entity_type == "message":
+        return map_message_to_schema(cast(MessageEntity, result.entity)).model_dump(
             mode="json"
         )
     return {}

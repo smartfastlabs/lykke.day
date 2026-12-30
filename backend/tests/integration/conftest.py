@@ -23,6 +23,7 @@ from lykke.infrastructure.repositories import (
     CalendarRepository,
     DayRepository,
     DayTemplateRepository,
+    DeviceSessionRepository,
     FactoidRepository,
     MessageRepository,
     PushSubscriptionRepository,
@@ -41,20 +42,11 @@ async def create_test_user():
     """Factory to create unique test users."""
 
     async def _create_user(
-        email: str | None = None,
-        phone_number: str | None = None,
         **kwargs,
     ) -> UserEntity:
-        """Create a test user with unique email and phone."""
-        if email is None:
-            email = f"test-{uuid4()}@example.com"
-        if phone_number is None:
-            phone_number = f"+1{uuid4().int % 10**10:010d}"
-
+        """Create a test user."""
         user = UserEntity(
-            email=email,
-            phone_number=phone_number,
-            hashed_password="test_hash",
+            name="Test",
             settings=kwargs.pop("settings", UserSetting()),
             **kwargs,
         )
@@ -208,6 +200,12 @@ async def create_auth_token(auth_token_repo):
 async def push_subscription_repo(test_user):
     """PushSubscriptionRepository scoped to test_user."""
     return PushSubscriptionRepository(user=test_user)
+
+
+@pytest_asyncio.fixture
+async def device_session_repo(test_user):
+    """DeviceSessionRepository scoped to test_user."""
+    return DeviceSessionRepository(user=test_user)
 
 
 @pytest_asyncio.fixture

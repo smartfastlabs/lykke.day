@@ -88,7 +88,7 @@ class _DummyHandler(BaseHandler):
 
 
 def test_base_handler_wires_dependencies() -> None:
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="!")
+    user = UserEntity(id=uuid4(), name="Test")
     repo_sentinel = object()
     ro_repos = SimpleNamespace(brain_dump_ro_repo=repo_sentinel)
 

@@ -1,5 +1,4 @@
 import type { JSX } from "solid-js";
-import Footer from "@/components/shared/layout/Footer";
 
 type ModalPageProps = {
   subtitle?: string;
@@ -35,7 +34,6 @@ export default function ModalPage(props: ModalPageProps) {
           </div>
         </div>
       </div>
-      <Footer />
     </div>
   );
 }

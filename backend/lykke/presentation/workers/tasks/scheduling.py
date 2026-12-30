@@ -48,7 +48,7 @@ async def schedule_all_users_day_task(
     """Enqueue daily scheduling tasks when users reach local 03:05."""
     logger.info("Starting daily schedule eligibility check for all users")
 
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     logger.info(f"Found {len(users)} users to evaluate for daily scheduling")
 
     task = enqueue_task or schedule_user_day_task

@@ -23,7 +23,7 @@ async def test_smart_notification_handler_has_usecase_config_repo() -> None:
     """Regression test for AttributeError: missing usecase_config_ro_repo.
     """
 
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="!")
+    user = UserEntity(id=uuid4(), name="Test")
     ro_repos = create_read_only_repos_double()
     ro_factory = InstanceDouble(
         f"{ReadOnlyRepositoryFactory.__module__}.{ReadOnlyRepositoryFactory.__name__}"

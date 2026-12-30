@@ -46,7 +46,7 @@ async def test_delete_brain_dump_removes_item():
     ro_repos = create_read_only_repos_double(brain_dump_repo=brain_dump_repo)
     uow = create_uow_double(brain_dump_repo=brain_dump_repo)
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = DeleteBrainDumpHandler(
         user=user,
         uow_factory=uow_factory,
@@ -75,7 +75,7 @@ async def test_delete_brain_dump_wrong_date():
     ro_repos = create_read_only_repos_double(brain_dump_repo=brain_dump_repo)
     uow = create_uow_double(brain_dump_repo=brain_dump_repo)
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = DeleteBrainDumpHandler(
         user=user,
         uow_factory=uow_factory,

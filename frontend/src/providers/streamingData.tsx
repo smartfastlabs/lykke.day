@@ -27,7 +27,10 @@ import {
 } from "@/types/api";
 import {
   alarmAPI,
+  authAPI,
   brainDumpAPI,
+  calendarAPI,
+  messageAPI,
   routineAPI,
   TaskActionPayload,
   taskAPI,
@@ -109,7 +112,7 @@ interface StreamingDataContextValue {
   ) => Promise<void>;
   removeBrainDump: (itemId: string) => Promise<void>;
   loadNotifications: () => Promise<void>;
-  loadMessages: () => Promise<void>;
+  sendMessage: (content: string) => Promise<void>;
   updateEventAttendanceStatus: (
     event: Event,
     status: import("@/types/api").CalendarEntryAttendanceStatus | null,
@@ -215,8 +218,6 @@ export function StreamingDataProvider(props: ParentProps) {
     [],
   );
   const [notificationsLoading, setNotificationsLoading] = createSignal(false);
-  const [messages, setMessages] = createSignal<Message[]>([]);
-  const [messagesLoading, setMessagesLoading] = createSignal(false);
   const [lastProcessedTimestamp, setLastProcessedTimestamp] = createSignal<
     string | null
   >(null);
@@ -456,6 +457,8 @@ export function StreamingDataProvider(props: ParentProps) {
 
   // Derived values from the store
   const dayContext = createMemo(() => dayContextStore.data);
+  const messages = createMemo(() => dayContextStore.data?.messages ?? []);
+  const messagesLoading = () => isPartLoading("messages");
   const tasks = createMemo(() => dayContextStore.data?.tasks ?? []);
   const isPartLoading = (part: DayContextPartKey): boolean =>
     dayContextLoading[part];
@@ -555,29 +558,17 @@ export function StreamingDataProvider(props: ParentProps) {
     };
   });
 
-  // Get auth token from cookie
-  const getCookie = (name: string): string | null => {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) return parts.pop()?.split(";").shift() || null;
-    return null;
-  };
-
   const getWebSocketUrl = (): string | null => {
     if (typeof window === "undefined" || typeof document === "undefined") {
       return null;
     }
 
-    const protocol = getWebSocketProtocol();
-    const baseUrl = getWebSocketBaseUrl();
-    const token = getCookie("lykke_auth");
+    return `${getWebSocketProtocol()}//${getWebSocketBaseUrl()}/days/today/context`;
+  };
 
-    let wsUrl = `${protocol}//${baseUrl}/days/today/context`;
-    if (token) {
-      wsUrl += `?token=${encodeURIComponent(token)}`;
-    }
-
-    return wsUrl;
+  const redirectIfSignedOut = async () => {
+    const user = await authAPI.me().catch(() => undefined);
+    if (user === null) window.location.assign("/login");
   };
 
   const getOrCreateWsClient = (): WsClient<DomainEventEnvelope> | null => {
@@ -601,9 +592,13 @@ export function StreamingDataProvider(props: ParentProps) {
         }
       },
       onClose: () => {
+        const neverOpened = !isConnected();
         setIsConnected(false);
         logDebugEvent("state", "socket_closed");
+        // Browsers hide why a connection was refused, so ask over HTTP.
+        if (neverOpened) void redirectIfSignedOut();
       },
+      onSignedOut: () => window.location.assign("/login"),
       onError: (err) => {
         console.error("StreamingDataProvider: WebSocket error:", err);
         setError(new Error("Connection error occurred"));
@@ -1091,7 +1086,6 @@ export function StreamingDataProvider(props: ParentProps) {
     );
     updateBrainDumpsLocally(normalized);
     setNotifications(context?.push_notifications ?? []);
-    setMessages(context?.messages ?? []);
   };
 
   const addReminder = async (name: string): Promise<void> => {
@@ -1316,18 +1310,15 @@ export function StreamingDataProvider(props: ParentProps) {
     }
   };
 
-  const loadMessages = async () => {
-    if (messagesLoading()) {
-      return;
-    }
-    setMessagesLoading(true);
-    try {
-      setMessages(dayContextStore.data?.messages ?? []);
-    } catch (err) {
-      console.error("StreamingDataProvider: Failed to load messages", err);
-    } finally {
-      setMessagesLoading(false);
-    }
+  const sendMessage = async (content: string): Promise<void> => {
+    const message = await messageAPI.send(content);
+    setDayContextStore((current) => {
+      // Live updates may have delivered it already.
+      if (!current.data || messages().some((m) => m.id === message.id)) {
+        return current;
+      }
+      return { data: { ...current.data, messages: [...messages(), message] } };
+    });
   };
 
   const subscribeToTopic = (
@@ -1367,8 +1358,11 @@ export function StreamingDataProvider(props: ParentProps) {
       };
 
       const handleVisibilityChange = () => {
-        if (!document.hidden) handleVisibilityOrFocus();
+        if (document.hidden) return;
+        handleVisibilityOrFocus();
+        void calendarAPI.appOpened().catch(() => {});
       };
+      void calendarAPI.appOpened().catch(() => {});
 
       window.addEventListener("focus", handleVisibilityOrFocus);
       document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -1436,7 +1430,7 @@ export function StreamingDataProvider(props: ParentProps) {
     updateBrainDumpStatus,
     removeBrainDump,
     loadNotifications,
-    loadMessages,
+    sendMessage,
     updateEventAttendanceStatus,
     subscribeToTopic,
     unsubscribeFromTopic,

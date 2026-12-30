@@ -72,7 +72,7 @@ async def test_create_adhoc_task_sets_adhoc_fields():
         calendar_entry_repo=calendar_entry_repo,
     )
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = CreateAdhocTaskHandler(
         user=user,
         uow_factory=uow_factory,
@@ -142,7 +142,7 @@ async def test_create_adhoc_task_with_reminder_type():
         calendar_entry_repo=calendar_entry_repo,
     )
     uow_factory = create_uow_factory_double(uow)
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = CreateAdhocTaskHandler(
         user=user,
         uow_factory=uow_factory,

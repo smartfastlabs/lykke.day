@@ -94,8 +94,7 @@ async def test_preview_user_status_snapshot_uses_assessment_path(
     user_id = uuid4()
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(
             llm_provider=value_objects.LLMProvider.OPENAI,
             timezone="UTC",

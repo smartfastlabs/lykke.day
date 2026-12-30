@@ -30,7 +30,7 @@ class _UnitOfWorkFactory:
 
 
 def test_create_query_handler_wires_gateway_factory(monkeypatch) -> None:
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="!")
+    user = UserEntity(id=uuid4(), name="Test")
     captured: dict[str, object] = {}
     sentinel = object()
 
@@ -54,7 +54,7 @@ def test_create_query_handler_wires_gateway_factory(monkeypatch) -> None:
 
 
 def test_create_query_handler_websocket_wires_gateway_factory(monkeypatch) -> None:
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="!")
+    user = UserEntity(id=uuid4(), name="Test")
     captured: dict[str, object] = {}
     sentinel = object()
 

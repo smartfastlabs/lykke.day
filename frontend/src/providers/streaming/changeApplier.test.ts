@@ -102,4 +102,22 @@ describe("applyEntityChanges", () => {
     expect(result.didUpdate).toBe(true);
     expect(result.nextContext.tasks?.[0]?.status).toBe("COMPLETE");
   });
+
+  it("adds new messages once", () => {
+    const original = {
+      messages: [{ id: "m-1", content: "Hi" }],
+    } as unknown as import("@/types/api").DayContextWithRoutines;
+    const change = (id: string) =>
+      ({
+        change_type: "created",
+        entity_type: "message",
+        entity_id: id,
+        entity_data: { id, content: "Hello" },
+      }) as unknown as EntityChange;
+
+    const result = applyEntityChanges(original, [change("m-2"), change("m-1")]);
+
+    expect(result.nextContext.messages?.map((m) => m.id)).toEqual(["m-1", "m-2"]);
+    expect(original.messages).toHaveLength(1);
+  });
 });

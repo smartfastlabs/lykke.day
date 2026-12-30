@@ -101,7 +101,7 @@ def main() -> int:
     repos_dir = lykke_dir / "infrastructure" / "repositories"
 
     # Entities that are never exposed via API (should be excluded from checks)
-    excluded_entities = {"AuthToken"}
+    excluded_entities = {"AuthToken", "DeviceSession"}
 
     if not entities_dir.exists():
         print(f"Error: {entities_dir} not found", file=sys.stderr)

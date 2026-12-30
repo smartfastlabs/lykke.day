@@ -7,6 +7,7 @@ from .calendar_entry import CalendarEntryEntity
 from .calendar_entry_series import CalendarEntrySeriesEntity
 from .day import DayEntity
 from .day_template import DayTemplateEntity
+from .device_session import DeviceSessionEntity
 from .factoid import FactoidEntity
 from .has_date import HasDateMixin
 from .message import MessageEntity
@@ -14,7 +15,6 @@ from .push_notification import PushNotificationEntity
 from .push_subscription import PushSubscriptionEntity
 from .routine import RoutineEntity
 from .routine_definition import RoutineDefinitionEntity
-from .sms_login_code import SmsLoginCodeEntity
 from .tactic import TacticEntity
 from .task import TaskEntity
 from .task_definition import TaskDefinitionEntity
@@ -35,6 +35,7 @@ __all__ = [
     "CalendarEntrySeriesEntity",
     "DayEntity",
     "DayTemplateEntity",
+    "DeviceSessionEntity",
     "FactoidEntity",
     "HasDateMixin",
     "MessageEntity",
@@ -42,7 +43,6 @@ __all__ = [
     "PushSubscriptionEntity",
     "RoutineDefinitionEntity",
     "RoutineEntity",
-    "SmsLoginCodeEntity",
     "TacticEntity",
     "TaskDefinitionEntity",
     "TaskEntity",

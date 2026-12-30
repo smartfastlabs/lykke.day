@@ -1,13 +1,19 @@
-"""Google command handlers."""
+"""Google command handlers. Only the command line uses these, never the API."""
 
-from .handle_google_login_callback import (
-    HandleGoogleLoginCallbackCommand,
-    HandleGoogleLoginCallbackHandler,
-    HandleGoogleLoginCallbackResult,
+from .connect_google import (
+    ConnectGoogleCommand,
+    ConnectGoogleHandler,
+    ConnectGoogleResult,
 )
+from .disconnect_google import DisconnectGoogleCommand, DisconnectGoogleHandler
+from .save_google_client import SaveGoogleClientCommand, SaveGoogleClientHandler
 
 __all__ = [
-    "HandleGoogleLoginCallbackCommand",
-    "HandleGoogleLoginCallbackHandler",
-    "HandleGoogleLoginCallbackResult",
+    "ConnectGoogleCommand",
+    "ConnectGoogleHandler",
+    "ConnectGoogleResult",
+    "DisconnectGoogleCommand",
+    "DisconnectGoogleHandler",
+    "SaveGoogleClientCommand",
+    "SaveGoogleClientHandler",
 ]

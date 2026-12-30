@@ -58,8 +58,7 @@ async def test_create_calendar_entry_creates_lykke_entry_with_utc_times() -> Non
     user_id = uuid4()
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="!",
+        name="Test",
         settings=value_objects.UserSetting(timezone="America/Los_Angeles"),
     )
 

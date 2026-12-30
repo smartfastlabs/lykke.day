@@ -99,6 +99,36 @@ npm install
 npm run dev
 ```
 
+### Your password and Google Calendar
+
+These commands only work on the machine that runs Lykke, never over the network:
+
+```bash
+cd backend
+make setup              # prepare the database and get your password
+make reset-password     # get a new one and sign out every device
+make devices            # see which devices are signed in
+make google-setup       # connect Google Calendar, with a step by step guide
+make google-status      # see what is connected and when it last synced
+make google-disconnect
+```
+
+Lykke checks Google for changes every 5 minutes (`CALENDAR_SYNC_INTERVAL_MINUTES`). Google
+never needs to reach your machine.
+
+### Opening Lykke on your phone
+
+Set `WEB_DOMAIN` in `backend/.env` to your public `https://` address, then run these in
+`backend/`, each in its own terminal:
+
+```bash
+make serve             # API, worker and scheduler
+make serve-frontend    # the built app, on port 8888
+tailscale funnel 8888
+```
+
+Don't put `npm run dev` behind a public address: it serves the source code.
+
 ### Common Commands
 
 ```bash

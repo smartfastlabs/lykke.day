@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, fields
 from datetime import time
 from enum import Enum
 from typing import Any, cast
+from uuid import UUID
 
 from .ai_chat import LLMProvider
 from .base import BaseRequestObject, BaseValueObject
@@ -13,7 +14,6 @@ class CalendarEntryNotificationChannel(str, Enum):
     """Notification delivery channel for calendar entry reminders."""
 
     PUSH = "PUSH"
-    TEXT = "TEXT"
     KIOSK_ALARM = "KIOSK_ALARM"
 
 
@@ -50,7 +50,7 @@ class CalendarEntryNotificationRule(BaseValueObject):
 def _default_calendar_entry_notification_rules() -> list[CalendarEntryNotificationRule]:
     return [
         CalendarEntryNotificationRule(
-            channel=CalendarEntryNotificationChannel.TEXT,
+            channel=CalendarEntryNotificationChannel.PUSH,
             minutes_before=10,
         ),
         CalendarEntryNotificationRule(
@@ -302,6 +302,14 @@ class UserSetting(BaseValueObject):
 
 
 @dataclass(kw_only=True)
+class UserCredentials(BaseValueObject):
+    """What a password is checked against. Kept apart from UserEntity on purpose."""
+
+    user_id: UUID
+    hashed_password: str = field(repr=False)
+
+
+@dataclass(kw_only=True)
 class UserSettingUpdate(BaseRequestObject):
     """Partial settings update (PATCH-like).
 
@@ -403,10 +411,3 @@ class UserSettingUpdate(BaseRequestObject):
             calendar_entry_notification_settings=calendar_entry_notification_settings,
             status_signals=cast("list[StatusSignal]", status_signals),
         )
-
-
-class UserStatus(str, Enum):
-    """Lifecycle status for a user/account record."""
-
-    ACTIVE = "active"
-    NEW_LEAD = "new-lead"

@@ -175,9 +175,9 @@ def test_message_updates_llm_run_result_emits_event() -> None:
     message = MessageEntity(
         user_id=user_id,
         role=value_objects.MessageRole.USER,
-        type=value_objects.MessageType.SMS_INBOUND,
+        type=value_objects.MessageType.CHAT_INBOUND,
         content="Hello",
-        meta={"provider": "twilio", "from_number": "+15551234567"},
+        meta={"source": "app"},
     )
 
     snapshot = value_objects.LLMRunResultSnapshot(

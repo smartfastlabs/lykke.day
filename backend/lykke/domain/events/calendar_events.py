@@ -12,3 +12,13 @@ from .base import DomainEvent, EntityUpdatedEvent
 @dataclass(frozen=True, kw_only=True)
 class CalendarUpdatedEvent(EntityUpdatedEvent[CalendarUpdateObject]):
     """Event raised when a calendar is updated via apply_update()."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class CalendarSyncedEvent(EntityUpdatedEvent[CalendarUpdateObject]):
+    """Saves when a calendar was last checked.
+
+    Raised every few minutes, usually without anything having changed.
+    """
+
+    is_broadcast = False

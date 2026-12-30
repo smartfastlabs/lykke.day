@@ -17,6 +17,7 @@ from lykke.infrastructure.repositories import (
     CalendarRepository,
     DayRepository,
     DayTemplateRepository,
+    DeviceSessionRepository,
     FactoidRepository,
     MessageRepository,
     PushNotificationRepository,
@@ -43,6 +44,7 @@ if TYPE_CHECKING:
         CalendarRepositoryReadOnlyProtocol,
         DayRepositoryReadOnlyProtocol,
         DayTemplateRepositoryReadOnlyProtocol,
+        DeviceSessionRepositoryReadOnlyProtocol,
         FactoidRepositoryReadOnlyProtocol,
         MessageRepositoryReadOnlyProtocol,
         PushNotificationRepositoryReadOnlyProtocol,
@@ -85,6 +87,10 @@ class SqlAlchemyReadOnlyRepositories:
         self.day_template_ro_repo = cast(
             "DayTemplateRepositoryReadOnlyProtocol",
             DayTemplateRepository(user=self.user),
+        )
+        self.device_session_ro_repo = cast(
+            "DeviceSessionRepositoryReadOnlyProtocol",
+            DeviceSessionRepository(user=self.user),
         )
         self.calendar_entry_ro_repo = cast(
             "CalendarEntryRepositoryReadOnlyProtocol",

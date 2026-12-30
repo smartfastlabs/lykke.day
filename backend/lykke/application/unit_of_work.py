@@ -20,6 +20,7 @@ from lykke.application.repositories import (
     CalendarRepositoryReadOnlyProtocol,
     DayRepositoryReadOnlyProtocol,
     DayTemplateRepositoryReadOnlyProtocol,
+    DeviceSessionRepositoryReadOnlyProtocol,
     FactoidRepositoryReadOnlyProtocol,
     MessageRepositoryReadOnlyProtocol,
     PushNotificationRepositoryReadOnlyProtocol,
@@ -209,6 +210,7 @@ class ReadOnlyRepositories(Protocol):
     calendar_ro_repo: CalendarRepositoryReadOnlyProtocol
     day_ro_repo: DayRepositoryReadOnlyProtocol
     day_template_ro_repo: DayTemplateRepositoryReadOnlyProtocol
+    device_session_ro_repo: DeviceSessionRepositoryReadOnlyProtocol
     factoid_ro_repo: FactoidRepositoryReadOnlyProtocol
     message_ro_repo: MessageRepositoryReadOnlyProtocol
     push_notification_ro_repo: PushNotificationRepositoryReadOnlyProtocol

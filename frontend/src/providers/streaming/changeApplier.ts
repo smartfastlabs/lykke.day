@@ -2,6 +2,7 @@ import type {
   Day,
   DayContextWithRoutines,
   Event,
+  Message,
   Routine,
   Task,
 } from "@/types/api";
@@ -10,7 +11,7 @@ export interface EntityChange {
   change_type: "created" | "updated" | "deleted";
   entity_type: string;
   entity_id: string;
-  entity_data: Task | Event | Routine | Day | null;
+  entity_data: Task | Event | Routine | Day | Message | null;
   entity_patch?: JsonPatchOp[] | null;
 }
 
@@ -135,6 +136,7 @@ export const applyEntityChanges = (
   const updatedTasks = [...(next.tasks ?? [])];
   const updatedEvents = [...(next.calendar_entries ?? [])];
   const updatedRoutines = [...(next.routines ?? [])];
+  const updatedMessages = [...(next.messages ?? [])];
 
   for (const change of changes) {
     if (change.entity_type === "task") {
@@ -274,6 +276,16 @@ export const applyEntityChanges = (
       continue;
     }
 
+    if (change.entity_type === "message") {
+      // Messages are only ever added.
+      const message = change.entity_data as Message | null;
+      if (message && !updatedMessages.some((m) => m.id === message.id)) {
+        updatedMessages.push(message);
+        didUpdate = true;
+      }
+      continue;
+    }
+
     if (change.entity_type === "day") {
       if (change.entity_patch && change.entity_patch.length > 0) {
         const base = (next.day ?? ({} as Day)) as Day;
@@ -304,6 +316,7 @@ export const applyEntityChanges = (
   next.tasks = updatedTasks;
   next.calendar_entries = updatedEvents;
   next.routines = updatedRoutines;
+  next.messages = updatedMessages;
 
   return { didUpdate: true, nextContext: next };
 };

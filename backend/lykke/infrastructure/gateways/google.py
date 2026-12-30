@@ -1,22 +1,27 @@
 import asyncio
-import json
 import re
 from datetime import UTC, datetime
 from functools import lru_cache
-from typing import Any, cast
+from typing import Any
+from urllib.parse import urlencode
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from google.auth.exceptions import RefreshError
+from google.auth.exceptions import GoogleAuthError, RefreshError, TransportError
 from google.auth.transport.requests import Request
-from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from loguru import logger
 
-from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
-from lykke.core.config import settings
-from lykke.core.exceptions import NotFoundError, TokenExpiredError
+from lykke.application.gateways.google_protocol import (
+    GoogleCalendarGatewayProtocol,
+    GoogleCalendarInfo,
+)
+from lykke.core.exceptions import (
+    GoogleApiDisabledError,
+    GoogleConnectionError,
+    TokenExpiredError,
+)
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     AuthTokenEntity,
@@ -25,26 +30,7 @@ from lykke.domain.entities import (
     CalendarEntrySeriesEntity,
 )
 
-# Google OAuth Flow
-CLIENT_SECRET_FILE = ".credentials.json"
-SCOPES = [
-    "https://www.googleapis.com/auth/userinfo.profile",
-    "https://www.googleapis.com/auth/calendar.readonly",
-    "https://www.googleapis.com/auth/userinfo.email",
-    "openid",
-]
-
-
-def _build_redirect_uri(path: str) -> str:
-    """Build redirect URI using configured web domain."""
-    base_domain = settings.WEB_DOMAIN.rstrip("/")
-    return f"{base_domain}{path}"
-
-
-REDIRECT_URIS: dict[str, str] = {
-    "login": _build_redirect_uri("/api/google/callback/login"),
-    "calendar": _build_redirect_uri("/api/google/callback/calendar"),
-}
+_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 
 
 def _parse_recurrence_frequency(
@@ -134,19 +120,6 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
         if not match:
             return None
         return event_id[: match.start()]
-
-    @staticmethod
-    def _client_config_from_env() -> dict[str, Any] | None:
-        """Return OAuth client config from env if provided."""
-        credentials_json = settings.GOOGLE_CREDENTIALS_JSON.strip()
-        if not credentials_json:
-            return None
-
-        try:
-            return cast("dict[str, Any]", json.loads(credentials_json))
-        except json.JSONDecodeError as exc:
-            logger.error("GOOGLE_CREDENTIALS_JSON is not valid JSON")
-            raise ValueError("Invalid GOOGLE_CREDENTIALS_JSON") from exc
 
     @staticmethod
     def _parse_datetime(
@@ -566,11 +539,11 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
                 )
             except HttpError as exc:
                 if exc.resp.status == 404:
-                    cancelled_from_masters.add(
-                        CalendarEntrySeriesEntity.id_from_platform(
-                            "google", master_platform_id
-                        )
+                    series_id = CalendarEntrySeriesEntity.id_from_platform(
+                        "google", master_platform_id
                     )
+                    cancelled_from_masters.add(series_id)
+                    series_entities.pop(series_id, None)
                 else:
                     raise
                 continue
@@ -602,160 +575,54 @@ class GoogleCalendarGateway(GoogleCalendarGatewayProtocol):
             next_sync_token,
         )
 
-    def _subscribe_to_calendar_sync(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        webhook_url: str,
-        channel_id: str,
-        client_state: str,
-    ) -> value_objects.CalendarSubscription:
-        """Synchronous implementation of calendar subscription."""
+    async def list_calendars(self, token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
+        """List every calendar the account can see."""
         try:
-            credentials = token.google_credentials()
-            if credentials.expired and credentials.refresh_token:
-                credentials.refresh(Request())
-
-            service = build("calendar", "v3", credentials=credentials)
-
-            # Create the watch request body
-            # The 'token' field is returned as X-Goog-Channel-Token in notifications
-            watch_body = {
-                "id": channel_id,
-                "type": "web_hook",
-                "address": webhook_url,
-                "token": client_state,
-            }
-
-            # Execute the watch request
-            # pylint: disable=no-member  # Dynamic API client
-            response = (
-                service.events()
-                .watch(
-                    calendarId=calendar.platform_id,
-                    body=watch_body,
-                )
-                .execute()
-            )
-
-            # Parse expiration timestamp (milliseconds since epoch)
-            expiration_ms = int(response["expiration"])
-            expiration = datetime.fromtimestamp(expiration_ms / 1000, tz=UTC)
-
-            return value_objects.CalendarSubscription(
-                channel_id=response["id"],
-                resource_id=response["resourceId"],
-                expiration=expiration,
-            )
-        except RefreshError as exc:
-            raise TokenExpiredError("User needs to re-authenticate") from exc
-        except HttpError as exc:
-            if exc.resp.status == 404:
-                raise NotFoundError(
-                    "Calendar not found or no longer accessible"
-                ) from exc
-            raise
-
-    async def subscribe_to_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        webhook_url: str,
-        channel_id: str,
-        client_state: str,
-    ) -> value_objects.CalendarSubscription:
-        """Subscribe to push notifications for calendar updates.
-
-        Creates a watch channel on the specified calendar that will send
-        push notifications to the webhook URL when events change.
-
-        Args:
-            calendar: The calendar to subscribe to.
-            token: The authentication token.
-            webhook_url: The HTTPS URL to receive push notifications.
-            channel_id: Unique identifier for the notification channel.
-            client_state: Secret token for webhook verification.
-
-        Returns:
-            CalendarSubscription with channel details and expiration.
-        """
-        return await asyncio.to_thread(
-            self._subscribe_to_calendar_sync,
-            calendar,
-            token,
-            webhook_url,
-            channel_id,
-            client_state,
-        )
-
-    def _unsubscribe_from_calendar_sync(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        channel_id: str,
-        resource_id: str | None,
-    ) -> None:
-        """Synchronous implementation to stop a calendar watch channel."""
-        try:
-            credentials = token.google_credentials()
-            if credentials.expired and credentials.refresh_token:
-                credentials.refresh(Request())
-
-            service = build("calendar", "v3", credentials=credentials)
-
-            stop_body = {"id": channel_id}
-            if resource_id:
-                stop_body["resourceId"] = resource_id
-
-            # pylint: disable=no-member  # Dynamic API client
-            service.channels().stop(body=stop_body).execute()
-        except HttpError as exc:
-            if exc.resp.status == 404:
-                logger.info(
-                    "Calendar channel already stopped or expired",
-                    channel_id=channel_id,
-                    resource_id=resource_id,
-                )
-                return
-            raise
-        except RefreshError as exc:
-            raise TokenExpiredError("User needs to re-authenticate") from exc
-
-    async def unsubscribe_from_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        channel_id: str,
-        resource_id: str | None,
-    ) -> None:
-        """Unsubscribe from push notifications for calendar updates."""
-        await asyncio.to_thread(
-            self._unsubscribe_from_calendar_sync,
-            calendar,
-            token,
-            channel_id,
-            resource_id,
-        )
+            return await asyncio.to_thread(self._list_calendars_sync, token)
+        except HttpError as error:
+            if error.resp.status == 403:
+                raise GoogleApiDisabledError from error
+            raise GoogleConnectionError(
+                f"Google answered with an error: {error.reason}"
+            ) from error
+        except (GoogleAuthError, OSError) as error:
+            raise GoogleConnectionError(
+                f"Couldn't connect to Google: {error}"
+            ) from error
 
     @staticmethod
-    def get_flow(flow_name: str) -> Flow:
-        """Get OAuth flow for Google authentication.
+    def _list_calendars_sync(token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
+        service = build("calendar", "v3", credentials=token.google_credentials())
+        calendars: list[GoogleCalendarInfo] = []
+        page_token: str | None = None
+        while True:
+            response = service.calendarList().list(pageToken=page_token).execute()
+            calendars += [
+                GoogleCalendarInfo(
+                    platform_id=item["id"],
+                    name=item.get("summaryOverride") or item["summary"],
+                    is_primary=item.get("primary", False),
+                )
+                for item in response.get("items", [])
+            ]
+            page_token = response.get("nextPageToken")
+            if not page_token:
+                return calendars
 
-        Args:
-            flow_name: The name of the flow (e.g., 'login', 'calendar').
+    async def revoke(self, token: AuthTokenEntity) -> bool:
+        """Ask Google to forget the sign-in. Returns whether it confirmed that."""
+        return await asyncio.to_thread(self._revoke_sync, token)
 
-        Returns:
-            The OAuth flow object.
-        """
-        if client_config := GoogleCalendarGateway._client_config_from_env():
-            return Flow.from_client_config(
-                client_config,
-                scopes=SCOPES,
-                redirect_uri=REDIRECT_URIS[flow_name],
+    @staticmethod
+    def _revoke_sync(token: AuthTokenEntity) -> bool:
+        try:
+            response = Request()(
+                _REVOKE_URL,
+                method="POST",
+                body=urlencode({"token": token.refresh_token or token.token}),
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                timeout=10,
             )
-
-        return Flow.from_client_secrets_file(
-            CLIENT_SECRET_FILE,
-            scopes=SCOPES,
-            redirect_uri=REDIRECT_URIS[flow_name],
-        )
+        except TransportError:
+            return False
+        return bool(response.status == 200)

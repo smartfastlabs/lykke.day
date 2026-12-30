@@ -13,13 +13,11 @@ from fastapi import HTTPException
 from lykke.domain.entities import UserEntity
 from lykke.infrastructure.gateways import (
     RedisPubSubGateway,
-    RedisStorageGateway,
     StubPubSubGateway,
 )
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.api.routers.dependencies.services import (
     get_pubsub_gateway,
-    get_redis_storage_gateway,
     get_unit_of_work_factory,
 )
 
@@ -78,7 +76,7 @@ async def test_get_unit_of_work_factory_requires_pubsub_gateway():
 
     # Verify the factory has the pubsub_gateway configured
     # by checking that it passes it through when creating a UoW
-    user = UserEntity(email="test@example.com", hashed_password="!")
+    user = UserEntity(name="Test")
     uow = factory.create(user=user)
 
     # The UoW should have the pubsub_gateway set
@@ -101,7 +99,7 @@ def test_unit_of_work_factory_requires_pubsub_gateway():
     factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=stub_gateway)
 
     # Create a UoW
-    user = UserEntity(email="test@example.com", hashed_password="!")
+    user = UserEntity(name="Test")
     uow = factory.create(user=user)
 
     # The UoW should have the pubsub_gateway set
@@ -109,25 +107,3 @@ def test_unit_of_work_factory_requires_pubsub_gateway():
     assert uow._pubsub_gateway is stub_gateway
 
 
-@pytest.mark.asyncio
-async def test_get_redis_storage_gateway_uses_request_pool():
-    """Redis storage dependency should create a gateway from app pool."""
-    request = MagicMock()
-    request.app.state.redis_pool = MagicMock()
-    gen = get_redis_storage_gateway(request)
-    gateway = await gen.__anext__()
-    assert isinstance(gateway, RedisStorageGateway)
-
-    with contextlib.suppress(StopAsyncIteration):
-        await gen.__anext__()
-
-
-@pytest.mark.asyncio
-async def test_get_redis_storage_gateway_raises_when_pool_missing():
-    """Redis storage dependency should fail fast when Redis is unavailable."""
-    request = MagicMock()
-    request.app.state.redis_pool = None
-    gen = get_redis_storage_gateway(request)
-    with pytest.raises(HTTPException) as exc:
-        await gen.__anext__()
-    assert exc.value.status_code == 503

@@ -5,7 +5,6 @@ import type { DayTemplate } from "@/types/api";
 import type {
   CurrentUser,
   UserProfileUpdate,
-  UserStatus,
 } from "@/types/api/user";
 
 const WEEKDAY_LABELS = [
@@ -32,11 +31,7 @@ interface ProfileFormProps {
 
 const ProfileForm: Component<ProfileFormProps> = (props) => {
   const [dayTemplates] = createResource<DayTemplate[]>(dayTemplateAPI.getAll);
-  const [phoneNumber, setPhoneNumber] = createSignal(props.initialData.phone_number ?? "");
-  const [status, setStatus] = createSignal<UserStatus>(props.initialData.status);
-  const [isActive, setIsActive] = createSignal(props.initialData.is_active);
-  const [isSuperuser, setIsSuperuser] = createSignal(props.initialData.is_superuser);
-  const [isVerified, setIsVerified] = createSignal(props.initialData.is_verified);
+  const [name, setName] = createSignal(props.initialData.name ?? "");
   const [timezone, setTimezone] = createSignal(
     props.initialData.settings.timezone ?? ""
   );
@@ -67,11 +62,7 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
   };
 
   const buildPayload = (): UserProfileUpdate => ({
-    phone_number: phoneNumber().trim() || null,
-    status: status(),
-    is_active: isActive(),
-    is_superuser: isSuperuser(),
-    is_verified: isVerified(),
+    name: name().trim() || null,
     settings: {
       template_defaults: templateDefaults().map((value) => value.trim() || "default"),
       timezone: timezone().trim() || null,
@@ -94,31 +85,18 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
   return (
     <form id={props.formId} class="space-y-8" onSubmit={handleSubmit}>
       <div class="rounded-xl border border-amber-100/80 bg-white/90 p-6 shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-lg font-semibold text-stone-800">Profile</h2>
-            <p class="text-sm text-stone-500">Update your account information.</p>
-          </div>
-          <div class="text-xs text-stone-400">Email cannot be changed</div>
-        </div>
+        <h2 class="text-lg font-semibold text-stone-800">Profile</h2>
 
         <div class="space-y-4">
           <div class="space-y-1">
-            <label class="text-xs font-medium text-neutral-600">Email</label>
-            <div class="w-full rounded-lg border border-dashed border-amber-100/80 bg-amber-50/40 px-4 py-3 text-neutral-700">
-              {props.initialData.email}
-            </div>
-          </div>
-
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-neutral-600" for="profile-phone">
-              Phone number
+            <label class="text-xs font-medium text-neutral-600" for="profile-name">
+              What Lykke calls you
             </label>
             <Input
-              id="profile-phone"
-              placeholder="Phone number"
-              value={phoneNumber}
-              onChange={setPhoneNumber}
+              id="profile-name"
+              placeholder="Name"
+              value={name}
+              onChange={setName}
             />
           </div>
 
@@ -134,53 +112,6 @@ const ProfileForm: Component<ProfileFormProps> = (props) => {
             />
           </div>
 
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-neutral-600" for="profile-status">
-              Status
-            </label>
-            <Select<UserStatus>
-              id="profile-status"
-              value={status}
-              onChange={setStatus}
-              options={["active", "new-lead"]}
-              placeholder="Status"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div class="rounded-xl border border-amber-100/80 bg-white/90 p-6 shadow-sm space-y-4">
-        <h2 class="text-lg font-semibold text-stone-800">Access flags</h2>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <label class="flex items-center gap-3 rounded-md border border-amber-100/80 px-3 py-2">
-            <input
-              type="checkbox"
-              checked={isActive()}
-              onChange={(event) => setIsActive(event.currentTarget.checked)}
-              class="h-4 w-4 rounded border-neutral-300 text-stone-900 focus:ring-amber-300"
-            />
-            <span class="text-sm text-neutral-800">Active</span>
-          </label>
-
-          <label class="flex items-center gap-3 rounded-md border border-amber-100/80 px-3 py-2">
-            <input
-              type="checkbox"
-              checked={isSuperuser()}
-              onChange={(event) => setIsSuperuser(event.currentTarget.checked)}
-              class="h-4 w-4 rounded border-neutral-300 text-stone-900 focus:ring-amber-300"
-            />
-            <span class="text-sm text-neutral-800">Superuser</span>
-          </label>
-
-          <label class="flex items-center gap-3 rounded-md border border-amber-100/80 px-3 py-2">
-            <input
-              type="checkbox"
-              checked={isVerified()}
-              onChange={(event) => setIsVerified(event.currentTarget.checked)}
-              class="h-4 w-4 rounded border-neutral-300 text-stone-900 focus:ring-amber-300"
-            />
-            <span class="text-sm text-neutral-800">Verified</span>
-          </label>
         </div>
       </div>
 

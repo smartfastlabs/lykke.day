@@ -23,7 +23,7 @@ class _ProcessBrainDumpItemJob:
 
 
 @dataclass(frozen=True)
-class _ProcessInboundSmsJob:
+class _ProcessChatMessageJob:
     user_id: UUID
     message_id: UUID
 
@@ -34,7 +34,7 @@ class WorkersToSchedule(WorkersToScheduleProtocol):
     def __init__(self, worker_registry: WorkerRegistry) -> None:
         self._worker_registry = worker_registry
         self._pending_brain_dump_items: list[_ProcessBrainDumpItemJob] = []
-        self._pending_inbound_sms: list[_ProcessInboundSmsJob] = []
+        self._pending_chat_messages: list[_ProcessChatMessageJob] = []
 
     def schedule_process_brain_dump_item(
         self, *, user_id: UUID, day_date: str, item_id: UUID
@@ -48,18 +48,18 @@ class WorkersToSchedule(WorkersToScheduleProtocol):
             )
         )
 
-    def schedule_process_inbound_sms_message(
+    def schedule_process_chat_message(
         self, *, user_id: UUID, message_id: UUID
     ) -> None:
-        """Add an inbound-SMS job to be sent to the broker after commit."""
-        self._pending_inbound_sms.append(
-            _ProcessInboundSmsJob(user_id=user_id, message_id=message_id)
+        """Add an chat-message job to be sent to the broker after commit."""
+        self._pending_chat_messages.append(
+            _ProcessChatMessageJob(user_id=user_id, message_id=message_id)
         )
 
     async def flush(self) -> None:
         """Send all scheduled workers to the broker."""
         from .brain_dump import process_brain_dump_item_task
-        from .inbound_sms import process_inbound_sms_message_task
+        from .chat import process_chat_message_task
 
         for brain_dump_job in self._pending_brain_dump_items:
             worker_label = "process_brain_dump_item_task"
@@ -78,16 +78,16 @@ class WorkersToSchedule(WorkersToScheduleProtocol):
                     f"Failed to schedule worker {worker_label}: {exc}",
                 )
 
-        for inbound_sms_job in self._pending_inbound_sms:
-            worker_label = "process_inbound_sms_message_task"
+        for chat_message_job in self._pending_chat_messages:
+            worker_label = "process_chat_message_task"
             try:
                 resolved_worker = self._worker_registry.get_worker(
-                    process_inbound_sms_message_task
+                    process_chat_message_task
                 )
                 worker_label = getattr(resolved_worker, "task_name", str(resolved_worker))
                 await resolved_worker.kiq(
-                    user_id=inbound_sms_job.user_id,
-                    message_id=inbound_sms_job.message_id,
+                    user_id=chat_message_job.user_id,
+                    message_id=chat_message_job.message_id,
                 )
             except Exception as exc:  # pylint: disable=broad-except
                 logger.error(
@@ -95,4 +95,4 @@ class WorkersToSchedule(WorkersToScheduleProtocol):
                 )
 
         self._pending_brain_dump_items.clear()
-        self._pending_inbound_sms.clear()
+        self._pending_chat_messages.clear()

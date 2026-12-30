@@ -4,8 +4,7 @@ import { Component, Show, createMemo, createSignal } from "solid-js";
 import ProfileForm from "@/components/profile/Form";
 import SettingsPage from "@/components/shared/SettingsPage";
 import { useAuth } from "@/providers/auth";
-import { globalNotifications } from "@/providers/notifications";
-import { authAPI, calendarAPI } from "@/utils/api";
+import { authAPI } from "@/utils/api";
 import type { UserProfileUpdate } from "@/types/api/user";
 
 const ProfileSettingsPage: Component = () => {
@@ -13,17 +12,12 @@ const ProfileSettingsPage: Component = () => {
   const { user, refetch } = useAuth();
   const [error, setError] = createSignal("");
   const [isLoading, setIsLoading] = createSignal(false);
-  const [isResettingCalendars, setIsResettingCalendars] = createSignal(false);
   const [isDirty, setIsDirty] = createSignal(false);
 
   const serializeProfile = (payload: UserProfileUpdate) => {
     const settings = payload.settings;
     return JSON.stringify({
-      phone_number: payload.phone_number ?? null,
-      status: payload.status,
-      is_active: payload.is_active,
-      is_superuser: payload.is_superuser,
-      is_verified: payload.is_verified,
+      name: payload.name ?? null,
       settings: {
         timezone: settings?.timezone ?? null,
         template_defaults: settings?.template_defaults ?? [],
@@ -35,11 +29,7 @@ const ProfileSettingsPage: Component = () => {
     const current = user();
     if (!current) return null;
     const payload: UserProfileUpdate = {
-      phone_number: current.phone_number ?? null,
-      status: current.status,
-      is_active: current.is_active,
-      is_superuser: current.is_superuser,
-      is_verified: current.is_verified,
+      name: current.name ?? null,
       settings: {
         timezone: current.settings.timezone ?? null,
         template_defaults: current.settings.template_defaults ?? [],
@@ -69,26 +59,6 @@ const ProfileSettingsPage: Component = () => {
     }
   };
 
-  const handleResetCalendars = async () => {
-    if (isResettingCalendars()) return;
-
-    setIsResettingCalendars(true);
-    try {
-      await calendarAPI.resetSubscriptions();
-      globalNotifications.addSuccess(
-        "Calendar entries cleared and subscriptions refreshed"
-      );
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to refresh calendar subscriptions";
-      globalNotifications.addError(message);
-    } finally {
-      setIsResettingCalendars(false);
-    }
-  };
-
   return (
     <Show
       when={user()}
@@ -107,7 +77,7 @@ const ProfileSettingsPage: Component = () => {
                     Profile
                   </div>
                   <div class="text-lg font-semibold text-stone-800">
-                    {current().email}
+                    {current().name || "Your profile"}
                   </div>
                   <Show
                     when={isDirty()}
@@ -127,14 +97,6 @@ const ProfileSettingsPage: Component = () => {
                     class="w-full sm:w-auto rounded-full bg-stone-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isLoading() ? "Saving..." : "Save changes"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResetCalendars}
-                    disabled={isResettingCalendars()}
-                    class="w-full sm:w-auto rounded-full border border-stone-200 bg-white px-5 py-3 text-sm font-semibold text-stone-600 shadow-sm transition hover:border-stone-300 hover:text-stone-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isResettingCalendars() ? "Resetting..." : "Reset calendar sync"}
                   </button>
                 </div>
               </div>

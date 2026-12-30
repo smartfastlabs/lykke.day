@@ -19,7 +19,6 @@ if TYPE_CHECKING:
         RoutineDefinitionTask,
         TimeWindow,
     )
-    from .sync import SyncSubscription
     from .task import (
         CalendarEntryAttendanceStatus,
         EventCategory,
@@ -34,7 +33,7 @@ if TYPE_CHECKING:
         TimeBlockCategory,
         TimeBlockType,
     )
-    from .user import UserSettingUpdate, UserStatus
+    from .user import UserSettingUpdate
 
 
 @dataclass(kw_only=True)
@@ -107,14 +106,8 @@ class RoutineDefinitionUpdateObject(BaseUpdateObject):
 class UserUpdateObject(BaseUpdateObject):
     """Update object for User entity."""
 
-    email: str | None = None
-    phone_number: str | None = None
-    hashed_password: str | None = None
-    is_active: bool | None = None
-    is_superuser: bool | None = None
-    is_verified: bool | None = None
+    name: str | None = None
     settings_update: UserSettingUpdate | None = None
-    status: UserStatus | None = None
 
 
 @dataclass(kw_only=True)
@@ -128,6 +121,13 @@ class AuthTokenUpdateObject(BaseUpdateObject):
     client_secret: str | None = None
     scopes: list[Any] | None = None
     expires_at: datetime | None = None
+
+
+@dataclass(kw_only=True)
+class DeviceSessionUpdateObject(BaseUpdateObject):
+    """Update object for DeviceSession entity."""
+
+    last_seen_at: datetime | None = None
 
 
 @dataclass(kw_only=True)
@@ -149,11 +149,8 @@ class CalendarUpdateObject(BaseUpdateObject):
     """Update object for Calendar entity."""
 
     name: str | None = None
-    auth_token_id: UUID | None = None
     default_event_category: EventCategory | None = None
-    last_sync_at: datetime | None = None
-    sync_subscription: SyncSubscription | None = None
-    sync_subscription_id: str | None = None
+    sync_enabled: bool | None = None
 
 
 @dataclass(kw_only=True)

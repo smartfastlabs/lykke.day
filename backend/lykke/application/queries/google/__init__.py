@@ -1,13 +1,15 @@
-"""Google query handlers."""
+"""Google query handlers. Only the command line uses these, never the API."""
 
-from .verify_google_webhook import (
-    VerifyGoogleWebhookHandler,
-    VerifyGoogleWebhookQuery,
-    VerifyGoogleWebhookResult,
+from .get_google_status import (
+    GetGoogleStatusHandler,
+    GetGoogleStatusQuery,
+    GoogleAccount,
+    GoogleStatus,
 )
 
 __all__ = [
-    "VerifyGoogleWebhookHandler",
-    "VerifyGoogleWebhookQuery",
-    "VerifyGoogleWebhookResult",
+    "GetGoogleStatusHandler",
+    "GetGoogleStatusQuery",
+    "GoogleAccount",
+    "GoogleStatus",
 ]

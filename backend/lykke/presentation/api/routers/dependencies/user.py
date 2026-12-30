@@ -1,162 +1,103 @@
-"""User dependency for API routes."""
+"""Who is making this request.
 
-from typing import TYPE_CHECKING, Annotated, Any, cast
+`authenticate_device` guards the whole API router, so every route is private unless it
+is mounted on the public router on purpose. It works for HTTP and WebSocket routes.
+"""
+
+import asyncio
+from typing import Annotated
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import Depends, Request, WebSocket
-from fastapi_users.exceptions import UserNotExists
-from loguru import logger
+from fastapi import Depends, HTTPException, WebSocket, WebSocketException
+from starlette.requests import HTTPConnection
 
-from lykke.core.exceptions import AuthenticationError
-from lykke.domain import value_objects
+from lykke.application.commands.auth import (
+    AuthenticatedDevice,
+    AuthenticateDeviceCommand,
+    AuthenticateDeviceHandler,
+)
+from lykke.application.queries.auth import GetDeviceHandler, GetDeviceQuery
+from lykke.core.config import settings
+from lykke.core.exceptions import AuthenticationError, NotFoundError
 from lykke.domain.entities import UserEntity
-from lykke.infrastructure.auth import current_active_user, get_jwt_strategy, get_user_db
-from lykke.infrastructure.database.tables import User as UserDB
+from lykke.infrastructure.gateways import StubPubSubGateway
+from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
+from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 
-if TYPE_CHECKING:
-    from datetime import datetime
+COOKIE_NAME = "lykke_auth"
+WS_SIGNED_OUT = 4401
+WS_WRONG_ORIGIN = 4403
+_SESSION_CHECK_SECONDS = 5.0
 
 
-def _db_user_to_entity(user: UserDB) -> UserEntity:
-    """Convert SQLAlchemy User model to domain entity.
+def _is_same_origin(connection: HTTPConnection) -> bool:
+    """Browsers don't apply CORS to WebSockets, so check where the page came from.
 
-    Args:
-        user: SQLAlchemy User model
-
-    Returns:
-        User domain entity
+    Clients that aren't browsers send no Origin, and have no cookies to steal.
     """
-    settings_data = cast("dict[str, Any] | None", user.settings)
-    settings = value_objects.UserSetting.from_dict(settings_data)
+    origin = connection.headers.get("origin")
+    if origin is None:
+        return True
+    allowed_hosts = {
+        connection.headers.get("host"),
+        urlsplit(settings.WEB_DOMAIN).netloc,
+    }
+    return urlsplit(origin).netloc in allowed_hosts
 
-    return UserEntity(
-        id=user.id,
-        email=user.email,
-        phone_number=cast("str | None", user.phone_number),
-        hashed_password=user.hashed_password,
-        is_active=user.is_active,
-        is_superuser=user.is_superuser,
-        is_verified=user.is_verified,
-        settings=settings,
-        created_at=cast("datetime", user.created_at),
-        updated_at=cast("datetime | None", user.updated_at),
+
+def get_authenticate_device_handler() -> AuthenticateDeviceHandler:
+    """Get the handler that decides who is signed in, for HTTP and WebSocket routes."""
+    return AuthenticateDeviceHandler(
+        identity_access=UnauthenticatedIdentityAccess(),
+        # It only records when a device was last used, which apps don't hear about.
+        uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway()),
     )
+
+
+async def authenticate_device(
+    connection: HTTPConnection,
+    handler: Annotated[
+        AuthenticateDeviceHandler, Depends(get_authenticate_device_handler)
+    ],
+) -> AuthenticatedDevice:
+    """Resolve the signed-in device, or reject the request."""
+    is_websocket = connection.scope["type"] == "websocket"
+    if is_websocket and not _is_same_origin(connection):
+        raise WebSocketException(code=WS_WRONG_ORIGIN, reason="Wrong origin")
+
+    try:
+        return await handler.handle(
+            AuthenticateDeviceCommand(token=connection.cookies.get(COOKIE_NAME, ""))
+        )
+    except AuthenticationError as error:
+        if is_websocket:
+            raise WebSocketException(code=WS_SIGNED_OUT, reason="Signed out") from error
+        raise HTTPException(status_code=401, detail=error.message) from error
+
+
+async def get_current_user(
+    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
+) -> UserEntity:
+    """Get the owner, for HTTP and WebSocket routes alike."""
+    return device.user
+
+
+async def close_when_signed_out(
+    websocket: WebSocket, session_id: UUID, handler: GetDeviceHandler
+) -> None:
+    """Close an open WebSocket once its device has been removed.
+
+    Devices can be removed from the command line, a separate process, so this polls.
+    """
+    try:
+        while True:
+            await handler.handle(GetDeviceQuery(device_session_id=session_id))
+            await asyncio.sleep(_SESSION_CHECK_SECONDS)
+    except NotFoundError:
+        await websocket.close(code=WS_SIGNED_OUT, reason="Signed out")
 
 
 def build_synthetic_user(user_id: UUID) -> UserEntity:
     """Build a synthetic user for system-driven flows."""
-    return UserEntity(
-        id=user_id,
-        email=f"synthetic+{user_id}@lykke.day",
-        hashed_password="!",
-        is_active=True,
-        is_superuser=False,
-        is_verified=True,
-        status=value_objects.UserStatus.ACTIVE,
-    )
-
-
-async def get_current_user(
-    user: Annotated[UserDB, Depends(current_active_user)],
-) -> UserEntity:
-    """Get the current user from fastapi-users and convert to domain entity.
-
-    Works for HTTP requests using FastAPI Users authentication.
-
-    Args:
-        user: SQLAlchemy User model from fastapi-users
-
-    Returns:
-        User domain entity
-    """
-    return _db_user_to_entity(user)
-
-
-async def get_current_user_from_token(websocket: WebSocket) -> UserEntity:
-    """Authenticate user from WebSocket connection.
-
-    Extracts JWT token from cookies or query parameters and validates it.
-
-    Args:
-        websocket: WebSocket connection
-
-    Returns:
-        Authenticated user entity
-
-    Raises:
-        AuthenticationError: If authentication fails
-    """
-    # Try to get token from cookie first
-    token = websocket.cookies.get("lykke_auth")
-    logger.debug(
-        f"get_current_user_from_token: cookie token={'present' if token else 'missing'}"
-    )
-
-    # Fallback to query parameter for non-browser clients
-    if not token:
-        token = websocket.query_params.get("token")
-        logger.debug(
-            f"get_current_user_from_token: query param token={'present' if token else 'missing'}"
-        )
-
-    if not token:
-        logger.warning(
-            "get_current_user_from_token: No token found in cookies or query params"
-        )
-        raise AuthenticationError("Authentication token not provided")
-
-    try:
-        # Decode JWT token
-        # We need to create a user_manager to parse the token
-        from lykke.infrastructure.auth import (
-            get_async_session,
-            get_user_db,
-            get_user_manager,
-        )
-
-        async for session in get_async_session():
-            async for user_db in get_user_db(session):
-                async for user_manager in get_user_manager(user_db):
-                    jwt_strategy = get_jwt_strategy()
-                    result: Any = await jwt_strategy.read_token(
-                        token, user_manager=user_manager
-                    )
-
-                    if result is None:
-                        raise AuthenticationError("Invalid authentication token")
-
-                    # read_token can return either a user object or a user ID string
-                    # Check if it's already a user object
-                    from lykke.infrastructure.database.tables import User as UserDB
-
-                    if isinstance(result, UserDB):
-                        user = result
-                    elif isinstance(result, (str, UUID)):
-                        # It's a user ID (string or UUID), fetch the user
-                        user_id = UUID(result) if isinstance(result, str) else result
-                        fetched_user = await user_db.get(user_id)
-                        if fetched_user is None:
-                            raise UserNotExists()
-                        user = fetched_user
-                    else:
-                        raise AuthenticationError("Invalid token result type")
-
-                    if not user.is_active:
-                        raise AuthenticationError("User is not active")
-
-                    # Convert to domain entity
-                    logger.debug(
-                        f"get_current_user_from_token: returning user {user.id}"
-                    )
-                    return _db_user_to_entity(user)
-
-        raise AuthenticationError("Failed to get database session")
-
-    except UserNotExists as e:
-        logger.warning("get_current_user_from_token: user not found")
-        raise AuthenticationError("User not found") from e
-    except AuthenticationError:
-        raise
-    except Exception as e:
-        logger.error(f"get_current_user_from_token: exception: {e!s}")
-        raise AuthenticationError(f"Authentication failed: {e!s}") from e
+    return UserEntity(id=user_id)

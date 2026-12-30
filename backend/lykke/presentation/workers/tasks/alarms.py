@@ -38,7 +38,7 @@ async def trigger_alarms_for_all_users_task(
     """Trigger alarms for all users every minute."""
     logger.info("Starting alarm trigger evaluation for all users")
 
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     logger.info(f"Found {len(users)} users to evaluate alarms")
 
     task = enqueue_task or trigger_alarms_for_user_task

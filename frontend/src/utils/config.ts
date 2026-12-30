@@ -6,36 +6,17 @@
  */
 
 /**
- * Check if we're running in production
- *
- * Production: lykke.day domain
- * Development: anything else (localhost, etc.)
- */
-export function isProduction(): boolean {
-  return window.location.hostname === "lykke.day";
-}
-
-/**
  * Get the API base URL for WebSocket connections
  *
- * In development: connects directly to backend (localhost:8080)
- * In production: connects to api.lykke.day (WebSockets can't go through Netlify proxy)
+ * The dev server doesn't proxy WebSockets, so in development they go straight to the
+ * backend. Otherwise they use the same address and /api path as every other request.
  */
 export function getWebSocketBaseUrl(): string {
-  // Check for explicit config via environment variable
   const envUrl = import.meta.env.VITE_WEBSOCKET_BASE_URL;
-  if (envUrl) {
-    return envUrl;
-  }
-
-  // Default based on environment
-  if (isProduction()) {
-    // Production: connect to API subdomain (WebSockets can't use Netlify proxy)
-    return "api.lykke.day";
-  } else {
-    // Development: connect directly to backend
-    return "localhost:8080";
-  }
+  if (envUrl) return envUrl;
+  return import.meta.env.DEV
+    ? "localhost:8080"
+    : `${window.location.host}/api`;
 }
 
 /**

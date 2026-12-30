@@ -14,8 +14,7 @@ from lykke.domain.value_objects.update import UserUpdateObject
 
 def test_user_post_init_normalizes_settings_dict() -> None:
     user = UserEntity(
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings={"timezone": "UTC"},
     )
 
@@ -24,15 +23,15 @@ def test_user_post_init_normalizes_settings_dict() -> None:
 
 
 def test_user_apply_update_adds_event_and_updates_timestamp() -> None:
-    user = UserEntity(email="test@example.com", hashed_password="hash")
+    user = UserEntity(name="Test")
     update = UserUpdateObject(
-        email="new@example.com",
+        name="New",
         settings_update=value_objects.UserSettingUpdate.from_dict({"timezone": "UTC"}),
     )
 
     updated = user.apply_update(update, UserUpdatedEvent)
 
-    assert updated.email == "new@example.com"
+    assert updated.name == "New"
     assert updated.updated_at is not None
     assert updated.updated_at.tzinfo == UTC
     events = updated.collect_events()
@@ -41,7 +40,7 @@ def test_user_apply_update_adds_event_and_updates_timestamp() -> None:
 
 
 def test_user_create_and_delete_emit_events() -> None:
-    user = UserEntity(email="test@example.com", hashed_password="hash")
+    user = UserEntity(name="Test")
 
     user.create()
     events = user.collect_events()
@@ -54,7 +53,7 @@ def test_user_create_and_delete_emit_events() -> None:
 
 def test_user_id_property_aliases_id() -> None:
     user_id = uuid4()
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="hash")
+    user = UserEntity(id=user_id, name="Test")
 
     assert user.user_id == user_id
 

@@ -8,19 +8,14 @@ from typing import TYPE_CHECKING, TypeVar, cast, overload
 from lykke.application.commands.base import BaseCommandHandler
 from lykke.application.commands.brain_dump import ProcessBrainDumpHandler
 from lykke.application.commands.calendar import (
-    ResetCalendarDataHandler,
-    ResetCalendarSyncHandler,
-    ResyncCalendarHandler,
-    SubscribeCalendarHandler,
     SyncAllCalendarsHandler,
     SyncCalendarHandler,
-    UnsubscribeCalendarHandler,
 )
 from lykke.application.commands.day import AddAlarmToDayHandler, UpdateDayHandler
 from lykke.application.commands.day.reschedule_day import RescheduleDayHandler
 from lykke.application.commands.day.schedule_day import ScheduleDayHandler
-from lykke.application.commands.google import HandleGoogleLoginCallbackHandler
-from lykke.application.commands.message import ProcessInboundSmsHandler
+from lykke.application.commands.google import ConnectGoogleHandler, DisconnectGoogleHandler
+from lykke.application.commands.message import ProcessChatMessageHandler
 from lykke.application.commands.notifications import (
     CalendarEntryNotificationHandler,
     MorningOverviewHandler,
@@ -36,10 +31,13 @@ from lykke.application.commands.task import (
     RecordTaskActionHandler,
 )
 from lykke.application.gateways.google_protocol import GoogleCalendarGatewayProtocol
+from lykke.application.gateways.google_sign_in_protocol import (
+    GoogleSignInGatewayProtocol,
+)
 from lykke.application.gateways.llm_gateway_factory_protocol import (
     LLMGatewayFactoryProtocol,
 )
-from lykke.application.gateways.sms_provider_protocol import SMSProviderProtocol
+from lykke.application.gateways.lock_protocol import LockGatewayProtocol
 from lykke.application.gateways.web_push_protocol import WebPushGatewayProtocol
 from lykke.application.identity import CurrentUserAccessProtocol
 from lykke.application.queries import (
@@ -52,8 +50,8 @@ from lykke.application.queries import (
 from lykke.application.queries.base import BaseQueryHandler
 from lykke.infrastructure.gateways import (
     GoogleCalendarGateway,
-    RedisPubSubGateway,
-    TwilioGateway,
+    GoogleSignInGateway,
+    RedisLockGateway,
     WebPushGateway,
 )
 from lykke.infrastructure.user_scoped import CurrentUserAccess
@@ -78,10 +76,6 @@ def _default_google_gateway() -> GoogleCalendarGatewayProtocol:
 
 def _default_web_push_gateway() -> WebPushGatewayProtocol:
     return WebPushGateway()
-
-
-def _default_sms_gateway() -> SMSProviderProtocol:
-    return TwilioGateway()
 
 
 def _default_llm_gateway_factory() -> LLMGatewayFactoryProtocol:
@@ -263,66 +257,6 @@ def _build_sync_all_calendars_handler(
     )
 
 
-def _build_subscribe_calendar_handler(
-    factory: CommandHandlerFactory,
-) -> SubscribeCalendarHandler:
-    return SubscribeCalendarHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_unsubscribe_calendar_handler(
-    factory: CommandHandlerFactory,
-) -> UnsubscribeCalendarHandler:
-    return UnsubscribeCalendarHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_resync_calendar_handler(
-    factory: CommandHandlerFactory,
-) -> ResyncCalendarHandler:
-    return ResyncCalendarHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_reset_calendar_data_handler(
-    factory: CommandHandlerFactory,
-) -> ResetCalendarDataHandler:
-    return ResetCalendarDataHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
-def _build_reset_calendar_sync_handler(
-    factory: CommandHandlerFactory,
-) -> ResetCalendarSyncHandler:
-    return ResetCalendarSyncHandler(
-        user=factory.user,
-        uow_factory=factory.uow_factory,
-        command_factory=factory,
-        gateway_factory=factory,
-        repository_factory=factory.ro_repo_factory,
-    )
-
-
 def _build_send_push_notification_handler(
     factory: CommandHandlerFactory,
 ) -> SendPushNotificationHandler:
@@ -335,10 +269,22 @@ def _build_send_push_notification_handler(
     )
 
 
-def _build_google_login_callback_handler(
+def _build_connect_google_handler(
     factory: CommandHandlerFactory,
-) -> HandleGoogleLoginCallbackHandler:
-    return HandleGoogleLoginCallbackHandler(
+) -> ConnectGoogleHandler:
+    return ConnectGoogleHandler(
+        user=factory.user,
+        uow_factory=factory.uow_factory,
+        command_factory=factory,
+        gateway_factory=factory,
+        repository_factory=factory.ro_repo_factory,
+    )
+
+
+def _build_disconnect_google_handler(
+    factory: CommandHandlerFactory,
+) -> DisconnectGoogleHandler:
+    return DisconnectGoogleHandler(
         user=factory.user,
         uow_factory=factory.uow_factory,
         command_factory=factory,
@@ -407,10 +353,10 @@ def _build_process_brain_dump_handler(
     )
 
 
-def _build_process_inbound_sms_handler(
+def _build_process_chat_message_handler(
     factory: CommandHandlerFactory,
-) -> ProcessInboundSmsHandler:
-    return ProcessInboundSmsHandler(
+) -> ProcessChatMessageHandler:
+    return ProcessChatMessageHandler(
         user=factory.user,
         uow_factory=factory.uow_factory,
         command_factory=factory,
@@ -427,19 +373,15 @@ DEFAULT_COMMAND_HANDLER_REGISTRY: dict[
     UpdateDayHandler: _build_update_day_handler,
     SyncCalendarHandler: _build_sync_calendar_handler,
     SyncAllCalendarsHandler: _build_sync_all_calendars_handler,
-    SubscribeCalendarHandler: _build_subscribe_calendar_handler,
-    UnsubscribeCalendarHandler: _build_unsubscribe_calendar_handler,
-    ResyncCalendarHandler: _build_resync_calendar_handler,
-    ResetCalendarDataHandler: _build_reset_calendar_data_handler,
-    ResetCalendarSyncHandler: _build_reset_calendar_sync_handler,
     SendPushNotificationHandler: _build_send_push_notification_handler,
-    HandleGoogleLoginCallbackHandler: _build_google_login_callback_handler,
+    ConnectGoogleHandler: _build_connect_google_handler,
+    DisconnectGoogleHandler: _build_disconnect_google_handler,
     SmartNotificationHandler: _build_smart_notification_handler,
     CalendarEntryNotificationHandler: _build_calendar_entry_notification_handler,
     MorningOverviewHandler: _build_morning_overview_handler,
     UserStatusUseCaseHandler: _build_user_status_use_case_handler,
     ProcessBrainDumpHandler: _build_process_brain_dump_handler,
-    ProcessInboundSmsHandler: _build_process_inbound_sms_handler,
+    ProcessChatMessageHandler: _build_process_chat_message_handler,
 }
 
 
@@ -457,7 +399,6 @@ class CommandHandlerFactory:
         google_gateway_provider: Callable[[], GoogleCalendarGatewayProtocol]
         | None = None,
         web_push_gateway_provider: Callable[[], WebPushGatewayProtocol] | None = None,
-        sms_gateway_provider: Callable[[], SMSProviderProtocol] | None = None,
         llm_gateway_factory_provider: Callable[[], LLMGatewayFactoryProtocol]
         | None = None,
         registry: dict[type[BaseCommandHandler], CommandHandlerProvider] | None = None,
@@ -479,13 +420,11 @@ class CommandHandlerFactory:
         self._web_push_gateway_provider = (
             web_push_gateway_provider or _default_web_push_gateway
         )
-        self._sms_gateway_provider = sms_gateway_provider or _default_sms_gateway
         self._llm_gateway_factory_provider = (
             llm_gateway_factory_provider or _default_llm_gateway_factory
         )
         self._google_gateway: GoogleCalendarGatewayProtocol | None = None
         self._web_push_gateway: WebPushGatewayProtocol | None = None
-        self._sms_gateway: SMSProviderProtocol | None = None
         self._llm_gateway_factory: LLMGatewayFactoryProtocol | None = None
 
     @property
@@ -507,12 +446,6 @@ class CommandHandlerFactory:
         if self._web_push_gateway is None:
             self._web_push_gateway = self._web_push_gateway_provider()
         return self._web_push_gateway
-
-    @property
-    def sms_gateway(self) -> SMSProviderProtocol:
-        if self._sms_gateway is None:
-            self._sms_gateway = self._sms_gateway_provider()
-        return self._sms_gateway
 
     @property
     def llm_gateway_factory(self) -> LLMGatewayFactoryProtocol:
@@ -540,38 +473,18 @@ class CommandHandlerFactory:
 
     @overload
     def create(
-        self, handler_class: type[SubscribeCalendarHandler]
-    ) -> SubscribeCalendarHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[UnsubscribeCalendarHandler]
-    ) -> UnsubscribeCalendarHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[ResyncCalendarHandler]
-    ) -> ResyncCalendarHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[ResetCalendarDataHandler]
-    ) -> ResetCalendarDataHandler: ...
-
-    @overload
-    def create(
-        self, handler_class: type[ResetCalendarSyncHandler]
-    ) -> ResetCalendarSyncHandler: ...
-
-    @overload
-    def create(
         self, handler_class: type[SendPushNotificationHandler]
     ) -> SendPushNotificationHandler: ...
 
     @overload
     def create(
-        self, handler_class: type[HandleGoogleLoginCallbackHandler]
-    ) -> HandleGoogleLoginCallbackHandler: ...
+        self, handler_class: type[ConnectGoogleHandler]
+    ) -> ConnectGoogleHandler: ...
+
+    @overload
+    def create(
+        self, handler_class: type[DisconnectGoogleHandler]
+    ) -> DisconnectGoogleHandler: ...
 
     @overload
     def create(
@@ -590,8 +503,8 @@ class CommandHandlerFactory:
 
     @overload
     def create(
-        self, handler_class: type[ProcessInboundSmsHandler]
-    ) -> ProcessInboundSmsHandler: ...
+        self, handler_class: type[ProcessChatMessageHandler]
+    ) -> ProcessChatMessageHandler: ...
 
     @overload
     def create(self, handler_class: type[CommandHandlerT]) -> CommandHandlerT: ...
@@ -625,8 +538,9 @@ class CommandHandlerFactory:
     ) -> Callable[[], object] | None:
         return {
             GoogleCalendarGatewayProtocol: lambda: self.google_gateway,
+            GoogleSignInGatewayProtocol: GoogleSignInGateway,
+            LockGatewayProtocol: RedisLockGateway,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
-            SMSProviderProtocol: lambda: self.sms_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,
             CurrentUserAccessProtocol: lambda: CurrentUserAccess(user=self.user),
         }.get(gateway_type)

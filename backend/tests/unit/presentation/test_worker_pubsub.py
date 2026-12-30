@@ -39,7 +39,7 @@ class TestWorkerPubSubGateway:
 
         # The factory should have a RedisPubSubGateway, not StubPubSubGateway
         # We check this by creating a UoW and inspecting its gateway
-        user = UserEntity(email="test@example.com", hashed_password="!")
+        user = UserEntity(name="Test")
         uow = factory.create(user=user)
         assert hasattr(uow, "_pubsub_gateway")
         assert isinstance(uow._pubsub_gateway, RedisPubSubGateway), (
@@ -52,7 +52,7 @@ class TestWorkerPubSubGateway:
         custom_gateway = RedisPubSubGateway()
         factory = get_unit_of_work_factory(pubsub_gateway=custom_gateway)
 
-        user = UserEntity(email="test@example.com", hashed_password="!")
+        user = UserEntity(name="Test")
         uow = factory.create(user=user)
         assert uow._pubsub_gateway is custom_gateway
 
@@ -97,8 +97,8 @@ class TestSyncTaskPubSubBroadcast:
     """Tests to verify sync tasks properly broadcast stream updates."""
 
     @pytest.mark.asyncio
-    async def test_sync_single_calendar_task_broadcasts_updates(self):
-        """Test that sync_single_calendar_task uses a gateway that broadcasts.
+    async def test_sync_calendars_task_broadcasts_updates(self):
+        """Test that sync_calendars_task uses a gateway that broadcasts.
 
         This is a design test - verifying that the task creates and uses
         a RedisPubSubGateway that will actually publish messages.
@@ -108,7 +108,7 @@ class TestSyncTaskPubSubBroadcast:
 
         try:
             factory = get_unit_of_work_factory(pubsub_gateway=gateway)
-            user = UserEntity(email="test@example.com", hashed_password="!")
+            user = UserEntity(name="Test")
             uow = factory.create(user=user)
 
             # Verify the gateway is properly connected
@@ -124,7 +124,7 @@ class TestSyncTaskPubSubBroadcast:
         never in production workers.
         """
         factory = get_unit_of_work_factory()
-        user = UserEntity(email="test@example.com", hashed_password="!")
+        user = UserEntity(name="Test")
         uow = factory.create(user=user)
 
         # The gateway should NOT be a StubPubSubGateway

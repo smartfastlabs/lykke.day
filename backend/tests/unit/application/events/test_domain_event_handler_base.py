@@ -71,7 +71,7 @@ async def test_dispatch_skips_event_without_uuid_user_id() -> None:
     allow(ro_factory).create.and_return(ro_repos)
 
     async def user_loader(user_id: UUID) -> UserEntity:
-        return UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+        return UserEntity(id=user_id, name="Test")
 
     DomainEventHandler.register_all_handlers(
         ro_repo_factory=ro_factory,
@@ -95,7 +95,7 @@ async def test_dispatch_warns_when_ro_repo_factory_missing() -> None:
             raise AssertionError("Should not be called without ro_repo_factory")
 
     async def user_loader(user_id: UUID) -> UserEntity:
-        return UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+        return UserEntity(id=user_id, name="Test")
 
     DomainEventHandler.register_all_handlers(
         ro_repo_factory=None,
@@ -129,7 +129,7 @@ async def test_dispatch_event_creates_handler_instances() -> None:
     )
 
     async def user_loader(user_id: UUID) -> UserEntity:
-        return UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+        return UserEntity(id=user_id, name="Test")
 
     DomainEventHandler.register_all_handlers(
         ro_repo_factory=ro_factory,

@@ -15,7 +15,6 @@ from lykke.application.commands.push_subscription import (
     SendPushNotificationCommand,
     SendPushNotificationHandler,
 )
-from lykke.application.gateways.sms_provider_protocol import SMSProviderProtocol
 from lykke.application.notifications import (
     build_notification_payload_for_calendar_entry_reminder,
     format_calendar_entry_time,
@@ -25,7 +24,6 @@ from lykke.application.notifications import (
 from lykke.application.repositories import (
     CalendarEntryRepositoryReadOnlyProtocol,
     DayRepositoryReadOnlyProtocol,
-    MessageRepositoryReadOnlyProtocol,
     PushNotificationRepositoryReadOnlyProtocol,
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
@@ -41,11 +39,9 @@ from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntryEntity,
     DayEntity,
-    MessageEntity,
     PushNotificationEntity,
     UserEntity,
 )
-from lykke.domain.events.ai_chat_events import MessageSentEvent
 from lykke.domain.events.day_events import AlarmTriggeredEvent
 
 EVALUATION_WINDOW = timedelta(minutes=1)
@@ -66,11 +62,9 @@ class CalendarEntryNotificationHandler(
 
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     day_ro_repo: DayRepositoryReadOnlyProtocol
-    message_ro_repo: MessageRepositoryReadOnlyProtocol
     push_notification_ro_repo: PushNotificationRepositoryReadOnlyProtocol
     push_subscription_ro_repo: PushSubscriptionRepositoryReadOnlyProtocol
     send_push_notification_handler: SendPushNotificationHandler
-    sms_gateway: SMSProviderProtocol
 
     async def handle(self, command: CalendarEntryNotificationCommand) -> None:
         _ = command.triggered_by
@@ -158,9 +152,6 @@ class CalendarEntryNotificationHandler(
         if rule.channel == value_objects.CalendarEntryNotificationChannel.PUSH:
             await self._send_push(entry, rule, user, scheduled_for, triggered_by)
             return
-        if rule.channel == value_objects.CalendarEntryNotificationChannel.TEXT:
-            await self._send_text(entry, rule, user, scheduled_for, triggered_by)
-            return
         if rule.channel == value_objects.CalendarEntryNotificationChannel.KIOSK_ALARM:
             await self._send_kiosk_alarm(entry, rule, user, scheduled_for, triggered_by)
 
@@ -238,50 +229,6 @@ class CalendarEntryNotificationHandler(
             )
             await uow.create(notification)
 
-    async def _send_text(
-        self,
-        entry: CalendarEntryEntity,
-        rule: value_objects.CalendarEntryNotificationRule,
-        user: UserEntity,
-        scheduled_for: datetime,
-        triggered_by: str,
-    ) -> None:
-        if not user.phone_number:
-            return
-        if await self._has_recent_message(triggered_by, scheduled_for):
-            return
-
-        message = self._build_message(entry, rule, user.settings.timezone, triggered_by)
-        outgoing = MessageEntity(
-            user_id=self.user.id,
-            role=value_objects.MessageRole.ASSISTANT,
-            type=value_objects.MessageType.SMS_OUTBOUND,
-            content=message,
-            meta={
-                "provider": "twilio",
-                "to_number": user.phone_number,
-                "calendar_entry_id": str(entry.id),
-                "scheduled_for": scheduled_for.isoformat(),
-            },
-            triggered_by=triggered_by,
-        )
-        outgoing.create()
-        outgoing.add_event(
-            MessageSentEvent(
-                user_id=self.user.id,
-                message_id=outgoing.id,
-                role=outgoing.role.value,
-                content_preview=outgoing.get_content_preview(),
-            )
-        )
-        async with self.new_uow() as uow:
-            uow.add(outgoing)
-
-        try:
-            await self.sms_gateway.send_message(user.phone_number, message)
-        except Exception as exc:  # pylint: disable=broad-except
-            logger.error(f"Failed sending calendar reminder SMS: {exc}")
-
     async def _send_kiosk_alarm(
         self,
         entry: CalendarEntryEntity,
@@ -330,18 +277,6 @@ class CalendarEntryNotificationHandler(
             value_objects.PushNotificationQuery(
                 triggered_by=triggered_by,
                 sent_after=window_start,
-            )
-        )
-        return bool(existing)
-
-    async def _has_recent_message(
-        self, triggered_by: str, scheduled_for: datetime
-    ) -> bool:
-        window_start = scheduled_for - EVALUATION_WINDOW
-        existing = await self.message_ro_repo.search(
-            value_objects.MessageQuery(
-                triggered_by=triggered_by,
-                created_after=window_start,
             )
         )
         return bool(existing)

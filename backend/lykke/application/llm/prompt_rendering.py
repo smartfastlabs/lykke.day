@@ -45,7 +45,7 @@ async def render_system_prompt(
         base_personality_slug = user.settings.base_personality_slug
         llm_personality_amendments = user.settings.llm_personality_amendments
         user_timezone = user.settings.timezone
-    user_name = user.email
+    user_name = user.name or "the user"
     return render_for_user(
         usecase,
         "system",
@@ -67,7 +67,7 @@ def render_general_system_prompt(*, user: UserEntity) -> str:
         base_personality_slug = user.settings.base_personality_slug
         llm_personality_amendments = user.settings.llm_personality_amendments
         user_timezone = user.settings.timezone
-    user_name = user.email
+    user_name = user.name or "the user"
 
     return render(
         "usecases/base_system.j2",

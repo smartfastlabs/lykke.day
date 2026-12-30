@@ -9,9 +9,6 @@ const distDir = join(__dirname, "../dist");
 const versionPath = join(distDir, "version.json");
 
 function getBuildId() {
-  if (process.env.NETLIFY_COMMIT_REF) {
-    return process.env.NETLIFY_COMMIT_REF;
-  }
   try {
     return execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
   } catch {

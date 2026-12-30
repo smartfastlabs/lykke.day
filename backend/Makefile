@@ -1,4 +1,4 @@
-.PHONY: serve serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
+.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
 
 COMPOSE_FILE := ../docker-compose.yml
 COMPOSE := docker compose -f $(COMPOSE_FILE)
@@ -9,7 +9,7 @@ RESOLVE_PRODUCTION_DB_URL = if [ -n "$$PRODUCTION_MIGRATION_DB_URL" ]; then DATA
 
 # Docker management
 docker-up:
-	@$(COMPOSE) up -d postgres redis
+	@$(COMPOSE) up -d --wait postgres redis
 
 docker-down:
 	@$(COMPOSE) down
@@ -26,6 +26,11 @@ init-db: docker-up
 # Application targets (Docker-first local development)
 serve:
 	@$(COMPOSE) up --build api worker scheduler
+
+# The built app on http://localhost:8888, safe to put behind Tailscale Funnel. Use
+# `npm run dev` in frontend/ while changing the code, and keep that one private.
+serve-frontend:
+	@cd ../frontend && npm run build && npm run serve
 
 serve-http:
 	@$(COMPOSE) up --build api
@@ -83,6 +88,37 @@ worker-prod: docker-up
 	@bash -c ' \
 		$(RESOLVE_PRODUCTION_DB_URL) \
 		$(COMPOSE) run --rm --no-deps -e DATABASE_URL=$$DATABASE_URL -e REDIS_URL=redis://redis:6379 $(API_SERVICE) bash -c "poetry run taskiq scheduler lykke.presentation.workers.tasks:scheduler & SCHEDULER_PID=\$$!; trap \"kill \$$SCHEDULER_PID 2>/dev/null; exit\" EXIT INT TERM; poetry run taskiq worker lykke.presentation.workers.config:broker lykke.presentation.workers.tasks"'
+
+# Your password, devices and Google Calendar. These run on this machine rather than in
+# Docker: Google sends its answer to 127.0.0.1, which a container can't receive. Libraries
+# warn about each other here; none of that is for the person at the terminal.
+LYKKE := poetry run python -W ignore -m lykke.presentation.cli
+
+setup: docker-up
+	@poetry install --quiet
+	@$(LYKKE) setup $(ARGS)
+
+reset-password:
+	@$(LYKKE) reset-password
+
+devices:
+	@$(LYKKE) devices
+
+device-remove:
+	@if [ -z "$(ID)" ]; then echo "Usage: make device-remove ID=<id from make devices>"; exit 1; fi
+	@$(LYKKE) devices remove $(ID)
+
+google-setup:
+	@$(LYKKE) google setup $(ARGS)
+
+google-connect:
+	@$(LYKKE) google connect $(ARGS)
+
+google-status:
+	@$(LYKKE) google
+
+google-disconnect:
+	@$(LYKKE) google disconnect $(ARGS)
 
 # Quality and tests
 test: docker-up

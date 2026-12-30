@@ -141,14 +141,13 @@ def _build_subscription(user_id: Any) -> PushSubscriptionEntity:
 
 
 def _build_user(user_id: Any) -> UserEntity:
-    return UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    return UserEntity(id=user_id, name="Test")
 
 
 def _build_user_with_llm(user_id: Any) -> UserEntity:
     return UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="!",
+        name="Test",
         settings=value_objects.UserSetting(
             llm_provider=value_objects.LLMProvider.OPENAI,
             timezone="UTC",

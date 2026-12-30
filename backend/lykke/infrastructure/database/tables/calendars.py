@@ -1,7 +1,7 @@
 """Calendars table definition."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
 from .base import Base
 
@@ -18,13 +18,12 @@ class Calendar(Base):
     platform_id = Column(String, nullable=False)
     platform = Column(String, nullable=False)
     default_event_category = Column(String)
+    sync_enabled = Column(Boolean, nullable=False)
+    sync_token = Column(String, nullable=True)
     last_sync_at = Column(DateTime)
-    sync_subscription = Column(JSONB, nullable=True)  # SyncSubscription
-    sync_subscription_id = Column(
-        String, nullable=True
-    )  # Denormalized for webhook lookups
+    last_full_sync_at = Column(DateTime, nullable=True)
+    next_sync_at = Column(DateTime, nullable=True)
+    sync_error = Column(String, nullable=True)  # CalendarSyncError enum as string
+    sync_failures = Column(Integer, nullable=False)
 
-    __table_args__ = (
-        Index("idx_calendars_user_id", "user_id"),
-        Index("idx_calendars_sync_subscription_id", "sync_subscription_id"),
-    )
+    __table_args__ = (Index("idx_calendars_user_id", "user_id"),)

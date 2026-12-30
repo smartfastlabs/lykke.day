@@ -31,14 +31,6 @@ class DateQuery(BaseQuery):
 
 
 @dataclass(kw_only=True)
-class UserQuery(BaseQuery):
-    """Query class for User entities."""
-
-    email: str | None = None
-    phone_number: str | None = None
-
-
-@dataclass(kw_only=True)
 class DayTemplateQuery(BaseQuery):
     """Query class for DayTemplate entities."""
 
@@ -54,19 +46,9 @@ class AuthTokenQuery(BaseQuery):
 
 
 @dataclass(kw_only=True)
-class SmsLoginCodeQuery(BaseQuery):
-    """Query class for SmsLoginCode entities."""
-
-    phone_number: str | None = None
-    consumed: bool | None = None  # False = only non-consumed (consumed_at is null)
-
-
-@dataclass(kw_only=True)
 class CalendarQuery(BaseQuery):
     """Query class for Calendar entities."""
 
-    subscription_id: str | None = None
-    resource_id: str | None = None
     platform_id: str | None = None
 
 
@@ -103,6 +85,11 @@ class BrainDumpQuery(DateQuery):
 
     status: BrainDumpStatus | None = None
     type: BrainDumpType | None = None
+
+
+@dataclass(kw_only=True)
+class DeviceSessionQuery(BaseQuery):
+    """Query class for DeviceSession entities."""
 
 
 @dataclass(kw_only=True)

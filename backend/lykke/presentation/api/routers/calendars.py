@@ -1,5 +1,6 @@
 """Router for Calendar CRUD operations."""
 
+from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -8,16 +9,10 @@ from fastapi import APIRouter, Depends
 from lykke.application.commands.calendar import (
     DeleteCalendarCommand,
     DeleteCalendarHandler,
-    ResetCalendarDataCommand,
-    ResetCalendarDataHandler,
-    ResetCalendarSyncCommand,
-    ResetCalendarSyncHandler,
-    ResyncCalendarCommand,
-    ResyncCalendarHandler,
-    SubscribeCalendarCommand,
-    SubscribeCalendarHandler,
-    UnsubscribeCalendarCommand,
-    UnsubscribeCalendarHandler,
+    SyncAllCalendarsCommand,
+    SyncAllCalendarsHandler,
+    SyncCalendarCommand,
+    SyncCalendarHandler,
     UpdateCalendarCommand,
     UpdateCalendarHandler,
 )
@@ -28,21 +23,26 @@ from lykke.application.queries.calendar import (
     SearchCalendarsQuery,
 )
 from lykke.domain import value_objects
-from lykke.domain.entities import CalendarEntity
+from lykke.domain.entities import UserEntity
 from lykke.domain.value_objects import CalendarUpdateObject
 from lykke.presentation.api.schemas import (
     CalendarSchema,
     CalendarUpdateSchema,
     PagedResponseSchema,
     QuerySchema,
+    SyncCalendarsRequestSchema,
 )
 from lykke.presentation.api.schemas.mappers import map_calendar_to_schema
-from lykke.presentation.workers.tasks.calendar import sync_single_calendar_task
+from lykke.presentation.workers.tasks.calendar import sync_calendars_task
 
 from .dependencies.factories import create_command_handler, create_query_handler
+from .dependencies.user import get_current_user
 from .utils import build_search_query, create_paged_response
 
 router = APIRouter()
+
+# How long somebody waits for a background sync to finish before theirs can start.
+_SYNC_WAIT_SECONDS = 60
 
 
 @router.get("/{uuid}", response_model=CalendarSchema)
@@ -55,87 +55,39 @@ async def get_calendar(
     return map_calendar_to_schema(calendar)
 
 
-@router.post("/{uuid}/subscribe", response_model=CalendarSchema)
-async def subscribe_calendar(
-    uuid: UUID,
-    query_handler: Annotated[GetCalendarHandler, Depends(create_query_handler(GetCalendarHandler))],
-    command_handler: Annotated[SubscribeCalendarHandler, Depends(create_command_handler(SubscribeCalendarHandler))],
-) -> CalendarSchema:
-    """Enable push notifications for a calendar."""
-    calendar = await query_handler.handle(GetCalendarQuery(calendar_id=uuid))
-    updated = await command_handler.handle(
-        SubscribeCalendarCommand(calendar=calendar)
-    )
-    # Trigger initial sync via background task
-    await sync_single_calendar_task.kiq(
-        user_id=updated.user_id,
-        calendar_id=updated.id,
-    )
-    return map_calendar_to_schema(updated)
+@router.post("/opened", status_code=202)
+async def app_opened(user: Annotated[UserEntity, Depends(get_current_user)]) -> None:
+    """Freshen calendars in the background because somebody is looking at the app."""
+    await sync_calendars_task.kiq(user_id=user.id, only_if_stale=True)
 
 
-@router.delete("/{uuid}/subscribe", response_model=CalendarSchema)
-async def unsubscribe_calendar(
-    uuid: UUID,
-    query_handler: Annotated[GetCalendarHandler, Depends(create_query_handler(GetCalendarHandler))],
-    command_handler: Annotated[UnsubscribeCalendarHandler, Depends(create_command_handler(UnsubscribeCalendarHandler))],
-) -> CalendarSchema:
-    """Disable push notifications for a calendar."""
-    calendar = await query_handler.handle(GetCalendarQuery(calendar_id=uuid))
-    updated = await command_handler.handle(
-        UnsubscribeCalendarCommand(calendar=calendar)
-    )
-    return map_calendar_to_schema(updated)
-
-
-@router.post("/{uuid}/resync", response_model=CalendarSchema)
-async def resync_calendar(
-    uuid: UUID,
-    query_handler: Annotated[GetCalendarHandler, Depends(create_query_handler(GetCalendarHandler))],
-    command_handler: Annotated[ResyncCalendarHandler, Depends(create_command_handler(ResyncCalendarHandler))],
-) -> CalendarSchema:
-    """Resubscribe and fully resync a calendar."""
-    calendar = await query_handler.handle(GetCalendarQuery(calendar_id=uuid))
-    updated = await command_handler.handle(
-        ResyncCalendarCommand(calendar=calendar)
-    )
-    return map_calendar_to_schema(updated)
-
-
-@router.post("/reset-subscriptions", response_model=list[CalendarSchema])
-async def reset_calendar_subscriptions(
-    handler: Annotated[ResetCalendarDataHandler, Depends(create_command_handler(ResetCalendarDataHandler))],
+@router.post("/sync", response_model=list[CalendarSchema])
+async def sync_calendars(
+    data: SyncCalendarsRequestSchema,
+    handler: Annotated[SyncAllCalendarsHandler, Depends(create_command_handler(SyncAllCalendarsHandler))],
 ) -> list[CalendarSchema]:
-    """Delete all calendar data and refresh subscriptions for the user."""
-    updated_calendars = await handler.handle(
-        ResetCalendarDataCommand()
-    )
-
-    for calendar in updated_calendars:
-        await sync_single_calendar_task.kiq(
-            user_id=calendar.user_id,
-            calendar_id=calendar.id,
+    """Sync every calendar that is switched on, now."""
+    calendars = await handler.handle(
+        SyncAllCalendarsCommand(
+            max_age=timedelta(0), full=data.full, wait_seconds=_SYNC_WAIT_SECONDS
         )
-
-    return [map_calendar_to_schema(calendar) for calendar in updated_calendars]
-
-
-@router.post("/reset-sync", response_model=list[CalendarSchema])
-async def reset_calendar_sync(
-    handler: Annotated[ResetCalendarSyncHandler, Depends(create_command_handler(ResetCalendarSyncHandler))],
-) -> list[CalendarSchema]:
-    """Reset calendar sync: unsubscribe, delete future events, resubscribe, and sync.
-
-    This operation:
-    1. Unsubscribes all calendars that have syncing enabled
-    2. Deletes all future calendar entries for those calendars
-    3. Resubscribes to updates for all calendars that were previously subscribed
-    4. Performs initial sync for each calendar
-    """
-    updated_calendars = await handler.handle(
-        ResetCalendarSyncCommand()
     )
-    return [map_calendar_to_schema(calendar) for calendar in updated_calendars]
+    return [map_calendar_to_schema(calendar) for calendar in calendars]
+
+
+@router.post("/{uuid}/sync", response_model=CalendarSchema)
+async def sync_calendar(
+    uuid: UUID,
+    data: SyncCalendarsRequestSchema,
+    handler: Annotated[SyncCalendarHandler, Depends(create_command_handler(SyncCalendarHandler))],
+) -> CalendarSchema:
+    """Sync one calendar now."""
+    calendar = await handler.handle(
+        SyncCalendarCommand(
+            calendar_id=uuid, full=data.full, wait_seconds=_SYNC_WAIT_SECONDS
+        )
+    )
+    return map_calendar_to_schema(calendar)
 
 
 @router.post("/", response_model=PagedResponseSchema[CalendarSchema])
@@ -161,9 +113,8 @@ async def update_calendar(
     # Convert schema to update object
     update_object = CalendarUpdateObject(
         name=update_data.name,
-        auth_token_id=update_data.auth_token_id,
         default_event_category=update_data.default_event_category,
-        last_sync_at=update_data.last_sync_at,
+        sync_enabled=update_data.sync_enabled,
     )
     updated = await handler.handle(
         UpdateCalendarCommand(calendar_id=uuid, update_data=update_object)

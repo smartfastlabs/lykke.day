@@ -25,7 +25,7 @@ class _RepositoryFactory:
 @pytest.mark.asyncio
 async def test_task_status_logger_handles_events() -> None:
     user_id = uuid4()
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = TaskStatusLoggerHandler(
         user=user,
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),

@@ -7,7 +7,6 @@ from .ai_chat import (
     MessageType,
 )
 from .base import BaseRequestObject, BaseResponseObject, BaseValueObject
-from .calendar_subscription import CalendarSubscription
 from .day import (
     Alarm,
     AlarmPreset,
@@ -40,6 +39,7 @@ from .query import (
     DateQuery,
     DayQuery,
     DayTemplateQuery,
+    DeviceSessionQuery,
     FactoidQuery,
     MessageQuery,
     PagedQueryResponse,
@@ -47,7 +47,6 @@ from .query import (
     PushSubscriptionQuery,
     RoutineDefinitionQuery,
     RoutineQuery,
-    SmsLoginCodeQuery,
     TacticQuery,
     TaskDefinitionQuery,
     TaskQuery,
@@ -55,7 +54,6 @@ from .query import (
     TriggerQuery,
     UseCaseConfigQuery,
     UserCheckInQuery,
-    UserQuery,
 )
 from .routine_definition import (
     DayOfWeek,
@@ -63,7 +61,7 @@ from .routine_definition import (
     RoutineDefinitionTask,
     TimeWindow,
 )
-from .sync import SyncSubscription
+from .sync import CalendarSyncError
 from .task import (
     CalendarEntryAttendanceStatus,
     EventCategory,
@@ -88,6 +86,7 @@ from .update import (
     CalendarUpdateObject,
     DayTemplateUpdateObject,
     DayUpdateObject,
+    DeviceSessionUpdateObject,
     FactoidUpdateObject,
     PushSubscriptionUpdateObject,
     RoutineDefinitionUpdateObject,
@@ -105,9 +104,9 @@ from .user import (
     CalendarEntryNotificationSettings,
     StatusSignal,
     StatusSignalGoal,
+    UserCredentials,
     UserSetting,
     UserSettingUpdate,
-    UserStatus,
 )
 from .user_check_in import CheckInScoreStats, UserCheckInSource
 
@@ -140,7 +139,7 @@ __all__ = [
     "CalendarEntrySeriesUpdateObject",
     "CalendarEntryUpdateObject",
     "CalendarQuery",
-    "CalendarSubscription",
+    "CalendarSyncError",
     "CheckInScoreStats",
     "CalendarUpdateObject",
     "DateQuery",
@@ -157,6 +156,8 @@ __all__ = [
     "DayUpdateObject",
     "EventCategory",
     "FactoidCriticality",
+    "DeviceSessionQuery",
+    "DeviceSessionUpdateObject",
     "FactoidQuery",
     "FactoidType",
     "FactoidUpdateObject",
@@ -182,8 +183,6 @@ __all__ = [
     "RoutineDefinitionTask",
     "RoutineDefinitionUpdateObject",
     "RoutineQuery",
-    "SmsLoginCodeQuery",
-    "SyncSubscription",
     "TacticQuery",
     "TacticUpdateObject",
     "TaskCategory",
@@ -207,9 +206,8 @@ __all__ = [
     "UseCaseConfigQuery",
     "UserCheckInQuery",
     "UserCheckInSource",
-    "UserQuery",
+    "UserCredentials",
     "UserSetting",
     "UserSettingUpdate",
-    "UserStatus",
     "UserUpdateObject",
 ]

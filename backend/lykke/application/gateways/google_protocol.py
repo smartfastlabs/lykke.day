@@ -1,9 +1,9 @@
 """Protocol for Google Calendar gateway."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
-from lykke.domain import value_objects
 from lykke.domain.entities import (
     AuthTokenEntity,
     CalendarEntity,
@@ -14,7 +14,14 @@ from lykke.domain.entities import (
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from google_auth_oauthlib.flow import Flow
+
+@dataclass(frozen=True)
+class GoogleCalendarInfo:
+    """A calendar as listed by Google."""
+
+    platform_id: str
+    name: str
+    is_primary: bool
 
 
 class GoogleCalendarGatewayProtocol(Protocol):
@@ -55,55 +62,15 @@ class GoogleCalendarGatewayProtocol(Protocol):
         """
         ...
 
-    async def subscribe_to_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        webhook_url: str,
-        channel_id: str,
-        client_state: str,
-    ) -> value_objects.CalendarSubscription:
-        """Subscribe to push notifications for calendar updates.
+    async def list_calendars(self, token: AuthTokenEntity) -> list[GoogleCalendarInfo]:
+        """List every calendar the account can see.
 
-        Creates a watch channel on the specified calendar that will send
-        push notifications to the webhook URL when events change.
-
-        Args:
-            calendar: The calendar to subscribe to.
-            token: The authentication token.
-            webhook_url: The HTTPS URL to receive push notifications.
-            channel_id: Unique identifier for the notification channel.
-            client_state: Secret token for webhook verification.
-
-        Returns:
-            CalendarSubscription with channel details and expiration.
+        Raises:
+            GoogleApiDisabledError: If the owner's Google client can't read calendars.
+            GoogleConnectionError: If anything else went wrong.
         """
         ...
 
-    async def unsubscribe_from_calendar(
-        self,
-        calendar: CalendarEntity,
-        token: AuthTokenEntity,
-        channel_id: str,
-        resource_id: str | None,
-    ) -> None:
-        """Unsubscribe from push notifications for calendar updates.
-
-        Args:
-            calendar: The calendar to unsubscribe from.
-            token: The authentication token.
-            channel_id: The channel identifier previously returned by subscribe.
-            resource_id: The resource identifier returned by subscribe (if provided).
-        """
-        ...
-
-    def get_flow(self, flow_name: str) -> "Flow":
-        """Get OAuth flow for Google authentication.
-
-        Args:
-            flow_name: The name of the flow (e.g., 'login', 'calendar').
-
-        Returns:
-            The OAuth flow object.
-        """
+    async def revoke(self, token: AuthTokenEntity) -> bool:
+        """Ask Google to forget the sign-in. Returns whether it confirmed that."""
         ...

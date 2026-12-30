@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Never
 from uuid import UUID
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from loguru import logger
@@ -17,12 +17,12 @@ from lykke.core.exceptions import BaseError
 from lykke.core.observability import init_sentry_fastapi
 from lykke.core.utils import youtube
 from lykke.domain.entities import UserEntity
-from lykke.infrastructure.auth import UserCreate, UserRead, auth_backend, fastapi_users
 from lykke.infrastructure.gateways import RedisPubSubGateway
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
-from lykke.presentation.api.routers import auth_sms, router
+from lykke.presentation.api.routers import public_router, router
+from lykke.presentation.api.routers.dependencies.user import authenticate_device
 from lykke.presentation.handler_factory import build_domain_event_handler
 from lykke.presentation.workers.tasks.post_commit_workers import WorkersToSchedule
 from lykke.presentation.workers.tasks.registry import WorkerRegistry
@@ -98,63 +98,42 @@ async def init_lifespan(fastapi_app: FastAPI) -> AsyncIterator[Never]:
         youtube.kill_current_player()
 
 
+IS_DEVELOPMENT = settings.ENVIRONMENT == "development"
+
 app = FastAPI(
     title="Lykke.day",
     description="API for managing calendar events",
     debug=settings.DEBUG,
     lifespan=init_lifespan,
     redirect_slashes=False,
+    # The API docs are for development only: they'd be public otherwise.
+    openapi_url="/openapi.json" if IS_DEVELOPMENT else None,
 )
 
 init_sentry_fastapi(app)
 
 
-# Set all CORS enabled origins
-if settings.ENVIRONMENT == "development":
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-else:
-    origins = [
-        "https://lykke.day",
-    ]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
-# Include FastAPI Users auth routes
-app.include_router(
-    fastapi_users.get_auth_router(auth_backend),
-    prefix=f"{settings.API_PREFIX}/auth",
-    tags=["auth"],
-)
-app.include_router(
-    fastapi_users.get_register_router(UserRead, UserCreate),
-    prefix=f"{settings.API_PREFIX}/auth",
-    tags=["auth"],
+# The app is served from the same address as the API, so other sites get no access.
+# In development, any port on this machine may call it.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.WEB_DOMAIN.rstrip("/")],
+    allow_origin_regex=(
+        r"http://(localhost|127\.0\.0\.1)(:\d+)?" if IS_DEVELOPMENT else None
+    ),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-# Reset-password router removed; use SMS login flow instead
+# Reachable without signing in. Think twice before adding anything here.
+app.include_router(public_router, prefix=settings.API_PREFIX)
 
-# SMS code auth (phone-only signup/login)
-app.include_router(
-    auth_sms.router,
-    prefix=f"{settings.API_PREFIX}/auth/sms",
-    tags=["auth", "sms"],
-)
-
-# Include application router
+# Everything else needs a signed-in device.
 app.include_router(
     router,
     prefix=settings.API_PREFIX,
+    dependencies=[Depends(authenticate_device)],
 )
 
 

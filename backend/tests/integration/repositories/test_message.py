@@ -98,7 +98,7 @@ async def test_entity_to_row_and_back(message_repo, test_user):
         id=uuid4(),
         user_id=test_user.id,
         role=value_objects.MessageRole.ASSISTANT,
-        type=value_objects.MessageType.SMS_OUTBOUND,
+        type=value_objects.MessageType.CHAT_OUTBOUND,
         content="This is a test message with some content.",
         meta={
             "model": "gpt-4",
@@ -124,7 +124,7 @@ async def test_entity_to_row_and_back(message_repo, test_user):
     assert row["id"] == original.id
     assert row["user_id"] == test_user.id
     assert row["role"] == "assistant"
-    assert row["type"] == "SMS_OUTBOUND"
+    assert row["type"] == "CHAT_OUTBOUND"
     assert row["content"] == original.content
     assert row["meta"] == original.meta
     assert isinstance(row["llm_run_result"], dict)

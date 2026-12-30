@@ -149,7 +149,7 @@ async def test_record_routine_action_only_updates_tasks_not_punted_or_completed(
 
     action = value_objects.Action(type=action_type)
 
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     routine_handler = RecordRoutineActionHandler(
         user=user,
         uow_factory=uow_factory,

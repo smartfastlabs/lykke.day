@@ -9,7 +9,6 @@ Create Date: 2026-01-11 20:53:32.394276
 from collections.abc import Sequence
 from typing import Union
 
-import fastapi_users_db_sqlalchemy
 import sqlalchemy as sa
 
 from alembic import op

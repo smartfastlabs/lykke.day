@@ -36,7 +36,7 @@ const BrainDumpPage: Component = () => {
   };
 
   return (
-    <Page variant="app" hideFooter>
+    <Page variant="app">
       <div class="min-h-[100dvh] box-border relative overflow-hidden">
         <div class="relative z-10 max-w-3xl mx-auto px-6 py-8">
           <div class="flex items-center gap-3 mb-6">

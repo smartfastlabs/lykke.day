@@ -160,8 +160,7 @@ def test_user(test_user_id):
     """Test user entity for unit tests."""
     return UserEntity(
         id=test_user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=UserSetting(template_defaults=["default"] * 7),
     )
 

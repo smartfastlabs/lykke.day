@@ -1,5 +1,6 @@
 """Endpoints for retrieving the current authenticated user."""
 
+import asyncio
 from datetime import UTC, datetime as dt_datetime, time as dt_time
 from typing import Annotated, Any
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from lykke.application.commands.brain_dump import (
     UpdateBrainDumpStatusCommand,
     UpdateBrainDumpStatusHandler,
 )
+from lykke.application.commands.auth import AuthenticatedDevice
 from lykke.application.commands.day import (
     AddAlarmToDayCommand,
     AddAlarmToDayHandler,
@@ -29,10 +31,15 @@ from lykke.application.commands.day import (
     UpdateAlarmStatusCommand,
     UpdateAlarmStatusHandler,
 )
+from lykke.application.commands.message import (
+    ReceiveChatMessageCommand,
+    ReceiveChatMessageHandler,
+)
 from lykke.application.commands.user import UpdateUserCommand, UpdateUserHandler
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.application.llm import render_general_system_prompt
 from lykke.application.queries import GetDayContextHandler, GetDayContextQuery
+from lykke.application.queries.auth import GetDeviceHandler
 from lykke.application.queries.list_base_personalities import (
     ListBasePersonalitiesHandler,
     ListBasePersonalitiesQuery,
@@ -58,18 +65,31 @@ from lykke.presentation.api.schemas import (
     UserUpdateSchema,
 )
 from lykke.presentation.api.schemas.admin import DomainEventSchema
+from lykke.presentation.api.schemas.message import (
+    MessageSchema,
+    SendMessageRequestSchema,
+)
 from lykke.presentation.api.schemas.mappers import (
     map_alarm_to_schema,
     map_brain_dump_to_schema,
     map_calendar_entry_to_schema,
     map_day_to_schema,
+    map_message_to_schema,
     map_routine_to_schema,
     map_task_to_schema,
     map_user_to_schema,
 )
-from .dependencies.factories import create_command_handler, create_query_handler
+from .dependencies.factories import (
+    create_command_handler,
+    create_query_handler,
+    create_query_handler_websocket,
+)
 from .dependencies.services import get_pubsub_gateway
-from .dependencies.user import get_current_user, get_current_user_from_token
+from .dependencies.user import (
+    authenticate_device,
+    close_when_signed_out,
+    get_current_user,
+)
 
 router = APIRouter()
 
@@ -112,18 +132,24 @@ async def get_current_user_profile(
 @router.websocket("/admin/domain-events")
 async def domain_events_stream(
     websocket: WebSocket,
-    user: Annotated[UserEntity, Depends(get_current_user_from_token)],
+    device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
+    device_handler: Annotated[
+        GetDeviceHandler, Depends(create_query_handler_websocket(GetDeviceHandler))
+    ],
 ) -> None:
     """WebSocket endpoint for real-time domain events for the current user."""
     await websocket.accept()
+    signed_out = asyncio.create_task(
+        close_when_signed_out(websocket, device.session_id, device_handler)
+    )
     try:
         async with pubsub_gateway.subscribe_to_user_channel(
-            user_id=user.id, channel_type="domain-events"
+            user_id=device.user.id, channel_type="domain-events"
         ) as subscription:
-            while True:
+            while not signed_out.done():
                 payload = await subscription.get_message(timeout=1.0)
-                if payload:
+                if payload and not signed_out.done():
                     event_payload = _build_domain_event_payload(payload)
                     if event_payload is None:
                         continue
@@ -134,7 +160,7 @@ async def domain_events_stream(
                         }
                     )
     except WebSocketDisconnect:
-        logger.info(f"Domain events WebSocket disconnected for user {user.id}")
+        logger.info(f"Domain events WebSocket disconnected for user {device.user.id}")
     except Exception as exc:
         logger.error(f"Domain events WebSocket error: {exc}")
         try:
@@ -144,6 +170,8 @@ async def domain_events_stream(
             await websocket.close()
         except Exception:
             pass
+    finally:
+        signed_out.cancel()
 
 
 @router.put("", response_model=UserSchema)
@@ -159,11 +187,7 @@ async def update_current_user_profile(
         settings_update = value_objects.UserSettingUpdate.from_dict(provided_settings)
 
     update_object = UserUpdateObject(
-        phone_number=update_data.phone_number,
-        status=update_data.status,
-        is_active=update_data.is_active,
-        is_superuser=update_data.is_superuser,
-        is_verified=update_data.is_verified,
+        name=update_data.name,
         settings_update=settings_update,
     )
     updated_user = await handler.handle(
@@ -502,6 +526,24 @@ async def remove_brain_dump_from_today(
     date = get_current_date(user.settings.timezone)
     item = await handler.handle(DeleteBrainDumpCommand(date=date, item_id=item_id))
     return map_brain_dump_to_schema(item)
+
+
+# ============================================================================
+# Chat
+# ============================================================================
+
+
+@router.post("/messages", response_model=MessageSchema, status_code=201)
+async def send_message(
+    data: SendMessageRequestSchema,
+    handler: Annotated[
+        ReceiveChatMessageHandler,
+        Depends(create_command_handler(ReceiveChatMessageHandler)),
+    ],
+) -> MessageSchema:
+    """Send the assistant a message. Its reply arrives through live updates."""
+    message = await handler.handle(ReceiveChatMessageCommand(content=data.content))
+    return map_message_to_schema(message)
 
 
 # ============================================================================

@@ -13,8 +13,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Auth:Cookie.Login */
-        post: operations["auth_cookie_login_auth_login_post"];
+        /**
+         * Login
+         * @description Sign this device in with the owner's password.
+         */
+        post: operations["login_auth_login_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30,153 +33,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Auth:Cookie.Logout */
-        post: operations["auth_cookie_logout_auth_logout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Register:Register */
-        post: operations["register_register_auth_register_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/sms/request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
-         * Request Sms Code
-         * @description Request an SMS login code. Always returns success (no info leak).
+         * Logout
+         * @description Sign this device out.
          */
-        post: operations["request_sms_code_auth_sms_request_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/sms/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify Sms Code
-         * @description Verify SMS code and set auth cookie. Returns 204 on success.
-         */
-        post: operations["verify_sms_code_auth_sms_verify_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/early-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Request Early Access
-         * @description Capture lead contact as a user with status NEW_LEAD.
-         */
-        post: operations["request_early_access_early_access_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/google/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Google Login */
-        get: operations["google_login_google_login_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/google/callback/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Google Login Callback */
-        get: operations["google_login_callback_google_callback_login_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/google/webhook/{user_id}/{calendar_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Google Webhook
-         * @description Webhook endpoint for Google Calendar push notifications.
-         *
-         *     Google sends notifications to this endpoint when calendar events change.
-         *     The actual sync is performed asynchronously via a background task.
-         *
-         *     Args:
-         *         user_id: The user ID extracted from the webhook URL.
-         *         calendar_id: The calendar ID extracted from the webhook URL.
-         *
-         *     Headers:
-         *         X-Goog-Channel-Token: Secret token for webhook verification.
-         *         X-Goog-Resource-State: The type of change (sync, exists, not_exists).
-         *
-         *     Returns:
-         *         Empty 200 response to acknowledge receipt.
-         */
-        post: operations["google_webhook_google_webhook__user_id___calendar_id__post"];
+        post: operations["logout_auth_logout_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -219,6 +80,26 @@ export interface paths {
          * @description List available base personalities.
          */
         get: operations["list_base_personalities_me_base_personalities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/llm/system-prompt-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get General Llm System Prompt Preview
+         * @description Return the general LLM system prompt preview.
+         */
+        get: operations["get_general_llm_system_prompt_preview_me_llm_system_prompt_preview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -483,6 +364,26 @@ export interface paths {
         patch: operations["update_brain_dump_status_me_today_brain_dump__item_id__patch"];
         trace?: never;
     };
+    "/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Send the assistant a message. Its reply arrives through live updates.
+         */
+        post: operations["send_message_me_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/today/routines": {
         parameters: {
             query?: never;
@@ -497,6 +398,26 @@ export interface paths {
          * @description Add a routine's tasks to today (creates today's routine if needed).
          */
         post: operations["add_routine_to_today_me_today_routines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/check-ins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create User Check In
+         * @description Create a user-authored check-in (scores and/or free-form text).
+         */
+        post: operations["create_user_check_in_me_check_ins__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -639,6 +560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar-entries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Calendar Entry
+         * @description Create a first-party (Lykke) calendar entry. Timed events only.
+         */
+        post: operations["create_calendar_entry_calendar_entries__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar-entries/{uuid}": {
         parameters: {
             query?: never;
@@ -653,7 +594,11 @@ export interface paths {
          */
         put: operations["update_calendar_entry_calendar_entries__uuid__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Calendar Entry
+         * @description Delete a calendar entry (user-scoped).
+         */
+        delete: operations["delete_calendar_entry_calendar_entries__uuid__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -816,6 +761,26 @@ export interface paths {
          *         A dict with the count of devices that will receive the notification.
          */
         post: operations["send_test_push_push_test_push__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/subscriptions/{subscription_id}/test-push/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Test Push To Subscription
+         * @description Send a test push notification to a single subscription.
+         */
+        post: operations["send_test_push_to_subscription_push_subscriptions__subscription_id__test_push__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1626,7 +1591,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/calendars/{uuid}/subscribe": {
+    "/calendars/opened": {
         parameters: {
             query?: never;
             header?: never;
@@ -1636,41 +1601,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Subscribe Calendar
-         * @description Enable push notifications for a calendar.
+         * App Opened
+         * @description Freshen calendars in the background because somebody is looking at the app.
          */
-        post: operations["subscribe_calendar_calendars__uuid__subscribe_post"];
-        /**
-         * Unsubscribe Calendar
-         * @description Disable push notifications for a calendar.
-         */
-        delete: operations["unsubscribe_calendar_calendars__uuid__subscribe_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/calendars/{uuid}/resync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resync Calendar
-         * @description Resubscribe and fully resync a calendar.
-         */
-        post: operations["resync_calendar_calendars__uuid__resync_post"];
+        post: operations["app_opened_calendars_opened_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/calendars/reset-subscriptions": {
+    "/calendars/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -1680,17 +1621,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reset Calendar Subscriptions
-         * @description Delete all calendar data and refresh subscriptions for the user.
+         * Sync Calendars
+         * @description Sync every calendar that is switched on, now.
          */
-        post: operations["reset_calendar_subscriptions_calendars_reset_subscriptions_post"];
+        post: operations["sync_calendars_calendars_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/calendars/reset-sync": {
+    "/calendars/{uuid}/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -1700,16 +1641,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reset Calendar Sync
-         * @description Reset calendar sync: unsubscribe, delete future events, resubscribe, and sync.
-         *
-         *     This operation:
-         *     1. Unsubscribes all calendars that have syncing enabled
-         *     2. Deletes all future calendar entries for those calendars
-         *     3. Resubscribes to updates for all calendars that were previously subscribed
-         *     4. Performs initial sync for each calendar
+         * Sync Calendar
+         * @description Sync one calendar now.
          */
-        post: operations["reset_calendar_sync_calendars_reset_sync_post"];
+        post: operations["sync_calendar_calendars__uuid__sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1780,6 +1715,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usecase-configs/user_status_use_case/checkin-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get User Status Checkin Preview
+         * @description Run user status use case and return generated check-in without saving.
+         */
+        post: operations["get_user_status_checkin_preview_usecase_configs_user_status_use_case_checkin_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usecase-configs/{usecase_config_id}": {
         parameters: {
             query?: never;
@@ -1795,26 +1750,6 @@ export interface paths {
          * @description Delete a usecase config.
          */
         delete: operations["delete_usecase_config_usecase_configs__usecase_config_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/twilio/webhook/sms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Twilio Sms Webhook
-         * @description Webhook endpoint for inbound Twilio SMS messages.
-         */
-        post: operations["twilio_sms_webhook_twilio_webhook_sms_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1966,30 +1901,6 @@ export interface components {
             /** Label */
             label: string;
         };
-        /** Body_auth_cookie_login_auth_login_post */
-        Body_auth_cookie_login_auth_login_post: {
-            /** Grant Type */
-            grant_type?: string | null;
-            /** Username */
-            username: string;
-            /**
-             * Password
-             * Format: password
-             */
-            password: string;
-            /**
-             * Scope
-             * @default
-             */
-            scope: string;
-            /** Client Id */
-            client_id?: string | null;
-            /**
-             * Client Secret
-             * Format: password
-             */
-            client_secret?: string | null;
-        };
         /**
          * BrainDumpCreateSchema
          * @description API schema for creating brain dumps.
@@ -2077,11 +1988,30 @@ export interface components {
          */
         CalendarEntryAttendanceStatus: "MISSED" | "DIDNT_HAPPEN" | "ATTENDING" | "COMPLETE" | "NOT_GOING" | "SNOOZED";
         /**
+         * CalendarEntryCreateSchema
+         * @description API schema for creating a first-party (Lykke) calendar entry. Timed events only.
+         */
+        CalendarEntryCreateSchema: {
+            /** Name */
+            name: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            category?: components["schemas"]["EventCategory"] | null;
+        };
+        /**
          * CalendarEntryNotificationChannel
          * @description Notification delivery channel for calendar entry reminders.
          * @enum {string}
          */
-        CalendarEntryNotificationChannel: "PUSH" | "TEXT" | "KIOSK_ALARM";
+        CalendarEntryNotificationChannel: "PUSH" | "KIOSK_ALARM";
         /**
          * CalendarEntryNotificationRuleSchema
          * @description Schema for a single calendar entry notification rule.
@@ -2250,8 +2180,6 @@ export interface components {
          * @description API schema for updating a CalendarEntry entity.
          */
         CalendarEntryUpdateSchema: {
-            /** Id */
-            id?: string | null;
             /** Name */
             name?: string | null;
             /** Status */
@@ -2280,10 +2208,6 @@ export interface components {
             created_before?: string | null;
             /** Created After */
             created_after?: string | null;
-            /** Subscription Id */
-            subscription_id?: string | null;
-            /** Resource Id */
-            resource_id?: string | null;
             /** Platform Id */
             platform_id?: string | null;
         };
@@ -2296,32 +2220,33 @@ export interface components {
             id?: string | null;
             /** Name */
             name: string;
-            /**
-             * Auth Token Id
-             * Format: uuid
-             */
-            auth_token_id: string;
+            /** Auth Token Id */
+            auth_token_id?: string | null;
             /** Platform Id */
             platform_id: string;
             /** Platform */
             platform: string;
-            /** Last Sync At */
-            last_sync_at?: string | null;
             default_event_category?: components["schemas"]["EventCategory"] | null;
             /**
              * User Id
              * Format: uuid
              */
             user_id: string;
-            sync_subscription?: components["schemas"]["SyncSubscriptionSchema"] | null;
-            /** Sync Subscription Id */
-            sync_subscription_id?: string | null;
             /**
              * Sync Enabled
              * @default false
              */
             sync_enabled: boolean;
+            /** Last Sync At */
+            last_sync_at?: string | null;
+            sync_error?: components["schemas"]["CalendarSyncError"] | null;
         };
+        /**
+         * CalendarSyncError
+         * @description Why a calendar's last sync didn't work.
+         * @enum {string}
+         */
+        CalendarSyncError: "RECONNECT" | "FAILED";
         /**
          * CalendarUpdateSchema
          * @description API schema for Calendar update requests.
@@ -2329,11 +2254,9 @@ export interface components {
         CalendarUpdateSchema: {
             /** Name */
             name?: string | null;
-            /** Auth Token Id */
-            auth_token_id?: string | null;
             default_event_category?: components["schemas"]["EventCategory"] | null;
-            /** Last Sync At */
-            last_sync_at?: string | null;
+            /** Sync Enabled */
+            sync_enabled?: boolean | null;
         };
         /**
          * DayContextSchema
@@ -2559,23 +2482,6 @@ export interface components {
             high_level_plan?: components["schemas"]["HighLevelPlanSchema"] | null;
         };
         /**
-         * EarlyAccessRequestSchema
-         * @description Request body for early access opt-in.
-         */
-        EarlyAccessRequestSchema: {
-            /** Email */
-            email?: string | null;
-            /** Phone Number */
-            phone_number?: string | null;
-        };
-        /** ErrorModel */
-        ErrorModel: {
-            /** Detail */
-            detail: string | {
-                [key: string]: string;
-            };
-        };
-        /**
          * EventCategory
          * @enum {string}
          */
@@ -2718,6 +2624,14 @@ export interface components {
          * @enum {string}
          */
         LLMProvider: "anthropic" | "openai";
+        /**
+         * LoginSchema
+         * @description The owner's password, the only thing needed to sign in.
+         */
+        LoginSchema: {
+            /** Password */
+            password: string;
+        };
         /**
          * MessageSchema
          * @description API schema for Message entity.
@@ -3270,14 +3184,6 @@ export interface components {
             entity_id: string;
         };
         /**
-         * RequestSmsCodeSchema
-         * @description Request body for requesting an SMS login code.
-         */
-        RequestSmsCodeSchema: {
-            /** Phone Number */
-            phone_number: string;
-        };
-        /**
          * RoutineDefinitionCreateSchema
          * @description API schema for creating a RoutineDefinition entity.
          */
@@ -3445,38 +3351,52 @@ export interface components {
             next_available_time?: string | null;
         };
         /**
-         * StatusResponseSchema
-         * @description Simple OK response.
+         * SendMessageRequestSchema
+         * @description API schema for sending a message.
          */
-        StatusResponseSchema: {
-            /**
-             * Ok
-             * @default true
-             */
-            ok: boolean;
+        SendMessageRequestSchema: {
+            /** Content */
+            content: string;
         };
         /**
-         * SyncSubscriptionSchema
-         * @description Schema describing a calendar sync subscription.
+         * StatusSignalGoalSchema
+         * @description Goal guidance for a user status signal.
          */
-        SyncSubscriptionSchema: {
-            /** Subscription Id */
-            subscription_id: string;
-            /** Resource Id */
-            resource_id?: string | null;
+        StatusSignalGoalSchema: {
             /**
-             * Expiration
-             * Format: date-time
+             * Text
+             * @default
              */
-            expiration: string;
-            /** Provider */
-            provider: string;
-            /** Client State */
-            client_state?: string | null;
-            /** Sync Token */
-            sync_token?: string | null;
-            /** Webhook Url */
-            webhook_url?: string | null;
+            text: string;
+            /** Value */
+            value?: number | null;
+        };
+        /**
+         * StatusSignalSchema
+         * @description Schema for a user-defined status signal.
+         */
+        StatusSignalSchema: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            goal?: components["schemas"]["StatusSignalGoalSchema"];
+        };
+        /**
+         * SyncCalendarsRequestSchema
+         * @description API schema for asking for a sync.
+         */
+        SyncCalendarsRequestSchema: {
+            /**
+             * Full
+             * @default false
+             */
+            full: boolean;
         };
         /**
          * TacticCreateSchema
@@ -3817,68 +3737,61 @@ export interface components {
             description?: string | null;
         };
         /**
-         * UserCreate
-         * @description Schema for creating a new user.
+         * UserCheckInCreateSchema
+         * @description API schema for creating a user check-in (user-authored).
          */
-        UserCreate: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Password */
-            password: string;
-            /**
-             * Is Active
-             * @default true
-             */
-            is_active: boolean | null;
-            /**
-             * Is Superuser
-             * @default false
-             */
-            is_superuser: boolean | null;
-            /**
-             * Is Verified
-             * @default false
-             */
-            is_verified: boolean | null;
-            /** Phone Number */
-            phone_number: string;
+        UserCheckInCreateSchema: {
+            /** Text */
+            text?: string | null;
+            /** Scores */
+            scores?: {
+                [key: string]: number;
+            } | null;
+            /** Checkin At */
+            checkin_at?: string | null;
         };
         /**
-         * UserRead
-         * @description Schema for reading user data.
+         * UserCheckInSchema
+         * @description API schema for UserCheckIn entity.
          */
-        UserRead: {
+        UserCheckInSchema: {
+            /** Id */
+            id?: string | null;
             /**
-             * Id
+             * User Id
              * Format: uuid
              */
-            id: string;
+            user_id: string;
+            source: components["schemas"]["UserCheckInSource"];
+            /** Source Name */
+            source_name?: string | null;
+            /** Source Metadata */
+            source_metadata?: {
+                [key: string]: unknown;
+            };
             /**
-             * Email
-             * Format: email
+             * Checkin At
+             * Format: date-time
              */
-            email: string;
+            checkin_at: string;
             /**
-             * Is Active
-             * @default true
+             * Created At
+             * Format: date-time
              */
-            is_active: boolean;
-            /**
-             * Is Superuser
-             * @default false
-             */
-            is_superuser: boolean;
-            /**
-             * Is Verified
-             * @default false
-             */
-            is_verified: boolean;
-            /** Phone Number */
-            phone_number?: string | null;
+            created_at: string;
+            /** Text */
+            text?: string | null;
+            /** Scores */
+            scores?: {
+                [key: string]: unknown;
+            };
         };
+        /**
+         * UserCheckInSource
+         * @description Who or what created the check-in.
+         * @enum {string}
+         */
+        UserCheckInSource: "user" | "llm_use_case" | "system";
         /**
          * UserSchema
          * @description Schema for the current authenticated user.
@@ -3889,17 +3802,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Email */
-            email: string;
-            /** Phone Number */
-            phone_number?: string | null;
-            status: components["schemas"]["UserStatus"];
-            /** Is Active */
-            is_active: boolean;
-            /** Is Superuser */
-            is_superuser: boolean;
-            /** Is Verified */
-            is_verified: boolean;
+            /** Name */
+            name?: string | null;
             settings: components["schemas"]["UserSettingsSchema"];
             /**
              * Created At
@@ -3931,6 +3835,8 @@ export interface components {
             /** Alarm Presets */
             alarm_presets?: components["schemas"]["AlarmPresetSchema"][];
             calendar_entry_notification_settings: components["schemas"]["CalendarEntryNotificationSettingsSchema-Output"];
+            /** Status Signals */
+            status_signals?: components["schemas"]["StatusSignalSchema"][];
         };
         /**
          * UserSettingsUpdateSchema
@@ -3951,27 +3857,28 @@ export interface components {
             /** Alarm Presets */
             alarm_presets?: components["schemas"]["AlarmPresetSchema"][] | null;
             calendar_entry_notification_settings?: components["schemas"]["CalendarEntryNotificationSettingsSchema-Input"] | null;
+            /** Status Signals */
+            status_signals?: components["schemas"]["StatusSignalSchema"][] | null;
         };
         /**
-         * UserStatus
-         * @description Lifecycle status for a user/account record.
-         * @enum {string}
+         * UserStatusCheckInPreviewSchema
+         * @description Schema for generated user status check-in previews.
          */
-        UserStatus: "active" | "new-lead";
+        UserStatusCheckInPreviewSchema: {
+            /** Text */
+            text?: string | null;
+            /** Scores */
+            scores?: {
+                [key: string]: number;
+            };
+        };
         /**
          * UserUpdateSchema
          * @description Schema for updating a user profile.
          */
         UserUpdateSchema: {
-            /** Phone Number */
-            phone_number?: string | null;
-            status?: components["schemas"]["UserStatus"] | null;
-            /** Is Active */
-            is_active?: boolean | null;
-            /** Is Superuser */
-            is_superuser?: boolean | null;
-            /** Is Verified */
-            is_verified?: boolean | null;
+            /** Name */
+            name?: string | null;
             settings?: components["schemas"]["UserSettingsUpdateSchema"] | null;
         };
         /** ValidationError */
@@ -3983,16 +3890,6 @@ export interface components {
             /** Error Type */
             type: string;
         };
-        /**
-         * VerifySmsCodeSchema
-         * @description Request body for verifying an SMS login code.
-         */
-        VerifySmsCodeSchema: {
-            /** Phone Number */
-            phone_number: string;
-            /** Code */
-            code: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -4002,7 +3899,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    auth_cookie_login_auth_login_post: {
+    login_auth_login_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4011,167 +3908,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/x-www-form-urlencoded": components["schemas"]["Body_auth_cookie_login_auth_login_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    auth_cookie_logout_auth_logout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing token or inactive user. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    register_register_auth_register_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserRead"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    request_sms_code_auth_sms_request_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RequestSmsCodeSchema"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verify_sms_code_auth_sms_verify_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerifySmsCodeSchema"];
+                "application/json": components["schemas"]["LoginSchema"];
             };
         };
         responses: {
@@ -4193,134 +3930,21 @@ export interface operations {
             };
         };
     };
-    request_early_access_early_access_post: {
+    logout_auth_logout_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EarlyAccessRequestSchema"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatusResponseSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    google_login_google_login_get: {
-        parameters: {
-            query?: {
-                auth_token_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    google_login_callback_google_callback_login_get: {
-        parameters: {
-            query: {
-                state: string;
-                code: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    google_webhook_google_webhook__user_id___calendar_id__post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-goog-channel-token"?: string | null;
-                "x-goog-resource-state"?: string | null;
-            };
-            path: {
-                user_id: string;
-                calendar_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -4393,6 +4017,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BasePersonalitySchema"][];
+                };
+            };
+        };
+    };
+    get_general_llm_system_prompt_preview_me_llm_system_prompt_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -4847,6 +4493,39 @@ export interface operations {
             };
         };
     };
+    send_message_me_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequestSchema"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_routine_to_today_me_today_routines_post: {
         parameters: {
             query: {
@@ -4865,6 +4544,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_user_check_in_me_check_ins__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCheckInCreateSchema"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCheckInSchema"];
                 };
             };
             /** @description Validation Error */
@@ -5200,6 +4912,39 @@ export interface operations {
             };
         };
     };
+    create_calendar_entry_calendar_entries__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarEntryCreateSchema"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEntrySchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_calendar_entry_calendar_entries__uuid__put: {
         parameters: {
             query?: never;
@@ -5223,6 +4968,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CalendarEntrySchema"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_calendar_entry_calendar_entries__uuid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5579,6 +5353,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: number;
                     };
+                };
+            };
+        };
+    };
+    send_test_push_to_subscription_push_subscriptions__subscription_id__test_push__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7254,100 +7061,7 @@ export interface operations {
             };
         };
     };
-    subscribe_calendar_calendars__uuid__subscribe_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unsubscribe_calendar_calendars__uuid__subscribe_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resync_calendar_calendars__uuid__resync_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSchema"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reset_calendar_subscriptions_calendars_reset_subscriptions_post: {
+    app_opened_calendars_opened_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7355,6 +7069,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    sync_calendars_calendars_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncCalendarsRequestSchema"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7365,16 +7103,31 @@ export interface operations {
                     "application/json": components["schemas"]["CalendarSchema"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    reset_calendar_sync_calendars_reset_sync_post: {
+    sync_calendar_calendars__uuid__sync_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                uuid: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncCalendarsRequestSchema"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7382,7 +7135,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CalendarSchema"][];
+                    "application/json": components["schemas"]["CalendarSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7519,6 +7281,26 @@ export interface operations {
             };
         };
     };
+    get_user_status_checkin_preview_usecase_configs_user_status_use_case_checkin_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStatusCheckInPreviewSchema"] | null;
+                };
+            };
+        };
+    };
     delete_usecase_config_usecase_configs__usecase_config_id__delete: {
         parameters: {
             query?: never;
@@ -7546,26 +7328,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    twilio_sms_webhook_twilio_webhook_sms_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
         };

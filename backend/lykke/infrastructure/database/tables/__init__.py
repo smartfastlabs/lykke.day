@@ -9,13 +9,13 @@ from .calendar_entry_series import CalendarEntrySeries
 from .calendars import Calendar
 from .day_templates import DayTemplate
 from .days import Day
+from .device_sessions import DeviceSession
 from .factoids import Factoid
 from .messages import Message
 from .push_notifications import PushNotification
 from .push_subscriptions import PushSubscription
 from .routine_definitions import RoutineDefinition
 from .routines import Routine
-from .sms_login_codes import SmsLoginCode
 from .tactics import Tactic
 from .task_definitions import TaskDefinition
 from .tasks import Task
@@ -35,13 +35,13 @@ calendar_entry_series_tbl = CalendarEntrySeries.__table__
 calendars_tbl = Calendar.__table__
 day_templates_tbl = DayTemplate.__table__
 days_tbl = Day.__table__
+device_sessions_tbl = DeviceSession.__table__
 factoids_tbl = Factoid.__table__
 messages_tbl = Message.__table__
 push_notifications_tbl = PushNotification.__table__
 push_subscriptions_tbl = PushSubscription.__table__
 routines_tbl = Routine.__table__
 routine_definitions_tbl = RoutineDefinition.__table__
-sms_login_codes_tbl = SmsLoginCode.__table__
 task_definitions_tbl = TaskDefinition.__table__
 tactics_tbl = Tactic.__table__
 trigger_tactics_tbl = TriggerTactic.__table__
@@ -64,13 +64,13 @@ __all__ = [
     "CalendarEntrySeries",
     "Day",
     "DayTemplate",
+    "DeviceSession",
     "Factoid",
     "Message",
     "PushNotification",
     "PushSubscription",
     "Routine",
     "RoutineDefinition",
-    "SmsLoginCode",
     "Task",
     "Tactic",
     "TaskDefinition",
@@ -89,6 +89,7 @@ __all__ = [
     "calendars_tbl",
     "day_templates_tbl",
     "days_tbl",
+    "device_sessions_tbl",
     "factoids_tbl",
     "messages_tbl",
     "metadata",
@@ -96,7 +97,6 @@ __all__ = [
     "push_subscriptions_tbl",
     "routines_tbl",
     "routine_definitions_tbl",
-    "sms_login_codes_tbl",
     "task_definitions_tbl",
     "tactics_tbl",
     "trigger_tactics_tbl",

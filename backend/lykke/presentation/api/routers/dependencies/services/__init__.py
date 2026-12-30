@@ -9,10 +9,8 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, WebSocket
-from redis import asyncio as aioredis  # type: ignore
+from fastapi import Depends, Request, WebSocket
 
-from lykke.application.gateways import RedisStorageGatewayProtocol
 from lykke.application.gateways.pubsub_protocol import PubSubGatewayProtocol
 from lykke.application.queries import (
     GetDayBrainDumpsHandler,
@@ -30,35 +28,17 @@ from lykke.application.unit_of_work import (
     UnitOfWorkFactory,
 )
 from lykke.domain.entities import UserEntity
-from lykke.infrastructure.gateways import RedisPubSubGateway, RedisStorageGateway
+from lykke.infrastructure.gateways import RedisPubSubGateway
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.presentation.api.routers.dependencies.user import (
-    get_current_user_from_token,
+    get_current_user,
 )
 from lykke.presentation.handler_factory import QueryHandlerFactory
 from lykke.presentation.workers.tasks.post_commit_workers import WorkersToSchedule
 from lykke.presentation.workers.tasks.registry import WorkerRegistry
-
-
-def _get_redis_pool_from_request(request: Request) -> aioredis.ConnectionPool:
-    redis_pool = getattr(request.app.state, "redis_pool", None)
-    if redis_pool is None:
-        raise HTTPException(status_code=503, detail="Redis is unavailable")
-    return redis_pool
-
-
-async def get_redis_storage_gateway(
-    request: Request,
-) -> AsyncIterator[RedisStorageGatewayProtocol]:
-    """Get RedisStorageGateway using the shared Redis connection pool."""
-    gateway = RedisStorageGateway(redis_pool=_get_redis_pool_from_request(request))
-    try:
-        yield gateway
-    finally:
-        await gateway.close()
 
 
 async def get_pubsub_gateway(
@@ -154,7 +134,7 @@ class DayContextPartHandlers:
 
 
 async def day_context_part_handlers_websocket(
-    user: Annotated[UserEntity, Depends(get_current_user_from_token)],
+    user: Annotated[UserEntity, Depends(get_current_user)],
     ro_repo_factory: Annotated[
         ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
     ],

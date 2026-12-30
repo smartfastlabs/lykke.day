@@ -1,8 +1,7 @@
 import type { AlarmPreset } from "./utils";
 
-export type UserStatus = "active" | "new-lead";
 export type LLMProvider = "anthropic" | "openai";
-export type CalendarEntryNotificationChannel = "PUSH" | "TEXT" | "KIOSK_ALARM";
+export type CalendarEntryNotificationChannel = "PUSH" | "KIOSK_ALARM";
 
 export interface CalendarEntryNotificationRule {
   channel: CalendarEntryNotificationChannel;
@@ -54,23 +53,14 @@ export interface UserSettingsUpdate {
 
 export interface CurrentUser {
   id: string;
-  email: string;
-  phone_number?: string | null;
-  status: UserStatus;
-  is_active: boolean;
-  is_superuser: boolean;
-  is_verified: boolean;
+  name?: string | null;
   settings: UserSettings;
   created_at: string;
   updated_at: string | null;
 }
 
 export interface UserProfileUpdate {
-  phone_number?: string | null;
-  status?: UserStatus;
-  is_active?: boolean;
-  is_superuser?: boolean;
-  is_verified?: boolean;
+  name?: string | null;
   settings?: UserSettingsUpdate;
 }
 

@@ -40,7 +40,7 @@ async def evaluate_timing_status_for_all_users_task(
     """Evaluate timing status for all users every minute."""
     logger.info("Starting timing-status evaluation for all users")
 
-    users = await identity_access.list_all_users()
+    users = await identity_access.list_active_users()
     logger.info(f"Found {len(users)} users for timing-status evaluation")
 
     task = enqueue_task or evaluate_timing_status_for_user_task

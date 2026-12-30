@@ -42,7 +42,7 @@ class _RepositoryFactory:
 
 
 def _make_user(user_id):
-    return UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    return UserEntity(id=user_id, name="Test")
 
 
 @pytest.mark.asyncio

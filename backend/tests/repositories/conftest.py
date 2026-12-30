@@ -31,9 +31,7 @@ async def test_user():
     uid = uuid4()
     user = UserEntity(
         id=uid,
-        email=f"test-{uid}@example.com",
-        phone_number=f"+1{uid.int % 10**10:010d}",
-        hashed_password="test_hash",
+        name="Test",
         settings=UserSetting(timezone=USER_TIMEZONE),
     )
     await identity_access.create_user(user)

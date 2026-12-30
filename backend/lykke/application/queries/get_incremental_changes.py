@@ -10,6 +10,7 @@ from lykke.application.repositories import (
     BrainDumpRepositoryReadOnlyProtocol,
     CalendarEntryRepositoryReadOnlyProtocol,
     DayRepositoryReadOnlyProtocol,
+    MessageRepositoryReadOnlyProtocol,
     RoutineDefinitionRepositoryReadOnlyProtocol,
     RoutineRepositoryReadOnlyProtocol,
     TaskRepositoryReadOnlyProtocol,
@@ -18,6 +19,7 @@ from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntryEntity,
     DayEntity,
+    MessageEntity,
     RoutineEntity,
     TaskEntity,
 )
@@ -31,7 +33,9 @@ class EntityLoadResult:
     """
 
     entity_type: str
-    entity: Union[TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity]
+    entity: Union[
+        TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity, MessageEntity
+    ]
     tasks: list[TaskEntity] | None = None  # Only set for entity_type == "routine"
 
 
@@ -59,6 +63,7 @@ class GetIncrementalChangesHandler(
     brain_dump_ro_repo: BrainDumpRepositoryReadOnlyProtocol
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     day_ro_repo: DayRepositoryReadOnlyProtocol
+    message_ro_repo: MessageRepositoryReadOnlyProtocol
     routine_definition_ro_repo: RoutineDefinitionRepositoryReadOnlyProtocol
     routine_ro_repo: RoutineRepositoryReadOnlyProtocol
     task_ro_repo: TaskRepositoryReadOnlyProtocol
@@ -120,6 +125,10 @@ class GetIncrementalChangesHandler(
                 if not day:
                     return None
                 return EntityLoadResult(entity_type=entity_type, entity=day)
+
+            if entity_type == "message":
+                message = await self.message_ro_repo.get(entity_id)
+                return EntityLoadResult(entity_type=entity_type, entity=message)
 
             return None
         except Exception:

@@ -86,7 +86,7 @@ def create_gateway_recorder() -> tuple[InstanceDouble, dict[str, bool]]:
 
 def create_identity_access(users: list[UserEntity]) -> InstanceDouble:
     access = InstanceDouble(_protocol_path(UnauthenticatedIdentityAccessProtocol))
-    allow(access).list_all_users.and_return(users)
+    allow(access).list_active_users.and_return(users)
 
     async def get_user_by_id(user_id: UUID) -> UserEntity | None:
         for user in users:
@@ -107,8 +107,7 @@ def build_user(
 ) -> UserEntity:
     return UserEntity(
         id=user_id,
-        email="user@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(
             llm_provider=llm_provider,
             morning_overview_time=morning_overview_time,

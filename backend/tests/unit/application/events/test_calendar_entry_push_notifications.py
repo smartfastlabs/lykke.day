@@ -105,7 +105,7 @@ async def test_calendar_entry_handler_skips_without_subscriptions() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -146,7 +146,7 @@ async def test_calendar_entry_handler_returns_without_uow_factory() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     handler = CalendarEntryPushNotificationHandler(
         user=user,
         repository_factory=_RepositoryFactory(ro_repos),
@@ -198,7 +198,7 @@ async def test_calendar_entry_handler_loads_entry_and_sends() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -257,7 +257,7 @@ async def test_calendar_entry_handler_skips_when_not_going() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -320,7 +320,7 @@ async def test_calendar_entry_handler_skips_when_marked_missed_via_update_object
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -366,7 +366,7 @@ async def test_calendar_entry_handler_uses_snapshot_on_delete() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -417,7 +417,7 @@ async def test_calendar_entry_handler_handles_missing_entry() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -448,7 +448,7 @@ async def test_calendar_entry_handler_ignores_unknown_event() -> None:
         push_subscription_repo=create_push_subscription_repo_double(),
         calendar_entry_repo=create_calendar_entry_repo_double(),
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -485,7 +485,7 @@ async def test_calendar_entry_handler_logs_when_entry_data_missing() -> None:
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,
@@ -531,7 +531,7 @@ async def test_calendar_entry_handler_handles_payload_errors(
         push_subscription_repo=push_subscription_repo,
         calendar_entry_repo=calendar_entry_repo,
     )
-    user = UserEntity(id=user_id, email="test@example.com", hashed_password="!")
+    user = UserEntity(id=user_id, name="Test")
     uow_factory = create_uow_factory_double(create_uow_double())
     handler = CalendarEntryPushNotificationHandler(
         user=user,

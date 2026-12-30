@@ -16,7 +16,7 @@ from .services import (
     get_unit_of_work_factory,
     get_unit_of_work_factory_websocket,
 )
-from .user import get_current_user, get_current_user_from_token
+from .user import get_current_user
 
 
 def create_query_handler(handler_class: type) -> Any:
@@ -78,7 +78,7 @@ def create_query_handler_websocket(handler_class: type) -> Any:
     """
 
     def _dependency(
-        user: Annotated[UserEntity, Depends(get_current_user_from_token)],
+        user: Annotated[UserEntity, Depends(get_current_user)],
         ro_repo_factory: Annotated[
             ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
         ],
@@ -109,7 +109,7 @@ def create_command_handler_websocket(handler_class: type) -> Any:
     """
 
     def _dependency(
-        user: Annotated[UserEntity, Depends(get_current_user_from_token)],
+        user: Annotated[UserEntity, Depends(get_current_user)],
         ro_repo_factory: Annotated[
             ReadOnlyRepositoryFactory, Depends(get_read_only_repository_factory)
         ],

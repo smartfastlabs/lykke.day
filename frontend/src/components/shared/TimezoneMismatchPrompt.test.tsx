@@ -19,11 +19,7 @@ vi.mock("@/providers/auth", () => ({
   useAuth: () => ({
     user: () => ({
       id: userId,
-      email: "test@example.com",
-      status: "active",
-      is_active: true,
-      is_superuser: false,
-      is_verified: true,
+      name: "Test",
       settings: { timezone: userTimezone, template_defaults: [] },
       created_at: "2026-02-07T00:00:00Z",
       updated_at: null,

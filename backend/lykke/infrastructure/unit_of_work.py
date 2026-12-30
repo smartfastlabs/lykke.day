@@ -33,6 +33,7 @@ from lykke.domain.entities import (
     CalendarEntrySeriesEntity,
     DayEntity,
     DayTemplateEntity,
+    DeviceSessionEntity,
     FactoidEntity,
     MessageEntity,
     PushNotificationEntity,
@@ -70,6 +71,7 @@ from lykke.infrastructure.repositories import (
     CalendarRepository,
     DayRepository,
     DayTemplateRepository,
+    DeviceSessionRepository,
     FactoidRepository,
     MessageRepository,
     PushNotificationRepository,
@@ -102,6 +104,7 @@ if TYPE_CHECKING:
         CalendarRepositoryReadWriteProtocol,
         DayRepositoryReadWriteProtocol,
         DayTemplateRepositoryReadWriteProtocol,
+        DeviceSessionRepositoryReadWriteProtocol,
         FactoidRepositoryReadWriteProtocol,
         MessageRepositoryReadWriteProtocol,
         PushNotificationRepositoryReadWriteProtocol,
@@ -145,6 +148,7 @@ class SqlAlchemyUnitOfWork:
         CalendarEntryEntity: "_calendar_entry_rw_repo",
         CalendarEntrySeriesEntity: "_calendar_entry_series_rw_repo",
         CalendarEntity: "_calendar_rw_repo",
+        DeviceSessionEntity: "_device_session_rw_repo",
         FactoidEntity: "_factoid_rw_repo",
         MessageEntity: "_message_rw_repo",
         PushNotificationEntity: "_push_notification_rw_repo",
@@ -207,6 +211,9 @@ class SqlAlchemyUnitOfWork:
         self._calendar_rw_repo: CalendarRepositoryReadWriteProtocol | None = None
         self._day_rw_repo: DayRepositoryReadWriteProtocol | None = None
         self._day_template_rw_repo: DayTemplateRepositoryReadWriteProtocol | None = None
+        self._device_session_rw_repo: (
+            DeviceSessionRepositoryReadWriteProtocol | None
+        ) = None
         self._factoid_rw_repo: FactoidRepositoryReadWriteProtocol | None = None
         self._message_rw_repo: MessageRepositoryReadWriteProtocol | None = None
         self._push_notification_rw_repo: (
@@ -229,7 +236,7 @@ class SqlAlchemyUnitOfWork:
         ) = None
         self._trigger_rw_repo: TriggerRepositoryReadWriteProtocol | None = None
         self._user_check_in_rw_repo: UserCheckInRepositoryReadWriteProtocol | None = None
-        # Note: UserEntity and SmsLoginCodeEntity persistence is intentionally *not*
+        # Note: UserEntity persistence is intentionally *not*
         # handled by the UnitOfWork. Cross-user identity access is isolated in
         # infrastructure/unauthenticated/identity_access.py.
 
@@ -278,6 +285,12 @@ class SqlAlchemyUnitOfWork:
             DayTemplateRepository(user=self.user),
         )
         self._day_template_rw_repo = day_template_repo
+
+        device_session_repo = cast(
+            "DeviceSessionRepositoryReadWriteProtocol",
+            DeviceSessionRepository(user=self.user),
+        )
+        self._device_session_rw_repo = device_session_repo
 
         calendar_entry_repo = cast(
             "CalendarEntryRepositoryReadWriteProtocol",
@@ -789,6 +802,8 @@ class SqlAlchemyUnitOfWork:
             return
 
         for event in events:
+            if not event.is_broadcast:
+                continue
             try:
                 # Serialize domain event to JSON-compatible dict
                 message = serialize_domain_event(event)
@@ -897,7 +912,7 @@ def _should_emit_entity_change(entity: BaseEntityObject) -> bool:
     """Return True if entity should emit change stream events."""
     return isinstance(
         entity,
-        (TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity),
+        (TaskEntity, CalendarEntryEntity, RoutineEntity, DayEntity, MessageEntity),
     )
 
 

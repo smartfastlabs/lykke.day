@@ -21,12 +21,10 @@ if TYPE_CHECKING:
     from lykke.application.commands.timing_status import EvaluateTimingStatusHandler
     from lykke.application.commands.brain_dump import ProcessBrainDumpHandler
     from lykke.application.commands.calendar import (
-        SubscribeCalendarHandler,
         SyncAllCalendarsHandler,
-        SyncCalendarHandler,
     )
     from lykke.application.commands.day import TriggerAlarmsForUserHandler
-    from lykke.application.commands.message import ProcessInboundSmsHandler
+    from lykke.application.commands.message import ProcessChatMessageHandler
     from lykke.application.commands.notifications import (
         CalendarEntryNotificationHandler,
         MorningOverviewHandler,
@@ -105,44 +103,6 @@ def get_sync_all_calendars_handler(
         google_gateway_provider=lambda: google_gateway,
     )
     return factory.create(SyncAllCalendarsHandler)
-
-
-def get_sync_calendar_handler(
-    user: UserEntity,
-    uow_factory: UnitOfWorkFactory,
-    ro_repo_factory: ReadOnlyRepositoryFactory,
-    google_gateway: GoogleCalendarGatewayProtocol,
-) -> SyncCalendarHandler:
-    """Get a SyncCalendarHandler instance for a user."""
-    from lykke.application.commands.calendar import SyncCalendarHandler
-    from lykke.presentation.handler_factory import CommandHandlerFactory
-
-    factory = CommandHandlerFactory(
-        user=user,
-        ro_repo_factory=ro_repo_factory,
-        uow_factory=uow_factory,
-        google_gateway_provider=lambda: google_gateway,
-    )
-    return factory.create(SyncCalendarHandler)
-
-
-def get_subscribe_calendar_handler(
-    user: UserEntity,
-    uow_factory: UnitOfWorkFactory,
-    ro_repo_factory: ReadOnlyRepositoryFactory,
-    google_gateway: GoogleCalendarGatewayProtocol,
-) -> SubscribeCalendarHandler:
-    """Get a SubscribeCalendarHandler instance for a user."""
-    from lykke.application.commands.calendar import SubscribeCalendarHandler
-    from lykke.presentation.handler_factory import CommandHandlerFactory
-
-    factory = CommandHandlerFactory(
-        user=user,
-        ro_repo_factory=ro_repo_factory,
-        uow_factory=uow_factory,
-        google_gateway_provider=lambda: google_gateway,
-    )
-    return factory.create(SubscribeCalendarHandler)
 
 
 def get_schedule_day_handler(
@@ -265,13 +225,13 @@ def get_process_brain_dump_handler(
     return factory.create(ProcessBrainDumpHandler)
 
 
-def get_process_inbound_sms_handler(
+def get_process_chat_message_handler(
     user: UserEntity,
     uow_factory: UnitOfWorkFactory,
     ro_repo_factory: ReadOnlyRepositoryFactory,
-) -> ProcessInboundSmsHandler:
-    """Get a ProcessInboundSmsHandler instance for a user."""
-    from lykke.application.commands.message import ProcessInboundSmsHandler
+) -> ProcessChatMessageHandler:
+    """Get a ProcessChatMessageHandler instance for a user."""
+    from lykke.application.commands.message import ProcessChatMessageHandler
     from lykke.presentation.handler_factory import CommandHandlerFactory
 
     factory = CommandHandlerFactory(
@@ -279,7 +239,7 @@ def get_process_inbound_sms_handler(
         ro_repo_factory=ro_repo_factory,
         uow_factory=uow_factory,
     )
-    return factory.create(ProcessInboundSmsHandler)
+    return factory.create(ProcessChatMessageHandler)
 
 
 def get_trigger_alarms_for_user_handler(

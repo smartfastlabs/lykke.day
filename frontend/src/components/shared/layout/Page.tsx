@@ -1,11 +1,9 @@
 import { NotificationContainer } from "@/providers/notifications";
-import Footer from "@/components/shared/layout/Footer";
 import FloatingActionButtons from "@/components/shared/FloatingActionButtons";
 import { Component, JSX, Show } from "solid-js";
 
 interface PageProps {
   children: JSX.Element;
-  hideFooter?: boolean;
   hideFloatingButtons?: boolean;
   variant?: "default" | "app";
 }
@@ -29,9 +27,6 @@ const Page: Component<PageProps> = (props) => {
           {props.children}
         </div>
       </div>
-      <Show when={!props.hideFooter}>
-        <Footer />
-      </Show>
       <Show when={!props.hideFloatingButtons}>
         <FloatingActionButtons />
       </Show>

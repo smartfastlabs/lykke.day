@@ -6,6 +6,7 @@ from .calendar_entry import CalendarEntryRepository
 from .calendar_entry_series import CalendarEntrySeriesRepository
 from .day import DayRepository
 from .day_template import DayTemplateRepository
+from .device_session import DeviceSessionRepository
 from .factoid import FactoidRepository
 from .message import MessageRepository
 from .push_notification import PushNotificationRepository
@@ -29,6 +30,7 @@ __all__ = [
     "CalendarRepository",
     "DayRepository",
     "DayTemplateRepository",
+    "DeviceSessionRepository",
     "FactoidRepository",
     "MessageRepository",
     "PushNotificationRepository",

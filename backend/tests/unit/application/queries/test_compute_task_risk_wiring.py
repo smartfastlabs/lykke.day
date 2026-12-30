@@ -23,7 +23,7 @@ async def test_handler_initializes_without_legacy_dependencies() -> None:
     This guards against dependency wiring regressions with postponed annotations.
     """
 
-    user = UserEntity(id=uuid4(), email="test@example.com", hashed_password="!")
+    user = UserEntity(id=uuid4(), name="Test")
     ro_repos = create_read_only_repos_double()
     ro_factory = InstanceDouble(
         f"{ReadOnlyRepositoryFactory.__module__}.{ReadOnlyRepositoryFactory.__name__}"

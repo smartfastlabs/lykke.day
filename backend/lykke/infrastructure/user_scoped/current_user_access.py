@@ -14,6 +14,7 @@ from lykke.core.exceptions import AuthorizationError
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain.entities import UserEntity
 from lykke.infrastructure.database.tables import users_tbl
+from lykke.infrastructure.database.transaction import TransactionManager
 from lykke.infrastructure.database.utils import get_engine
 
 
@@ -26,7 +27,6 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
             raise AuthorizationError("Cannot update another user")
 
         engine = get_engine()
-        status_val = updated.status.value if hasattr(updated.status, "value") else str(updated.status)
         updated_at = updated.updated_at or datetime.now(UTC)
 
         async with engine.begin() as conn:
@@ -34,13 +34,7 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
                 update(users_tbl)
                 .where(users_tbl.c.id == self._user_id)
                 .values(
-                    email=updated.email,
-                    phone_number=updated.phone_number,
-                    hashed_password=updated.hashed_password,
-                    status=status_val,
-                    is_active=updated.is_active,
-                    is_superuser=updated.is_superuser,
-                    is_verified=updated.is_verified,
+                    name=updated.name,
                     settings=dataclass_to_json_dict(updated.settings),
                     updated_at=updated_at,
                 )
@@ -50,4 +44,12 @@ class CurrentUserAccess(CurrentUserAccessProtocol):
         if updated.updated_at is None:
             updated = updated.clone(updated_at=updated_at)
         return updated
+
+    async def update_password(self, hashed_password: str) -> None:
+        async with TransactionManager() as conn:
+            await conn.execute(
+                update(users_tbl)
+                .where(users_tbl.c.id == self._user_id)
+                .values(hashed_password=hashed_password)
+            )
 

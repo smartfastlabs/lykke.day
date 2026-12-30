@@ -77,8 +77,7 @@ async def test_record_task_action_adds_task_and_day_to_uow():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double(
@@ -93,7 +92,7 @@ async def test_record_task_action_adds_task_and_day_to_uow():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -163,8 +162,7 @@ async def test_record_task_action_raises_domain_events():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double(
@@ -179,7 +177,7 @@ async def test_record_task_action_raises_domain_events():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -244,8 +242,7 @@ async def test_record_task_action_raises_if_day_missing():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double(
@@ -260,7 +257,7 @@ async def test_record_task_action_raises_if_day_missing():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -313,8 +310,7 @@ async def test_record_task_action_punt_updates_status():
 
     user = UserEntity(
         id=user_id,
-        email="test@example.com",
-        hashed_password="hash",
+        name="Test",
         settings=value_objects.UserSetting(template_defaults=["default"] * 7),
     )
     ro_repos = create_read_only_repos_double(
@@ -329,7 +325,7 @@ async def test_record_task_action_punt_updates_status():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = RecordTaskActionHandler(
-        user=UserEntity(id=user_id, email="test@example.com", hashed_password="!"),
+        user=UserEntity(id=user_id, name="Test"),
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
