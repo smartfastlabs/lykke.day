@@ -104,7 +104,7 @@ fix:
 
 # Type generation
 export-openapi:
-	@$(BACKEND) poetry run python scripts/export_openapi_schema.py
+	@$(BACKEND) ENV_FILE=.env.test poetry run python scripts/export_openapi_schema.py
 
 generate-types: export-openapi
 	@$(BACKEND) poetry run python scripts/generate_ts_types.py

@@ -18,7 +18,8 @@ def empty_database(tmp_path_factory):
     """A database that only has its tables."""
     folder = tmp_path_factory.mktemp("database")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(app_config, "DATA_DIR", folder)
+        # It's frozen, so patch.setattr is refused.
+        patch.setitem(vars(app_config), "DATA_DIR", folder)
         migrate()
     return folder / "lykke.db"
 
@@ -28,7 +29,7 @@ def database(empty_database, tmp_path, monkeypatch):
     """Give every test its own database and settings, and keep them away from the real ones."""
     path = tmp_path / "lykke.db"
     shutil.copy(empty_database, path)
-    monkeypatch.setattr(app_config, "DATA_DIR", tmp_path)
+    monkeypatch.setitem(vars(app_config), "DATA_DIR", tmp_path)
     return path
 
 

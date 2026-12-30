@@ -27,7 +27,7 @@ def test_setup_only_works_once(database, capsys):
 
 def test_setup_creates_files_only_their_owner_can_read(tmp_path, monkeypatch):
     folder = tmp_path / "new"
-    monkeypatch.setattr(app_config, "DATA_DIR", folder)
+    monkeypatch.setitem(vars(app_config), "DATA_DIR", folder)
 
     assert cli.main(["setup", "--name", "Sam"]) == 0
     assert read(folder / "lykke.db", "PRAGMA journal_mode") == [("wal",)]

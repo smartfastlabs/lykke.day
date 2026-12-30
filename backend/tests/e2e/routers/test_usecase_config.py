@@ -64,7 +64,7 @@ async def test_llm_preview_shows_what_would_be_sent(
     authenticated_client, monkeypatch, provider, usecase
 ) -> None:
     client = await authenticated_client()
-    monkeypatch.setattr(app_config, f"{provider.upper()}_API_KEY", "test-key")
+    monkeypatch.setitem(vars(app_config), f"{provider.upper()}_API_KEY", "test-key")
     await schedule_day(DayClock().today())
     saved = client.put("/settings", json={"llm_provider": provider})
     assert saved.status_code == 200

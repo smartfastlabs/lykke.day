@@ -11,9 +11,11 @@ core/
 ├── config.py         # AppConfig: how this copy of Lykke is run
 ├── constants.py      # Application-wide constants
 ├── exceptions.py     # Base exception classes
+├── keys_file.py      # Makes the keys that aren't in .env, and gives them to AppConfig
 ├── observability.py  # Logging and monitoring utilities
 └── utils/            # Stateless utility functions
     ├── dates.py      # Date/time utilities
+    ├── files.py      # Reads and writes whole files in one go
     ├── serialization.py # Serialization utilities
     ├── strings.py    # String utilities
     ├── templates.py  # Template rendering utilities
@@ -51,24 +53,26 @@ that's in `settings.yaml`, and handlers have it.
 ### AppConfig Class
 
 ```python
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import os
 
 
 class AppConfig(BaseSettings):
-    """How this copy of Lykke is run."""
-    
+    """How this copy of Lykke is run. It's the same from start to stop."""
+
     API_PREFIX: str = ""
     DEBUG: bool = False
     DATA_DIR: Path = Path("~/.lykke")
-    VAPID_SECRET_KEY: str = ""
-    VAPID_PUBLIC_KEY: str = ""
     ENVIRONMENT: str = "production"
-    # ... other settings
-    
+    # From .env, or else from keys.json
+    VAPID_SECRET_KEY: str = Field(repr=False)
+    # ... and the rest
+
     model_config = SettingsConfigDict(
         env_file=os.getenv("ENV_FILE", ".env"),
         case_sensitive=True,
+        frozen=True,
     )
 
 app_config = AppConfig()
@@ -77,10 +81,12 @@ app_config = AppConfig()
 ### Key Rules for Configuration
 
 1. **Use Pydantic Settings** - Use `BaseSettings` for configuration management
-2. **Environment variables** - Settings load from environment variables via `.env` file
+2. **Environment variables** - Values come from the environment, then `.env`, then `keys.json`, which
+   Lykke makes the first time (`core/keys_file.py`)
 3. **Type hints** - All settings should have type hints
-4. **Default values** - Provide sensible default values
-5. **Single instance** - Export a single `app_config` instance
+4. **Default values** - Provide sensible default values. Keys have `repr=False`
+5. **Single instance** - Export a single `app_config` instance. It's frozen, so tests change it with
+   `monkeypatch.setitem(vars(app_config), "DEBUG", True)`
 6. **No business logic** - Configuration contains no business logic
 
 ### Accessing AppConfig
@@ -238,8 +244,8 @@ def dataclass_to_json_dict(obj: Any) -> dict[str, Any] | Any:
 # Loaded once, at import time
 from lykke.core.config import app_config
 
-# Don't modify it at runtime
-# app_config.DEBUG = True  # Don't do this
+# It can't be changed
+# app_config.DEBUG = True  # ValidationError
 ```
 
 **Solution:** Use environment variables to change configuration.
