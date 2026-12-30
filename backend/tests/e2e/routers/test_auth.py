@@ -10,12 +10,13 @@ from starlette.websockets import WebSocketDisconnect
 
 from lykke.app import app
 from lykke.application.commands.auth import (
+    RemoveAllDevicesCommand,
+    RemoveAllDevicesHandler,
     RemoveDeviceCommand,
     RemoveDeviceHandler,
-    ResetPasswordCommand,
-    ResetPasswordHandler,
 )
 from lykke.application.queries.auth import ListDevicesHandler, ListDevicesQuery
+from lykke.core.config import app_config
 from lykke.presentation.api.routers import auth as auth_router
 from lykke.presentation.api.routers.dependencies import device as device_dependency
 from lykke.presentation.api.routers.dependencies.device import COOKIE_NAME
@@ -67,7 +68,7 @@ def test_public_routes_are_exactly_the_expected_ones():
         for method in route.methods
     }
     assert everything >= PUBLIC_ROUTES
-    # Accounts and passwords are managed on the machine, never over the API.
+    # There are no accounts, and Lykke is only set up on the machine itself.
     for _, path in everything:
         assert not re.search("register|password|setup|sign-?up|early-access", path)
 
@@ -103,15 +104,15 @@ async def test_sockets_reject_other_websites(authenticated_client, path):
 
 @pytest.mark.asyncio
 async def test_login_and_logout(test_client: TestClient, set_up, get_handlers):
-    password = await set_up()
+    code = await set_up()
 
-    response = test_client.post("/auth/login", json={"password": "wrong"})
+    response = test_client.post("/auth/login", json={"code": "wrong"})
     assert response.status_code == 401
     assert COOKIE_NAME not in test_client.cookies
 
     iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19.0 Safari/604.1"
     response = test_client.post(
-        "/auth/login", json={"password": password}, headers={"user-agent": iphone}
+        "/auth/login", json={"code": code}, headers={"user-agent": iphone}
     )
     assert response.status_code == 204
     cookie = response.headers["set-cookie"].lower()
@@ -127,11 +128,11 @@ async def test_login_and_logout(test_client: TestClient, set_up, get_handlers):
 
 
 @pytest.mark.asyncio
-async def test_password_ignores_case_and_dashes(test_client, set_up):
-    password = await set_up()
+async def test_code_ignores_case_and_dashes(test_client, set_up):
+    code = await set_up()
 
     response = test_client.post(
-        "/auth/login", json={"password": password.replace("-", " ").upper()}
+        "/auth/login", json={"code": code.replace("-", " ").upper()}
     )
 
     assert response.status_code == 204
@@ -139,48 +140,63 @@ async def test_password_ignores_case_and_dashes(test_client, set_up):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", SOCKETS)
-async def test_reset_signs_out_every_device_and_open_socket(
+async def test_signing_all_out_reaches_every_device_and_open_socket(
     test_client: TestClient, set_up, get_handlers, path
 ):
-    old_password = await set_up()
-    test_client.post("/auth/login", json={"password": old_password})
-
+    test_client.post("/auth/login", json={"code": await set_up()})
     handlers = await get_handlers()
 
     with test_client.websocket_connect(path) as socket:
-        new_password = await handlers.create(ResetPasswordHandler).handle(
-            ResetPasswordCommand()
-        )
+        await handlers.create(RemoveAllDevicesHandler).handle(RemoveAllDevicesCommand())
         with pytest.raises(WebSocketDisconnect) as closed:
             while True:
                 socket.receive_json()
     assert closed.value.code == device_dependency.WS_SIGNED_OUT
 
     assert test_client.get("/settings").status_code == 401
-    login = {"password": old_password}
-    assert test_client.post("/auth/login", json=login).status_code == 401
-    login = {"password": new_password}
-    assert test_client.post("/auth/login", json=login).status_code == 204
 
 
 @pytest.mark.asyncio
-async def test_removing_one_device_leaves_the_others(test_client, set_up, get_handlers):
-    password = await set_up()
-    test_client.post("/auth/login", json={"password": password})
+async def test_one_device_adds_another_and_signs_it_out(
+    test_client: TestClient, set_up
+):
+    test_client.post("/auth/login", json={"code": await set_up()})
     first = test_client.cookies[COOKIE_NAME]
-    handlers = await get_handlers()
-    [first_device] = await _list_devices(handlers)
+
+    created = test_client.post("/auth/login-codes")
+    assert created.status_code == 201
     test_client.cookies.clear()
-    test_client.post("/auth/login", json={"password": password})
+    test_client.post("/auth/login", json={"code": created.json()["code"]})
+    second = test_client.cookies[COOKIE_NAME]
+    assert second != first
 
-    await handlers.create(RemoveDeviceHandler).handle(
-        RemoveDeviceCommand(device_session_id=first_device.id)
-    )
+    devices = test_client.get("/auth/devices").json()
+    assert sorted(device["is_current"] for device in devices) == [False, True]
+    assert set(devices[0]) == {"id", "name", "created_at", "last_seen_at", "is_current"}
 
+    [other] = [device for device in devices if not device["is_current"]]
+    assert test_client.delete(f"/auth/devices/{other['id']}").status_code == 204
+    assert test_client.delete(f"/auth/devices/{other['id']}").status_code == 404
     assert test_client.get("/settings").status_code == 200
     test_client.cookies.clear()
     test_client.cookies.set(COOKIE_NAME, first)
     assert test_client.get("/settings").status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("address", "has_qr_code"),
+    [("https://lykke.example", True), ("http://localhost:8888", False)],
+)
+async def test_only_offers_a_qr_code_that_other_devices_can_open(
+    authenticated_client, monkeypatch, address, has_qr_code
+):
+    client = await authenticated_client()
+    monkeypatch.setitem(vars(app_config), "WEB_DOMAIN", address)
+
+    qr_code = client.post("/auth/login-codes").json()["qr_code"]
+
+    assert (qr_code or "").startswith("data:image/svg+xml") is has_qr_code
 
 
 def test_wrong_guesses_wait_longer_and_longer(monkeypatch):

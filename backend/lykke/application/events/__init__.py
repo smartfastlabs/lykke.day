@@ -8,12 +8,12 @@ This module provides:
 
 from collections.abc import Callable
 
-from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
+from lykke.application.gateways.settings_store_protocol import UserSettingsStoreProtocol
 from lykke.application.handler_factory_protocols import (
     ReadOnlyRepositoryFactoryProtocol,
 )
 from lykke.application.unit_of_work import UnitOfWorkFactory
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 
 from .handlers import (
     DomainEventHandler,
@@ -25,11 +25,11 @@ from .signals import domain_event_signal, send_domain_events
 def register_all_handlers(
     ro_repo_factory: ReadOnlyRepositoryFactoryProtocol | None = None,
     uow_factory: UnitOfWorkFactory | None = None,
-    settings_store: SettingsStoreProtocol | None = None,
+    user_settings_store: UserSettingsStoreProtocol | None = None,
     handler_factory: Callable[
         [
             type[DomainEventHandler],
-            Settings,
+            UserSettings,
             ReadOnlyRepositoryFactoryProtocol,
             UnitOfWorkFactory | None,
         ],
@@ -48,12 +48,12 @@ def register_all_handlers(
             Required if any handler needs to inject repositories or handlers.
         uow_factory: Factory for creating UnitOfWork instances.
             Required if any handler needs to inject command handlers.
-        settings_store: Where each handler's settings come from.
+        user_settings_store: Where each handler's settings come from.
     """
     DomainEventHandler.register_all_handlers(
         ro_repo_factory=ro_repo_factory,
         uow_factory=uow_factory,
-        settings_store=settings_store,
+        user_settings_store=user_settings_store,
         handler_factory=handler_factory,
     )
 

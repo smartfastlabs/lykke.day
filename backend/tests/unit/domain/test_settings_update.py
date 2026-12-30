@@ -4,9 +4,9 @@ from datetime import time
 
 import pytest
 
-from lykke.domain.value_objects import Settings, SettingsUpdate
+from lykke.domain.value_objects import UserSettings, UserSettingsUpdate
 
-CURRENT = Settings(
+CURRENT = UserSettings(
     name="Sam",
     timezone="America/Chicago",
     template_defaults=["workday"] * 7,
@@ -15,7 +15,9 @@ CURRENT = Settings(
 
 
 def test_only_changes_what_was_sent() -> None:
-    merged = SettingsUpdate.from_dict({"timezone": "UTC", "unknown": 1}).merge(CURRENT)
+    merged = UserSettingsUpdate.from_dict({"timezone": "UTC", "unknown": 1}).merge(
+        CURRENT
+    )
 
     assert merged.timezone == "UTC"
     assert merged.name == "Sam"
@@ -26,13 +28,13 @@ def test_only_changes_what_was_sent() -> None:
 
 @pytest.mark.parametrize("key", ["name", "timezone", "morning_overview_time"])
 def test_null_clears_what_can_be_empty(key: str) -> None:
-    merged = SettingsUpdate.from_dict({key: None}).merge(CURRENT)
+    merged = UserSettingsUpdate.from_dict({key: None}).merge(CURRENT)
 
     assert getattr(merged, key) is None
 
 
 def test_null_leaves_the_rest_alone() -> None:
-    merged = SettingsUpdate.from_dict({"template_defaults": None}).merge(CURRENT)
+    merged = UserSettingsUpdate.from_dict({"template_defaults": None}).merge(CURRENT)
 
     assert merged.template_defaults == ["workday"] * 7
 
@@ -41,7 +43,7 @@ def test_null_leaves_the_rest_alone() -> None:
 def test_reminders_can_be_turned_off(value: dict | None) -> None:
     assert CURRENT.calendar_entry_notification_settings.rules
 
-    merged = SettingsUpdate.from_dict(
+    merged = UserSettingsUpdate.from_dict(
         {"calendar_entry_notification_settings": value}
     ).merge(CURRENT)
 

@@ -6,8 +6,8 @@ import pytest
 from freezegun import freeze_time
 
 from lykke.application.commands.settings import (
-    UpdateSettingsCommand,
-    UpdateSettingsHandler,
+    UpdateUserSettingsCommand,
+    UpdateUserSettingsHandler,
 )
 from lykke.core.exceptions import InvalidFileError
 from lykke.domain.entities import CalendarEntryEntity, DayEntity, DayTemplateEntity
@@ -16,20 +16,20 @@ from lykke.domain.value_objects import (
     AlarmPreset,
     AlarmStatus,
     CalendarEntryQuery,
-    Credentials,
+    LoginCode,
     LLMProvider,
-    Settings,
-    SettingsUpdate,
     TaskFrequency,
+    UserSettings,
+    UserSettingsUpdate,
 )
-from lykke.infrastructure.gateways import CredentialsFile, SettingsFile
+from lykke.infrastructure.gateways import LoginCodeFile, UserSettingsFile
 from lykke.infrastructure.repositories import DayRepository
 
 
 def test_everything_survives_saving() -> None:
-    assert SettingsFile().get() == Settings()
+    assert UserSettingsFile().get() == UserSettings()
 
-    settings = Settings(
+    user_settings = UserSettings(
         name="Sam",
         llm_provider=LLMProvider.ANTHROPIC,
         timezone="America/Chicago",
@@ -37,24 +37,26 @@ def test_everything_survives_saving() -> None:
         morning_overview_time="07:30",
         alarm_presets=[AlarmPreset(name="Wake up")],
     )
-    settings = Settings.from_dict(settings.__dict__)
-    SettingsFile().save(settings)
+    user_settings = UserSettings.from_dict(user_settings.__dict__)
+    UserSettingsFile().save(user_settings)
 
-    assert SettingsFile().get() == settings
+    assert UserSettingsFile().get() == user_settings
 
 
 @pytest.mark.asyncio
 async def test_an_update_builds_on_what_is_saved_now(handlers) -> None:
     # The handler's own copy is from before this.
-    handler = handlers.create(UpdateSettingsHandler)
-    SettingsFile().save(Settings(name="Sam"))
+    handler = handlers.create(UpdateUserSettingsHandler)
+    UserSettingsFile().save(UserSettings(name="Sam"))
 
     updated = await handler.handle(
-        UpdateSettingsCommand(update=SettingsUpdate.from_dict({"timezone": "UTC"}))
+        UpdateUserSettingsCommand(
+            update=UserSettingsUpdate.from_dict({"timezone": "UTC"})
+        )
     )
 
     assert (updated.name, updated.timezone) == ("Sam", "UTC")
-    assert SettingsFile().get() == updated
+    assert UserSettingsFile().get() == updated
 
 
 @pytest.mark.asyncio
@@ -63,8 +65,8 @@ async def test_meetings_move_along_when_days_start_at_another_time(
 ) -> None:
     now = datetime(2025, 11, 27, 12, tzinfo=UTC)
     calendar = await create_calendar()
-    SettingsFile().save(Settings(timezone="UTC"))
-    async with handlers.create(UpdateSettingsHandler).new_uow() as uow:
+    UserSettingsFile().save(UserSettings(timezone="UTC"))
+    async with handlers.create(UpdateUserSettingsHandler).new_uow() as uow:
         for name, starts_at in (
             ("Over", now - timedelta(days=2, hours=10)),  # 02:00
             ("Late", now + timedelta(hours=14)),  # 02:00
@@ -89,9 +91,9 @@ async def test_meetings_move_along_when_days_start_at_another_time(
     assert await names_on(27) == ["Late", "Lunch"]
 
     with freeze_time(now, real_asyncio=True):
-        await handlers.create(UpdateSettingsHandler).handle(
-            UpdateSettingsCommand(
-                update=SettingsUpdate.from_dict({"day_starts_at": time(1)})
+        await handlers.create(UpdateUserSettingsHandler).handle(
+            UpdateUserSettingsCommand(
+                update=UserSettingsUpdate.from_dict({"day_starts_at": time(1)})
             )
         )
 
@@ -103,7 +105,7 @@ async def test_meetings_move_along_when_days_start_at_another_time(
 @pytest.mark.asyncio
 async def test_alarms_ring_at_the_time_they_show_after_travelling(handlers) -> None:
     now = datetime(2026, 3, 10, 14, tzinfo=UTC)
-    SettingsFile().save(Settings(timezone="Europe/Copenhagen"))
+    UserSettingsFile().save(UserSettings(timezone="Europe/Copenhagen"))
     template = DayTemplateEntity(slug="default")
     day = DayEntity.create_for_date(date(2026, 3, 10), template=template)
     day.starts_at = datetime(2026, 3, 10, 8, tzinfo=UTC)  # 09:00 in Copenhagen
@@ -122,9 +124,9 @@ async def test_alarms_ring_at_the_time_they_show_after_travelling(handlers) -> N
     await DayRepository().put(day)
 
     with freeze_time(now, real_asyncio=True):
-        await handlers.create(UpdateSettingsHandler).handle(
-            UpdateSettingsCommand(
-                update=SettingsUpdate.from_dict({"timezone": "America/Chicago"})
+        await handlers.create(UpdateUserSettingsHandler).handle(
+            UpdateUserSettingsCommand(
+                update=UserSettingsUpdate.from_dict({"timezone": "America/Chicago"})
             )
         )
 
@@ -145,12 +147,12 @@ def test_settings_can_be_written_by_hand(tmp_path) -> None:
         "  - {name: Lunch, time: 12:15}\n"
     )
 
-    settings = SettingsFile().get()
+    user_settings = UserSettingsFile().get()
 
-    assert settings.name == "Zoë"
-    assert settings.morning_overview_time == time(12, 30)
-    assert settings.alarm_presets[0].time == time(12, 15)
-    assert settings.template_defaults == ["default"] * 7
+    assert user_settings.name == "Zoë"
+    assert user_settings.morning_overview_time == time(12, 30)
+    assert user_settings.alarm_presets[0].time == time(12, 15)
+    assert user_settings.template_defaults == ["default"] * 7
 
 
 @pytest.mark.parametrize(
@@ -173,29 +175,23 @@ async def test_mistakes_are_explained_and_never_overwritten(
     path.write_text(content)
 
     with pytest.raises(InvalidFileError, match=problem):
-        await handlers.create(UpdateSettingsHandler).handle(
-            UpdateSettingsCommand(update=SettingsUpdate.from_dict({"name": "Sam"}))
+        await handlers.create(UpdateUserSettingsHandler).handle(
+            UpdateUserSettingsCommand(
+                update=UserSettingsUpdate.from_dict({"name": "Sam"})
+            )
         )
 
     assert path.read_text() == content
-
-
-@pytest.mark.parametrize("content", ["", "{}", "[]", '{"password": "x"}'])
-def test_broken_credentials_do_not_look_like_a_new_install(tmp_path, content) -> None:
-    (tmp_path / "credentials.json").write_text(content)
-
-    with pytest.raises(InvalidFileError):
-        CredentialsFile().get()
 
 
 def test_files_are_private_and_replaced_as_a_whole(tmp_path) -> None:
     real = tmp_path / "dotfiles.yaml"
     (tmp_path / "settings.yaml").symlink_to(real)
 
-    SettingsFile().save(Settings(name="Sam"))
-    CredentialsFile().save(Credentials(hashed_password="hash"))
+    UserSettingsFile().save(UserSettings(name="Sam"))
+    LoginCodeFile().save(LoginCode.create("k7m2-p9xd", datetime.now(UTC)))
 
     assert (tmp_path / "settings.yaml").is_symlink()
-    for path in (real, tmp_path / "credentials.json"):
+    for path in (real, tmp_path / "login-code.json"):
         assert path.stat().st_mode & 0o777 == 0o600
     assert not list(tmp_path.glob(".*"))

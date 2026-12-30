@@ -3,12 +3,13 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import BaseModel, Field
+
 from lykke.application.gateways.llm_protocol import LLMTool
 from lykke.infrastructure.gateways.anthropic_llm import (
     AnthropicLLMGateway,
     _is_model_not_found_error,
 )
-from pydantic import BaseModel, Field
 
 
 def test_is_model_not_found_error_404() -> None:
@@ -72,7 +73,7 @@ async def test_run_usecase_fallback_succeeds_when_configured_model_not_found() -
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL=configured,
                 ANTHROPIC_FALLBACK_MODEL=fallback,
@@ -116,7 +117,7 @@ async def test_run_usecase_returns_none_when_fallback_also_fails() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL=configured,
                 ANTHROPIC_FALLBACK_MODEL=fallback,
@@ -154,7 +155,7 @@ async def test_run_usecase_no_retry_when_non_model_error() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL="claude-sonnet-4-6",
                 ANTHROPIC_FALLBACK_MODEL="claude-sonnet-4-6",
@@ -192,7 +193,7 @@ async def test_run_assessment_usecase_returns_validated_payload() -> None:
 
     with (
         patch(
-            "lykke.infrastructure.gateways.anthropic_llm.settings",
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
             MagicMock(
                 ANTHROPIC_MODEL="claude-sonnet-4-6",
                 ANTHROPIC_FALLBACK_MODEL="claude-sonnet-4-6",
@@ -214,3 +215,48 @@ async def test_run_assessment_usecase_returns_validated_payload() -> None:
     assert result is not None
     assert result.assessment.text == "Weekly summary"
     assert result.assessment.scores["mood"] == 77
+
+
+@pytest.mark.asyncio
+async def test_run_assessment_usecase_falls_back_when_model_not_found() -> None:
+    """An assessment is asked again, from the fallback model."""
+
+    class AssessmentModel(BaseModel):
+        text: str
+
+    def create_llm(*, model_name: str, **_kwargs: object) -> MagicMock:
+        answer = (
+            AsyncMock(return_value={"text": "Steady"})
+            if model_name == "fallback-model"
+            else AsyncMock(side_effect=ValueError("Error code: 404 - not_found_error"))
+        )
+        llm = MagicMock()
+        llm.with_structured_output.return_value.ainvoke = answer
+        return llm
+
+    with (
+        patch(
+            "lykke.infrastructure.gateways.anthropic_llm.app_config",
+            MagicMock(
+                ANTHROPIC_MODEL="retired-model",
+                ANTHROPIC_FALLBACK_MODEL="fallback-model",
+                ANTHROPIC_API_KEY="test-key",
+            ),
+        ),
+        patch(
+            "lykke.infrastructure.gateways.anthropic_llm.ChatAnthropic",
+            side_effect=create_llm,
+        ) as chat,
+    ):
+        result = await AnthropicLLMGateway().run_assessment_usecase(
+            system_prompt="You are a test assistant.",
+            ask_prompt="Return an assessment.",
+            assessment_model=AssessmentModel,
+        )
+
+    assert result is not None
+    assert result.assessment.text == "Steady"
+    assert [call.kwargs["model_name"] for call in chat.call_args_list] == [
+        "retired-model",
+        "fallback-model",
+    ]

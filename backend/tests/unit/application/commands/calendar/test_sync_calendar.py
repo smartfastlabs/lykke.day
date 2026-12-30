@@ -26,7 +26,6 @@ from lykke.domain.entities import (
 )
 from lykke.domain.events.calendar_entry_events import (
     CalendarEntryCreatedEvent,
-    CalendarEntryDeletedEvent,
     CalendarEntryUpdatedEvent,
 )
 from lykke.domain.events.calendar_entry_series_events import (
@@ -307,7 +306,7 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -336,7 +335,7 @@ async def test_sync_calendar_series_updates_cascade_entries_once(
 
 
 @pytest.mark.asyncio
-async def test_sync_calendar_series_deletion_cascades_entries_once(
+async def test_sync_calendar_series_deletion_cascades_to_upcoming_entries(
     
     user_settings,
     test_calendar,
@@ -422,7 +421,7 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -430,17 +429,8 @@ async def test_sync_calendar_series_deletion_cascades_entries_once(
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
 
-    deleted_entries = [
-        entity for entity in mock_uow.added if isinstance(entity, CalendarEntryEntity)
-    ]
-    deleted_event_count = sum(
-        1
-        for entry in deleted_entries
-        for event in entry.collect_events()
-        if isinstance(event, CalendarEntryDeletedEvent)
-    )
-    assert deleted_event_count == 1
-    assert any(entry.platform_id == "entry-11" for entry in deleted_entries)
+    # The other one is over already, so it stays.
+    assert [entry.platform_id for entry in mock_uow.deleted] == ["entry-11"]
 
     updated_series = [
         entity
@@ -513,7 +503,7 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -521,10 +511,7 @@ async def test_sync_calendar_series_cancelled_master_ends_series(
 
     await handler.handle(SyncCalendarCommand(calendar_id=test_calendar.id))
 
-    deleted_entries = [
-        entity for entity in mock_uow.added if isinstance(entity, CalendarEntryEntity)
-    ]
-    assert any(entry.platform_id == "entry-21" for entry in deleted_entries)
+    assert any(entry.platform_id == "entry-21" for entry in mock_uow.deleted)
 
     updated_series = [
         entity
@@ -591,7 +578,7 @@ async def test_sync_calendar_series_creation_emits_single_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -672,7 +659,7 @@ async def test_sync_calendar_recurring_instances_with_original_start_time_emit_s
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -759,7 +746,7 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -780,9 +767,10 @@ async def test_sync_calendar_single_to_series_attaches_existing_entry(
     updated_with_series = [
         e
         for e in added_entries
-        if e.calendar_entry_series_id == series_id and e.platform_id == "old-single-id"
+        if e.calendar_entry_series_id == series_id and e.id == standalone_entry.id
     ]
     assert len(updated_with_series) == 1
+    assert updated_with_series[0].platform_id == instance_entry.platform_id
     assert updated_with_series[0].recurring_platform_id == "series-converted"
 
 
@@ -843,7 +831,7 @@ async def test_sync_calendar_instance_exceptions_emit_per_entry_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),
@@ -907,7 +895,7 @@ async def test_sync_calendar_instance_level_single_entry_emits_notification(
     mock_uow.calendar_entry_ro_repo.search = search_entries
 
     handler = SyncCalendarHandler(
-        settings=user_settings,
+        user_settings=user_settings,
         uow_factory=mock_uow_factory,
         repository_factory=_RepositoryFactory(mock_ro_repos),
         gateway_factory=_create_gateway_factory(mock_google_gateway),

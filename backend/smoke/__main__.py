@@ -108,11 +108,13 @@ def _start_server(flow_name: str, run_dir: Path, port: int, control_port: int) -
     create_database(data_dir)
     environment = {
         **os.environ,
-        # Keeps the app's own scheduler off.
-        "ENV_FILE": ".env.test",
+        # There is no such file, so only what's below counts. The app keeps its own
+        # scheduler off when the name ends like this.
+        "ENV_FILE": str(run_dir / ".env.test"),
         "DATA_DIR": str(data_dir),
         "API_PREFIX": "/api",
-        "WEB_DOMAIN": f"http://127.0.0.1:{port}",
+        # As if other devices can open it too. Without that, there are no QR codes.
+        "WEB_DOMAIN": f"http://lykke.test:{port}",
         "SMOKE_FRONTEND": str(frontend),
         # Like a new install, Lykke makes its own.
         "VAPID_SECRET_KEY": "",

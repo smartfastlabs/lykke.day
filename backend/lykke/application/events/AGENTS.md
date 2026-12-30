@@ -38,7 +38,7 @@ class TaskStatusLogger(DomainEventHandler):
 5. **No direct calls** - Don't call handlers directly; they're invoked via signal
 6. **Handlers run BEFORE commit** - Can make transactional changes
 7. **Access repositories** - Use inherited `self.*_ro_repo` properties from BaseHandler
-8. **Current settings** - `self.settings` is loaded when the event is dispatched
+8. **Current settings** - `self.user_settings` is loaded when the event is dispatched
 
 ---
 
@@ -113,7 +113,7 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
 **Why:** What to do often depends on what the person using Lykke chose
 
 **Implications:**
-- `self.settings` is always available
+- `self.user_settings` is always available
 - It is loaded again for each event, so a handler never sees outdated settings
 
 ### Rule 3: Use Inherited ro_repo Properties
@@ -127,7 +127,7 @@ class MyHandler(DomainEventHandler):
     async def handle(self, event: DomainEvent) -> None:
         # Access repos directly - set up by BaseHandler
         tasks = await self.task_ro_repo.search(TaskQuery())
-        timezone = self.settings.timezone
+        timezone = self.user_settings.timezone
 ```
 
 ---
@@ -143,7 +143,7 @@ Test event handlers with events:
 async def test_task_completed_handler(mock_ro_repo_factory):
     """Test task completed event handler."""
     handler = TaskStatusLogger(
-        settings=Settings(),
+        user_settings=UserSettings(),
         repository_factory=mock_ro_repo_factory,
     )
 
@@ -162,7 +162,7 @@ async def test_task_completed_handler(mock_ro_repo_factory):
 async def test_handler_with_uow(mock_ro_repo_factory, mock_uow_factory, mock_uow):
     """Test handler that creates entities."""
     handler = CalendarEntryPushNotificationHandler(
-        settings=Settings(),
+        user_settings=UserSettings(),
         repository_factory=mock_ro_repo_factory,
         uow_factory=mock_uow_factory,
     )
@@ -231,7 +231,7 @@ class SmartNotificationHandler(DomainEventHandler):
         task = await self.task_ro_repo.get(event.task_id)
 
         # Decide if we should do something
-        if self.settings.llm_provider and task.is_important:
+        if self.user_settings.llm_provider and task.is_important:
             # Queue notification (actual sending happens elsewhere)
             logger.info(f"Would notify about completing {task.name}")
 ```

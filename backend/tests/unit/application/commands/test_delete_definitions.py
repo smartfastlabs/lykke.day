@@ -52,7 +52,7 @@ class _RepositoryFactory:
 
 def _make(handler_class, **repos):
     return handler_class(
-        settings=value_objects.Settings(name="Test"),
+        user_settings=value_objects.UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double(**repos)),
     )

@@ -90,7 +90,7 @@ Lykke runs on your own machine, for one person. One process does all of the work
 everything it knows is in `~/.lykke`:
 
 - `settings.yaml` - how Lykke works for you. Change it here or in the app
-- `credentials.json` - a hash of your password
+- `login-code.json` - a hash of the code that signs in your next device, if there is one
 - `lykke.db` - everything else, in SQLite
 
 ### Prerequisites
@@ -104,10 +104,13 @@ everything it knows is in `~/.lykke`:
 ```bash
 git clone https://github.com/smartfastlabs/lykke.day.git
 cd lykke.day
-make setup             # installs what it needs and gives you a password
+make setup             # installs what it needs and gives you a code to sign in
 make serve             # the API and everything in the background
 make serve-frontend    # in a second terminal: the app, on http://localhost:8888
 ```
+
+There is no password. A code signs in one device, within 10 minutes. `make login` gives you
+another one.
 
 While changing the code, use `make serve-dev` and `make serve-frontend-dev`. Both reload by
 themselves.
@@ -115,13 +118,26 @@ themselves.
 To back Lykke up, stop it and copy `~/.lykke`. `DATA_DIR` in `backend/.env` puts it somewhere
 else. Keep the copy private: `keys.json` in it decrypts your brain dumps.
 
-### Your password and Google Calendar
+### Signing in on another device
+
+On a device that is signed in, go to Settings → Devices → Add device. Scan the QR code with
+your phone's camera, or open Lykke on the other device and type the code. A device stays
+signed in until you don't use it for 90 days, and you can sign it out on the same page.
+
+On an iPhone, sign in with Safari first and then add Lykke to the Home Screen. If it's there
+already, open it and type the code, because it doesn't share its sign-in with Safari.
+
+No device at hand? `make login` shows the same codes. For QR codes, Lykke needs an address that
+your phone can open: see [below](#opening-lykke-on-your-phone).
+
+### Devices and Google Calendar
 
 These commands only work on the machine that runs Lykke, never over the network:
 
 ```bash
-make reset-password     # get a new one and sign out every device
+make login              # get a code to sign a device in
 make devices            # see which devices are signed in
+make sign-out-all       # sign every device out, for example when you lost one
 make google-setup       # connect Google Calendar, with a step by step guide
 make google-status      # see what is connected and when it last synced
 make google-disconnect

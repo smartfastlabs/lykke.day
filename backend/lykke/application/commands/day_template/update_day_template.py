@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from uuid import UUID
 
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.gateways.settings_store_protocol import SettingsStoreProtocol
+from lykke.application.gateways.settings_store_protocol import UserSettingsStoreProtocol
 from lykke.application.repositories import DayTemplateRepositoryReadOnlyProtocol
 from lykke.core.exceptions import BadRequestError
 from lykke.domain.entities.day_template import DayTemplateEntity
@@ -26,7 +26,7 @@ class UpdateDayTemplateHandler(
     """Updates an existing day template."""
 
     day_template_ro_repo: DayTemplateRepositoryReadOnlyProtocol
-    settings_store: SettingsStoreProtocol
+    user_settings_store: UserSettingsStoreProtocol
 
     async def handle(self, command: UpdateDayTemplateCommand) -> DayTemplateEntity:
         """Update an existing day template.
@@ -67,13 +67,13 @@ class UpdateDayTemplateHandler(
 
     def _rename_in_settings(self, old_slug: str, new_slug: str) -> None:
         """Keep planning the same weekdays from a template that has a new name."""
-        settings = self.settings_store.get()
-        self.settings_store.save(
+        user_settings = self.user_settings_store.get()
+        self.user_settings_store.save(
             replace(
-                settings,
+                user_settings,
                 template_defaults=[
                     new_slug if slug == old_slug else slug
-                    for slug in settings.template_defaults
+                    for slug in user_settings.template_defaults
                 ],
             )
         )

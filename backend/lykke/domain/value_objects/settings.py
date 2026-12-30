@@ -222,7 +222,7 @@ LATEST_DAY_START = time(12)
 
 
 @dataclass(kw_only=True)
-class Settings(BaseValueObject):
+class UserSettings(BaseValueObject):
     """How Lykke works for the person using it."""
 
     name: str | None = None  # What Lykke calls them
@@ -241,7 +241,7 @@ class Settings(BaseValueObject):
     status_signals: list[StatusSignal] = field(default_factory=_default_status_signals)
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any] | None) -> "Settings":
+    def from_dict(cls, data: Mapping[str, Any] | None) -> "UserSettings":
         """Parse a settings mapping.
 
         This is the single canonical place for:
@@ -323,19 +323,12 @@ class Settings(BaseValueObject):
             self.status_signals = normalized_signals or _default_status_signals()
 
 
-@dataclass(kw_only=True)
-class Credentials(BaseValueObject):
-    """What the password is checked against. Kept apart from Settings on purpose."""
-
-    hashed_password: str = field(repr=False)
-
-
 # Settings where null means "not set". For the others, it means "leave it alone".
 _CLEARABLE = {"name", "llm_provider", "timezone", "morning_overview_time"}
 
 
 @dataclass(kw_only=True)
-class SettingsUpdate(BaseRequestObject):
+class UserSettingsUpdate(BaseRequestObject):
     """Partial settings update (PATCH-like).
 
     Carries only the fields the client provided (including explicit nulls), and knows how
@@ -345,11 +338,11 @@ class SettingsUpdate(BaseRequestObject):
     data: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "SettingsUpdate":
-        allowed_keys = {field_info.name for field_info in fields(Settings)}
+    def from_dict(cls, data: Mapping[str, Any]) -> "UserSettingsUpdate":
+        allowed_keys = {field_info.name for field_info in fields(UserSettings)}
         return cls(data={k: v for k, v in data.items() if k in allowed_keys})
 
-    def merge(self, current: Settings) -> Settings:
+    def merge(self, current: UserSettings) -> UserSettings:
         """Return the settings with this update applied."""
         changes = {
             key: value
@@ -363,4 +356,4 @@ class SettingsUpdate(BaseRequestObject):
             field_info.name: getattr(current, field_info.name)
             for field_info in fields(current)
         }
-        return Settings.from_dict({**existing, **changes})
+        return UserSettings.from_dict({**existing, **changes})

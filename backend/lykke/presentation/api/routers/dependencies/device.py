@@ -17,7 +17,7 @@ from lykke.application.commands.auth import (
     AuthenticateDeviceHandler,
 )
 from lykke.application.queries.auth import GetDeviceHandler, GetDeviceQuery
-from lykke.core.config import settings
+from lykke.core.config import app_config
 from lykke.core.exceptions import AuthenticationError, NotFoundError
 from lykke.domain.entities import DeviceSessionEntity
 
@@ -39,7 +39,7 @@ def _is_same_origin(connection: HTTPConnection) -> bool:
         return True
     allowed_hosts = {
         connection.headers.get("host"),
-        urlsplit(settings.WEB_DOMAIN).netloc,
+        urlsplit(app_config.WEB_DOMAIN).netloc,
     }
     return urlsplit(origin).netloc in allowed_hosts
 

@@ -13,6 +13,7 @@ from lykke.domain.entities import (
     CalendarEntrySeriesEntity,
     DayEntity,
     DayTemplateEntity,
+    DeviceSessionEntity,
     FactoidEntity,
     MessageEntity,
     PushNotificationEntity,
@@ -38,6 +39,7 @@ from lykke.presentation.api.schemas import (
     DaySchema,
     DayTemplateSchema,
     DayTemplateTimeBlockSchema,
+    DeviceSessionSchema,
     FactoidSchema,
     HighLevelPlanSchema,
     LLMRunResultSnapshotSchema,
@@ -351,6 +353,19 @@ def map_calendar_entry_series_to_schema(
     )
 
 
+def map_device_session_to_schema(
+    device: DeviceSessionEntity, *, is_current: bool
+) -> DeviceSessionSchema:
+    """Convert DeviceSession entity to DeviceSession schema, without its token's hash."""
+    return DeviceSessionSchema(
+        id=device.id,
+        name=device.name,
+        created_at=device.created_at,
+        last_seen_at=device.last_seen_at,
+        is_current=is_current,
+    )
+
+
 def map_push_subscription_to_schema(
     subscription: PushSubscriptionEntity,
 ) -> PushSubscriptionSchema:
@@ -510,9 +525,9 @@ def map_user_check_in_to_schema(entity: UserCheckInEntity) -> UserCheckInSchema:
     )
 
 
-def map_settings_to_schema(settings: value_objects.Settings) -> SettingsSchema:
-    """Convert Settings value object to Settings schema."""
-    return SettingsSchema(**asdict(settings))
+def map_settings_to_schema(user_settings: value_objects.UserSettings) -> SettingsSchema:
+    """Convert UserSettings value object to Settings schema."""
+    return SettingsSchema(**asdict(user_settings))
 
 
 def map_message_to_schema(message: MessageEntity) -> MessageSchema:

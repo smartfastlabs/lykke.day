@@ -187,15 +187,15 @@ async with self.new_uow() as uow:
 
 ### 4. Use BaseCommandHandler Dependencies
 
-**Issue:** `BaseCommandHandler` has `self.settings`, `self.new_uow()`, and annotation-wired dependencies.
+**Issue:** `BaseCommandHandler` has `self.user_settings`, `self.new_uow()`, and annotation-wired dependencies.
 
 ```python
 class MyHandler(BaseCommandHandler[MyCommand, MyResult]):
     task_ro_repo: TaskRepositoryReadOnlyProtocol
 
     async def handle(self, command: MyCommand) -> MyResult:
-        # self.settings is what the person using Lykke chose
-        timezone = self.settings.timezone
+        # self.user_settings is what the person using Lykke chose
+        timezone = self.user_settings.timezone
 
         # Annotation-backed read-only repo access
         task = await self.task_ro_repo.get(command.task_id)
@@ -233,12 +233,12 @@ class NoisyCommandHandler(BaseCommandHandler[Cmd, Result]):
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         uow_factory: UnitOfWorkFactory,
         repository_factory: ReadOnlyRepositoryFactory,
     ) -> None:
         super().__init__(
-            settings=settings,
+            user_settings=user_settings,
             uow_factory=uow_factory,
             repository_factory=repository_factory,
         )
@@ -265,7 +265,7 @@ from dobles import allow, expect
 async def test_schedule_day(mock_ro_repo_factory, mock_uow_factory, mock_uow):
     """Test schedule_day command."""
     handler = ScheduleDayHandler(
-        settings=Settings(),
+        user_settings=UserSettings(),
         uow_factory=mock_uow_factory,
         repository_factory=mock_ro_repo_factory,
     )
@@ -336,13 +336,13 @@ class ScheduleDayHandler(BaseCommandHandler[ScheduleDayCommand, DayContext]):
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         uow_factory: UnitOfWorkFactory,
         repository_factory: ReadOnlyRepositoryFactory,
         preview_day_handler: PreviewDayHandler,  # Injected handler
     ) -> None:
         super().__init__(
-            settings=settings,
+            user_settings=user_settings,
             uow_factory=uow_factory,
             repository_factory=repository_factory,
         )

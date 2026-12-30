@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import Connection, NullPool, event
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from lykke.core.config import settings
+from lykke.core.config import app_config
 
 # How long to wait for somebody else who is saving, such as the command line.
 _BUSY_TIMEOUT_SECONDS = 30
@@ -25,7 +25,7 @@ def prepare_database_file() -> Path:
             f"Lykke can't use SQLite {sqlite3.sqlite_version}, which has a bug that makes "
             "it freeze. Install a newer one. With Homebrew: brew upgrade sqlite"
         )
-    path = settings.data_dir / "lykke.db"
+    path = app_config.data_dir / "lykke.db"
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.touch(mode=0o600)
     return path
@@ -53,7 +53,7 @@ def _create_engine(path: Path) -> AsyncEngine:
         # Opening a file is quick, and connections can't move between event loops.
         poolclass=NullPool,
         connect_args={"timeout": _BUSY_TIMEOUT_SECONDS},
-        echo=settings.DEBUG,
+        echo=app_config.DEBUG,
     )
     event.listen(engine.sync_engine, "connect", _configure)
     event.listen(engine.sync_engine, "begin", _begin)

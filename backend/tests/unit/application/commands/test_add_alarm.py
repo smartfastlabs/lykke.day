@@ -9,13 +9,14 @@ from freezegun import freeze_time
 from lykke.application.commands.day import AddAlarmToDayCommand, AddAlarmToDayHandler
 from lykke.core.exceptions import BadRequestError
 from lykke.domain.entities import DayEntity, DayTemplateEntity
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_day_repo_double,
     create_read_only_repos_double,
     create_uow_double,
     create_uow_factory_double,
 )
+
 
 class _RepositoryFactory:
     def __init__(self, ro_repos: object) -> None:
@@ -35,7 +36,7 @@ def handler() -> AddAlarmToDayHandler:
     allow(day_repo).get.with_args(day.id).and_return(day)
     ro_repos = create_read_only_repos_double(day_repo=day_repo)
     return AddAlarmToDayHandler(
-        settings=Settings(name="Test"),
+        user_settings=UserSettings(name="Test"),
         uow_factory=create_uow_factory_double(create_uow_double(day_repo=day_repo)),
         repository_factory=_RepositoryFactory(ro_repos),
     )

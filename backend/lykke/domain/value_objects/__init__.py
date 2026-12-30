@@ -26,6 +26,7 @@ from .llm_run import (
     LLMRunResultSnapshot,
     LLMToolCallResultSnapshot,
 )
+from .login_code import LoginCode, NewLoginCode
 from .notification_decision import NotificationDecision
 from .push import NotificationAction, NotificationPayload
 from .query import (
@@ -64,11 +65,10 @@ from .settings import (
     CalendarEntryNotificationChannel,
     CalendarEntryNotificationRule,
     CalendarEntryNotificationSettings,
-    Credentials,
-    Settings,
-    SettingsUpdate,
     StatusSignal,
     StatusSignalGoal,
+    UserSettings,
+    UserSettingsUpdate,
 )
 from .sync import CalendarSyncError
 from .task import (
@@ -203,7 +203,8 @@ __all__ = [
     "UseCaseConfigQuery",
     "UserCheckInQuery",
     "UserCheckInSource",
-    "Credentials",
-    "Settings",
-    "SettingsUpdate",
+    "LoginCode",
+    "NewLoginCode",
+    "UserSettings",
+    "UserSettingsUpdate",
 ]

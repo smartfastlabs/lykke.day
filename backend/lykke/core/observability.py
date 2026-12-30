@@ -8,7 +8,7 @@ import sentry_sdk
 from sentry_sdk.integrations.asgi import SentryAsgiMiddleware
 from sentry_sdk.integrations.starlette import StarletteIntegration
 
-from lykke.core.config import settings
+from lykke.core.config import app_config
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -16,12 +16,12 @@ if TYPE_CHECKING:
 
 def init_sentry_fastapi(app: Any) -> None:
     """Initialize Sentry for the FastAPI application."""
-    if not settings.SENTRY_DSN:
+    if not app_config.SENTRY_DSN:
         return
 
     sentry_sdk.init(
-        dsn=settings.SENTRY_DSN,
-        environment=settings.ENVIRONMENT,
+        dsn=app_config.SENTRY_DSN,
+        environment=app_config.ENVIRONMENT,
         integrations=[StarletteIntegration()],
     )
 

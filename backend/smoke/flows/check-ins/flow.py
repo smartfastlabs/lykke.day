@@ -10,7 +10,8 @@ async def seed(world: World) -> None:
 
 async def check(world: World) -> None:
     signals = {
-        signal.slug: signal.description for signal in world.settings().status_signals
+        signal.slug: signal.description
+        for signal in world.user_settings().status_signals
     }
     assert list(signals) == ["mood", "energy", "focus", "back-pain"], signals
     assert signals["back-pain"] == "From sitting too long"

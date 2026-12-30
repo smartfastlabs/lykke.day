@@ -5,12 +5,17 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 
 from lykke.application.background import run_after_commit
+from lykke.application.commands.base import Command
+from lykke.application.commands.brain_dump import ProcessBrainDumpCommand
 from lykke.application.commands.day import (
     ScheduleDayCommand,
     ScheduleDayHandler,
     StartNewDayCommand,
     StartNewDayHandler,
+    TriggerAlarmsCommand,
 )
+from lykke.application.commands.message import ProcessChatMessageCommand
+from lykke.application.commands.timing_status import EvaluateTimingStatusCommand
 from lykke.application.queries import (
     GetUnfinishedWorkHandler,
     GetUnfinishedWorkQuery,
@@ -24,6 +29,9 @@ from lykke.domain.entities import (
     RoutineDefinitionEntity,
     TaskEntity,
 )
+from lykke.presentation.background import Scheduler
+from lykke.presentation.handler_factory import CommandHandlerFactory
+from tests.support.background import RecordingBackground
 
 
 @pytest.mark.asyncio
@@ -163,3 +171,68 @@ async def test_finds_messages_and_brain_dumps_that_were_cut_short(
 
     assert [message.id for message in unfinished.messages] == [unanswered.id]
     assert [item.id for item in unfinished.brain_dumps] == [waiting.id]
+
+
+class _Runner(RecordingBackground):
+    """Has the real handlers, but only remembers what it's told to start."""
+
+    def __init__(
+        self,
+        handlers: CommandHandlerFactory | None,
+        running: tuple[type[Command], ...] = (),
+    ) -> None:
+        super().__init__()
+        self._handlers = handlers
+        self._running = running
+
+    def get_handlers(self) -> CommandHandlerFactory | None:
+        return self._handlers
+
+    def is_running(self, command_type: type[Command]) -> bool:
+        return command_type in self._running
+
+
+@pytest.mark.asyncio
+async def test_after_a_restart_the_day_and_unfinished_work_start(
+    handlers, message_repo, brain_dump_repo
+) -> None:
+    message = await message_repo.put(
+        MessageEntity(
+            role=value_objects.MessageRole.USER,
+            type=value_objects.MessageType.CHAT_INBOUND,
+            content="Hello",
+        )
+    )
+    item = await brain_dump_repo.put(
+        BrainDumpEntity(date=DayClock().today(), text="Call mom")
+    )
+    runner = _Runner(handlers)
+
+    assert await Scheduler(runner)._look(None, datetime.now(UTC))
+
+    assert runner.commands == [
+        StartNewDayCommand(),
+        ProcessChatMessageCommand(message_id=message.id),
+        ProcessBrainDumpCommand(date=item.date, item_id=item.id),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_what_is_still_running_is_not_started_again(handlers) -> None:
+    since = DayClock().at(DayClock().today(), time(10))
+    runner = _Runner(handlers, running=(TriggerAlarmsCommand,))
+
+    assert await Scheduler(runner)._look(since, since + timedelta(minutes=1))
+
+    started = {type(command) for command in runner.commands}
+    assert EvaluateTimingStatusCommand in started
+    assert TriggerAlarmsCommand not in started
+
+
+@pytest.mark.asyncio
+async def test_nothing_starts_before_lykke_is_set_up() -> None:
+    runner = _Runner(None)
+
+    assert not await Scheduler(runner)._look(None, datetime.now(UTC))
+
+    assert runner.commands == []

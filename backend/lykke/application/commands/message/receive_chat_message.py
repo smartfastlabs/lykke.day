@@ -31,7 +31,7 @@ class ReceiveChatMessageHandler(
                 type=value_objects.MessageType.CHAT_INBOUND,
                 content=command.content,
                 triggered_by="chat",
-                date=self.settings.day_clock.today(),
+                date=self.user_settings.day_clock.today(),
             )
             message.create()
             message.add_event(

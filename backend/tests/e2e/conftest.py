@@ -6,13 +6,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lykke.app import app
-from lykke.application.commands.auth import SetUpCommand, SetUpHandler
+from lykke.application.commands.auth import (
+    CreateLoginCodeCommand,
+    CreateLoginCodeHandler,
+    SetUpCommand,
+    SetUpHandler,
+)
 from lykke.application.commands.day import ScheduleDayCommand, ScheduleDayHandler
 from lykke.core.utils.device_tokens import generate_device_token, hash_device_token
 from lykke.domain.entities import DeviceSessionEntity
 from lykke.domain.entities.day_template import DayTemplateEntity
-from lykke.domain.value_objects import Settings
-from lykke.infrastructure.gateways import InMemoryPubSubGateway, SettingsFile
+from lykke.domain.value_objects import UserSettings
+from lykke.infrastructure.gateways import InMemoryPubSubGateway, UserSettingsFile
 from lykke.infrastructure.repositories import (
     DayTemplateRepository,
     DeviceSessionRepository,
@@ -41,11 +46,15 @@ def get_handlers():
 
 @pytest.fixture
 def set_up():
-    """Set Lykke up, and return the password."""
+    """Set Lykke up, and return a code to sign in with."""
 
     async def _set_up() -> str:
         handlers = await _get_handlers()
-        return await handlers.create(SetUpHandler).handle(SetUpCommand(name="Sam"))
+        await handlers.create(SetUpHandler).handle(SetUpCommand(name="Sam"))
+        created = await handlers.create(CreateLoginCodeHandler).handle(
+            CreateLoginCodeCommand()
+        )
+        return created.code
 
     return _set_up
 
@@ -75,7 +84,7 @@ def authenticated_client(test_client):
     """Test client signed in through a real device session."""
 
     async def _authenticated_client() -> TestClient:
-        SettingsFile().save(Settings(name="Test"))
+        UserSettingsFile().save(UserSettings(name="Test"))
         await DayTemplateRepository().put(DayTemplateEntity(slug="default"))
         token = generate_device_token()
         await DeviceSessionRepository().insert(

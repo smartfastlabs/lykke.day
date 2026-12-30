@@ -37,7 +37,7 @@ async def fetch_user_amendments(
 async def render_system_prompt(
     *,
     usecase: str,
-    settings: value_objects.Settings,
+    user_settings: value_objects.UserSettings,
     usecase_config_ro_repo: UseCaseConfigRepositoryReadOnlyProtocol,
 ) -> str:
     """Render the system prompt for a usecase."""
@@ -46,21 +46,21 @@ async def render_system_prompt(
         usecase,
         "system",
         user_amendments=user_amendments,
-        base_personality_slug=settings.base_personality_slug,
-        llm_personality_amendments=settings.llm_personality_amendments,
-        user_name=settings.name or "the user",
-        user_timezone=settings.timezone,
+        base_personality_slug=user_settings.base_personality_slug,
+        llm_personality_amendments=user_settings.llm_personality_amendments,
+        user_name=user_settings.name or "the user",
+        user_timezone=user_settings.timezone,
     )
 
 
-def render_general_system_prompt(*, settings: value_objects.Settings) -> str:
+def render_general_system_prompt(*, user_settings: value_objects.UserSettings) -> str:
     """Render the general LLM system prompt without usecase instructions."""
     return render(
         "usecases/base_system.j2",
-        base_personality_slug=resolve_base_personality_slug(settings.base_personality_slug),
-        llm_personality_amendments=settings.llm_personality_amendments,
-        user_name=settings.name or "the user",
-        user_timezone=settings.timezone,
+        base_personality_slug=resolve_base_personality_slug(user_settings.base_personality_slug),
+        llm_personality_amendments=user_settings.llm_personality_amendments,
+        user_name=user_settings.name or "the user",
+        user_timezone=user_settings.timezone,
         user_amendments=[],
     )
 

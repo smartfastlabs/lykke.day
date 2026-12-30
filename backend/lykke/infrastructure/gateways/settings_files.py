@@ -1,24 +1,22 @@
-"""The settings, the password's hash and Lykke's own keys, as files next to the database.
+"""The settings and the login code, as files next to the database.
 
 They are read every time, so changing one by hand works while Lykke runs.
 """
 
 import json
-import os
 import re
-import tempfile
-from dataclasses import asdict, dataclass, fields
+from dataclasses import fields
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
-from cryptography.fernet import Fernet
-from webpush.vapid import VAPID  # type: ignore
 
-from lykke.core.config import settings as config
+from lykke.core.config import app_config
 from lykke.core.exceptions import InvalidFileError
+from lykke.core.utils.files import read_file, replace_file
 from lykke.core.utils.serialization import dataclass_to_json_dict
-from lykke.domain.value_objects import Credentials, Settings
+from lykke.domain.value_objects import LoginCode, UserSettings
 
 _HEADER = (
     "# How Lykke works for you. Change it here or in the app.\n"
@@ -37,30 +35,6 @@ _Loader.yaml_implicit_resolvers = {
 }
 
 
-def _read(path: Path) -> str | None:
-    try:
-        return path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
-
-
-def _write(path: Path, content: str) -> None:
-    """Replace a file in one go, so that nobody ever reads half of it."""
-    path = path.resolve()  # keeps a symbolic link in place
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    # Only its owner can read a file made this way.
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as file:
-            file.write(content)
-            file.flush()
-            os.fsync(file.fileno())
-        Path(temporary).replace(path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-
-
 def _check(data: Any, known: set[str]) -> dict[str, Any]:
     """Refuse what would otherwise be ignored, and lost the next time it's saved."""
     if not isinstance(data, dict):
@@ -70,110 +44,74 @@ def _check(data: Any, known: set[str]) -> dict[str, Any]:
     return data
 
 
-class SettingsFile:
+class UserSettingsFile:
     """Keeps the settings in settings.yaml."""
 
     @property
     def _path(self) -> Path:
-        return config.data_dir / "settings.yaml"
+        return app_config.data_dir / "settings.yaml"
 
-    def get(self) -> Settings:
+    def get(self) -> UserSettings:
         """Get the settings, or the defaults if nothing was ever changed."""
-        content = _read(self._path)
+        content = read_file(self._path)
         if content is None:
-            return Settings()
+            return UserSettings()
         try:
             data = yaml.load(content, _Loader)  # noqa: S506 - based on SafeLoader
-            data = _check(data or {}, {field.name for field in fields(Settings)})
-            settings = Settings.from_dict(data)
-            if data.get("morning_overview_time") and not settings.morning_overview_time:
+            data = _check(data or {}, {field.name for field in fields(UserSettings)})
+            user_settings = UserSettings.from_dict(data)
+            if (
+                data.get("morning_overview_time")
+                and not user_settings.morning_overview_time
+            ):
                 raise ValueError("morning_overview_time should look like 07:30")
         except (yaml.YAMLError, ValueError, TypeError, AttributeError) as error:
             raise InvalidFileError(f"Can't read {self._path}: {error}") from error
-        return settings
+        return user_settings
 
-    def save(self, settings: Settings) -> None:
+    def is_saved(self) -> bool:
+        """Whether there are settings, which there are once Lykke is set up."""
+        return self._path.exists()
+
+    def save(self, user_settings: UserSettings) -> None:
         """Replace the settings."""
         content = yaml.safe_dump(
-            dataclass_to_json_dict(settings), sort_keys=False, allow_unicode=True
+            dataclass_to_json_dict(user_settings), sort_keys=False, allow_unicode=True
         )
-        _write(self._path, _HEADER + content)
+        replace_file(self._path, _HEADER + content)
 
 
-class CredentialsFile:
-    """Keeps what the password is checked against in credentials.json."""
+class LoginCodeFile:
+    """Keeps the code that signs the next device in, in login-code.json.
 
-    @property
-    def _path(self) -> Path:
-        return config.data_dir / "credentials.json"
-
-    def get(self) -> Credentials | None:
-        """Get the credentials, or None if Lykke isn't set up yet."""
-        content = _read(self._path)
-        if content is None:
-            return None
-        try:
-            return Credentials(**_check(json.loads(content), {"hashed_password"}))
-        except (ValueError, TypeError) as error:
-            raise InvalidFileError(f"Can't read {self._path}: {error}") from error
-
-    def save(self, credentials: Credentials) -> None:
-        """Replace the credentials."""
-        content = json.dumps(dataclass_to_json_dict(credentials), indent=2)
-        _write(self._path, content + "\n")
-
-
-@dataclass(frozen=True, kw_only=True)
-class Keys:
-    """What Lykke signs and encrypts with."""
-
-    # Shows push services that notifications come from here, both as PEM.
-    push_private_key: str
-    push_public_key: str
-    # Encrypts brain dumps.
-    brain_dump_key: str
-
-
-class KeysFile:
-    """Keeps the keys that Lykke makes for itself in keys.json.
-
-    With other keys, devices have to subscribe to notifications again and earlier brain
-    dumps can't be read.
+    `make login` makes codes in another process than the one that checks them.
     """
 
     @property
     def _path(self) -> Path:
-        return config.data_dir / "keys.json"
+        return app_config.data_dir / "login-code.json"
 
-    def get(self) -> Keys:
-        """Get the keys, and make them the first time. Those in .env come first."""
-        from_env = {}
-        if config.VAPID_SECRET_KEY and config.VAPID_PUBLIC_KEY:
-            from_env["push_private_key"] = config.VAPID_SECRET_KEY
-            from_env["push_public_key"] = config.VAPID_PUBLIC_KEY
-        if config.BRAIN_DUMP_ENCRYPTION_KEY:
-            from_env["brain_dump_key"] = config.BRAIN_DUMP_ENCRYPTION_KEY
+    def get(self) -> LoginCode | None:
+        """Get the code, or None if there isn't one."""
+        try:
+            data = json.loads(read_file(self._path) or "{}")
+            expires_at = datetime.fromisoformat(data["expires_at"])
+            if expires_at.tzinfo is None:
+                return None
+            return LoginCode(code_hash=str(data["code_hash"]), expires_at=expires_at)
+        except ValueError, TypeError, KeyError:
+            # Nothing is lost with a damaged one: the next code replaces it.
+            return None
 
-        names = {field.name for field in fields(Keys)}
-        if from_env.keys() == names:
-            return Keys(**from_env)
+    def save(self, login_code: LoginCode) -> None:
+        """Replace the code. The one before stops working."""
+        content = json.dumps(dataclass_to_json_dict(login_code), indent=2)
+        replace_file(self._path, content + "\n")
 
-        content = _read(self._path)
-        if content is None:
-            keys = self._make()
-            _write(self._path, json.dumps(asdict(keys), indent=2) + "\n")
-        else:
-            try:
-                keys = Keys(**_check(json.loads(content), names))
-            except (ValueError, TypeError) as error:
-                raise InvalidFileError(f"Can't read {self._path}: {error}") from error
-        return Keys(**{**asdict(keys), **from_env})
-
-    @staticmethod
-    def _make() -> Keys:
-        private_key, public_key, _ = VAPID.generate_keys()
-        return Keys(
-            push_private_key=private_key.decode(),
-            push_public_key=public_key.decode(),
-            brain_dump_key=Fernet.generate_key().decode(),
-        )
+    def remove(self) -> bool:
+        """Remove the code. False if it was already gone, so only one caller gets True."""
+        try:
+            self._path.unlink()
+        except FileNotFoundError:
+            return False
+        return True

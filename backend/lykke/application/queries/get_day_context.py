@@ -68,7 +68,7 @@ class GetDayContextHandler(
         """
         day_id = DayEntity.id_from_date(date)
 
-        start_of_day, end_of_day = self.settings.day_clock.bounds(date)
+        start_of_day, end_of_day = self.user_settings.day_clock.bounds(date)
 
         (
             tasks_result,

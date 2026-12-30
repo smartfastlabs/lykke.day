@@ -210,7 +210,7 @@ class ScheduleDayHandler(
         # Re-fetch template to ensure it's in the current UoW context
         template = await self.day_template_ro_repo.get(preview_result.day.template.id)
 
-        day_clock = self.settings.day_clock
+        day_clock = self.user_settings.day_clock
         starts_at, ends_at = self._calculate_day_bounds(
             date=command.date,
             template=template,

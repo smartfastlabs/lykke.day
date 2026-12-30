@@ -2,7 +2,6 @@
 
 import datetime
 import random
-from typing import Any
 
 from lykke.core.utils.dates import resolve_timezone
 from lykke.domain import value_objects
@@ -39,42 +38,28 @@ def build_notification_payload_for_calendar_entry_reminder(
 
 def build_notification_payload_for_calendar_entry_change(
     change_type: str,
-    entry_data: dict[str, Any] | CalendarEntryEntity,
+    entry: CalendarEntryEntity,
 ) -> value_objects.NotificationPayload:
-    """Build a notification payload for a calendar entry change (created/edited/deleted).
+    """Build a notification payload for a calendar entry change (created/edited).
 
     Args:
-        change_type: Type of change - "created", "edited", or "deleted"
-        entry_data: Either a CalendarEntryEntity or a dict snapshot of entry data
+        change_type: Type of change - "created" or "edited"
+        entry: The entry that changed
 
     Returns:
         A NotificationPayload with calendar entry change information
     """
-    # Extract entry name - handle both entity and dict
-    if isinstance(entry_data, CalendarEntryEntity):
-        entry_name = entry_data.name
-        entry_id = str(entry_data.id)
-        entry_dict = {
-            "id": entry_id,
-            "name": entry_data.name,
-            "starts_at": entry_data.starts_at.isoformat(),
-            "ends_at": entry_data.ends_at.isoformat() if entry_data.ends_at else None,
-            "calendar_id": str(entry_data.calendar_id),
-            "platform_id": entry_data.platform_id,
-            "status": entry_data.status,
-        }
-    else:
-        entry_name = entry_data.get("name", "Event")
-        entry_id = str(entry_data.get("id", ""))
-        entry_dict = {
-            "id": entry_id,
-            "name": entry_data.get("name", "Event"),
-            "starts_at": entry_data.get("starts_at", ""),
-            "ends_at": entry_data.get("ends_at"),
-            "calendar_id": str(entry_data.get("calendar_id", "")),
-            "platform_id": entry_data.get("platform_id", ""),
-            "status": entry_data.get("status", ""),
-        }
+    entry_name = entry.name
+    entry_id = str(entry.id)
+    entry_dict = {
+        "id": entry_id,
+        "name": entry.name,
+        "starts_at": entry.starts_at.isoformat(),
+        "ends_at": entry.ends_at.isoformat() if entry.ends_at else None,
+        "calendar_id": str(entry.calendar_id),
+        "platform_id": entry.platform_id,
+        "status": entry.status,
+    }
 
     # Build title and body based on change type (copy set C)
     if change_type == "created":
@@ -82,9 +67,6 @@ def build_notification_payload_for_calendar_entry_change(
         body = entry_name
     elif change_type == "edited":
         title = "Calendar event edited"
-        body = entry_name
-    elif change_type == "deleted":
-        title = "Calendar event deleted"
         body = entry_name
     else:
         # Fallback

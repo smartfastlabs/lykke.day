@@ -18,9 +18,9 @@ from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
 from lykke.application.llm.prompt_rendering import render_context_prompt
 from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
-from lykke.core.config import settings
-from lykke.core.utils.dates import DayClock
+from lykke.core.config import app_config
 from lykke.core.exceptions import NotFoundError
+from lykke.core.utils.dates import DayClock
 from lykke.domain import value_objects
 from lykke.domain.entities import (
     CalendarEntryEntity,
@@ -30,7 +30,7 @@ from lykke.domain.entities import (
     PushSubscriptionEntity,
     TaskEntity,
 )
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_push_subscription_repo_double,
     create_read_only_repos_double,
@@ -137,12 +137,12 @@ def _build_subscription() -> PushSubscriptionEntity:
     )
 
 
-def _build_settings() -> Settings:
-    return Settings(name="Test")
+def _build_settings() -> UserSettings:
+    return UserSettings(name="Test")
 
 
-def _build_settings_with_llm() -> Settings:
-    return Settings(name="Test", llm_provider=value_objects.LLMProvider.OPENAI, timezone='UTC')
+def _build_settings_with_llm() -> UserSettings:
+    return UserSettings(name="Test", llm_provider=value_objects.LLMProvider.OPENAI, timezone='UTC')
 
 
 @pytest.mark.asyncio
@@ -150,7 +150,7 @@ async def test_smart_handle_skips_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -167,7 +167,7 @@ async def test_smart_handle_skips_when_disabled(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
+    monkeypatch.setitem(vars(app_config), "SMART_NOTIFICATIONS_ENABLED", False)
 
     await handler.handle(SmartNotificationCommand())
 
@@ -179,7 +179,7 @@ async def test_smart_handle_runs_llm_when_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -196,7 +196,7 @@ async def test_smart_handle_runs_llm_when_enabled(
         called = True
 
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
-    monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
+    monkeypatch.setitem(vars(app_config), "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(
         SmartNotificationCommand(triggered_by="scheduled")
@@ -210,7 +210,7 @@ async def test_smart_handle_runs_llm_when_enabled(
 async def test_smart_build_prompt_input() -> None:
     prompt_context = _build_prompt_context()
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -307,7 +307,7 @@ async def test_smart_build_prompt_input_filters_far_future_items(
     )
 
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -356,7 +356,7 @@ async def test_smart_build_prompt_input_includes_ongoing_event_availability_line
     )
 
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -414,7 +414,7 @@ async def test_smart_build_prompt_input_includes_no_window_tasks_near_end_of_day
     )
 
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -434,7 +434,7 @@ async def test_smart_tool_skips_low_priority() -> None:
     prompt_context = _build_prompt_context()
     send_recorder = _Recorder(commands=[])
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -469,7 +469,7 @@ async def test_smart_tool_skips_when_no_referenced_entities() -> None:
     prompt_context = _build_prompt_context()
     send_recorder = _Recorder(commands=[])
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -501,7 +501,7 @@ async def test_smart_tool_skips_when_llm_declines() -> None:
     prompt_context = _build_prompt_context()
     send_recorder = _Recorder(commands=[])
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(create_read_only_repos_double()),
     )
@@ -532,7 +532,7 @@ async def test_smart_tool_creates_skipped_notification_when_no_subscriptions() -
         PushNotificationRepositoryReadOnlyProtocol
     )
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(uow),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -600,7 +600,7 @@ async def test_smart_tool_sends_notification_with_subscriptions() -> None:
 
     push_subscription_repo.all = return_subscriptions
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -666,7 +666,7 @@ async def test_smart_tool_skips_when_recent_notification_sent() -> None:
     )
 
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -723,7 +723,7 @@ async def test_smart_tool_handles_send_errors() -> None:
     send_recorder.handle = raise_send
 
     handler = SmartNotificationHandler(
-        settings=_build_settings(),
+        user_settings=_build_settings(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
             create_read_only_repos_double(
@@ -780,7 +780,7 @@ async def test_run_llm_injects_usecase_config_ro_repo(
 
     ro_repos = create_read_only_repos_double()
     handler = SmartNotificationHandler(
-        settings=_build_settings_with_llm(),
+        user_settings=_build_settings_with_llm(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -802,10 +802,10 @@ async def test_run_llm_injects_usecase_config_ro_repo(
     async def fake_render_system_prompt(
         *,
         usecase: str,
-        settings: Settings,
+        user_settings: UserSettings,
         usecase_config_ro_repo: object,
     ) -> str:
-        _ = (usecase, settings)
+        _ = (usecase, user_settings)
         assert usecase_config_ro_repo is ro_repos.usecase_config_ro_repo
         called["system"] += 1
         return "system"
@@ -854,7 +854,7 @@ async def test_run_llm_logs_not_found_context_as_debug(
 
     ro_repos = create_read_only_repos_double()
     handler = SmartNotificationHandler(
-        settings=_build_settings_with_llm(),
+        user_settings=_build_settings_with_llm(),
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(ro_repos),
     )

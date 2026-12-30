@@ -26,6 +26,8 @@ import {
   Factoid,
   Tactic,
   Trigger,
+  Device,
+  LoginCode,
 } from "@/types/api";
 import type {
   BasePersonalityOption,
@@ -431,10 +433,11 @@ export const settingsAPI = {
 };
 
 export const authAPI = {
-  login: async (password: string): Promise<void> => {
+  /** Sign this device in with a one-time code. */
+  login: async (code: string): Promise<void> => {
     const response = await fetch("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ code }),
       headers: DEFAULT_HEADERS,
       credentials: "include",
     });
@@ -460,6 +463,16 @@ export const authAPI = {
       throw new ApiRequestError("Logout failed", response.status);
     }
   },
+
+  /** Get a code for signing in on another device. An earlier one stops working. */
+  createLoginCode: (): Promise<LoginCode> =>
+    fetchData<LoginCode>("/api/auth/login-codes", { method: "POST" }),
+
+  listDevices: (options: FetchOptions = {}): Promise<Device[]> =>
+    fetchData<Device[]>("/api/auth/devices", options),
+
+  removeDevice: (id: string): Promise<void> =>
+    fetchData<void>(`/api/auth/devices/${id}`, { method: "DELETE" }),
 
   getLLMSystemPromptPreview: (): Promise<{ rendered_prompt: string }> =>
     fetchData<{ rendered_prompt: string }>("/api/me/llm/system-prompt-preview"),

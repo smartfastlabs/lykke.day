@@ -15,7 +15,7 @@ from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, DayTemplateEntity
 from lykke.domain.events.day_events import BrainDumpAddedEvent
-from lykke.domain.value_objects import Settings
+from lykke.domain.value_objects import UserSettings
 from tests.support.dobles import (
     create_day_repo_double,
     create_day_template_repo_double,
@@ -51,7 +51,7 @@ async def test_create_brain_dump_creates_item():
     allow(day_template_repo).get.and_return(template)
     allow(day_template_repo).search_one.and_return(template)
 
-    settings = Settings(name="Test", template_defaults=["default"] * 7)
+    user_settings = UserSettings(name="Test", template_defaults=["default"] * 7)
     ro_repos = create_read_only_repos_double(
         day_repo=day_repo,
         day_template_repo=day_template_repo,
@@ -62,7 +62,7 @@ async def test_create_brain_dump_creates_item():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = CreateBrainDumpHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )
@@ -96,7 +96,7 @@ async def test_create_brain_dump_day_not_found():
     allow(day_template_repo).get.and_return(template)
     allow(day_template_repo).search_one.and_return(template)
 
-    settings = Settings(name="Test", template_defaults=["default"] * 7)
+    user_settings = UserSettings(name="Test", template_defaults=["default"] * 7)
     ro_repos = create_read_only_repos_double(
         day_repo=day_repo,
         day_template_repo=day_template_repo,
@@ -107,7 +107,7 @@ async def test_create_brain_dump_day_not_found():
     )
     uow_factory = create_uow_factory_double(uow)
     handler = CreateBrainDumpHandler(
-        settings=settings,
+        user_settings=user_settings,
         uow_factory=uow_factory,
         repository_factory=_RepositoryFactory(ro_repos),
     )

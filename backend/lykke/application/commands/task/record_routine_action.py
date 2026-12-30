@@ -56,7 +56,7 @@ class RecordRoutineActionHandler(
                 )
             )
 
-            day_clock = self.settings.day_clock
+            day_clock = self.user_settings.day_clock
             now = day_clock.now()
             previous_status = TimingStatusService.routine_status(
                 routine, all_tasks, now, day_clock=day_clock

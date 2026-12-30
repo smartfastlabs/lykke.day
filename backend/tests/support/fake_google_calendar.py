@@ -56,10 +56,17 @@ class FakeGoogleCalendar:
                 occurrence_id,
                 {
                     **self._event(occurrence_id, name, start),
+                    "iCalUID": f"{event_id}@google.com",
                     "recurringEventId": event_id,
                     "originalStartTime": {"dateTime": start.isoformat()},
                 },
             )
+
+    def repeat_weekly(self, event_id: str, count: int) -> None:
+        """Make a single event repeat. Its first occurrence then has an ID of its own."""
+        event = self.items.pop(event_id)
+        starts_at = datetime.fromisoformat(event["start"]["dateTime"])
+        self.add_weekly(event_id, event["summary"], starts_at, count)
 
     def move(self, event_id: str, starts_at: datetime) -> None:
         times = self._event(event_id, "", starts_at)

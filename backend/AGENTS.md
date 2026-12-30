@@ -394,8 +394,8 @@ Entity emits event
 ### One Person, One Process
 
 - Lykke is for one person. There is no user entity and no `user_id`
-- What they chose is in `value_objects.Settings`. Every handler has it as `self.settings`
-- Settings are in `settings.yaml` and the password's hash is in `credentials.json`, next to the database in `~/.lykke`. To change them, a handler declares `settings_store: SettingsStoreProtocol` or `credentials_store: CredentialsStoreProtocol`
+- What they chose is in `value_objects.UserSettings`. Every handler has it as `self.user_settings`
+- Settings are in `settings.yaml` and the hash of the current login code is in `login-code.json`, next to the database in `~/.lykke`. To change them, a handler declares `user_settings_store: UserSettingsStoreProtocol` or `login_code_store: LoginCodeStoreProtocol`
 - The router checks that a request comes from a signed-in device (`authenticate_device`), so handlers don't have to
 - One process serves the API and does everything in the background. Commands start background work with `run_after_commit()` from `application/background.py`; there is no queue or worker
 

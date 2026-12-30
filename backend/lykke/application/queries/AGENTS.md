@@ -169,10 +169,10 @@ class NoisyHandler(BaseQueryHandler[Q, R]):
     def __init__(
         self,
         *,
-        settings: Settings,
+        user_settings: UserSettings,
         repository_factory: ReadOnlyRepositoryFactory,
     ) -> None:
-        super().__init__(settings=settings, repository_factory=repository_factory)
+        super().__init__(user_settings=user_settings, repository_factory=repository_factory)
 
 # Right - no __init__ unless you have extra setup
 class CleanHandler(BaseQueryHandler[Q, R]):
@@ -219,7 +219,7 @@ Test query handlers with mocked read-only repositories:
 async def test_get_day_context(mock_ro_repo_factory):
     """Test get_day_context query."""
     handler = GetDayContextHandler(
-        settings=Settings(),
+        user_settings=UserSettings(),
         repository_factory=mock_ro_repo_factory,
     )
 

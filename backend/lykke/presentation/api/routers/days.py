@@ -80,7 +80,7 @@ from .dependencies.device import (
 from .dependencies.factories import create_command_handler, create_query_handler
 from .dependencies.services import (
     DayContextPartHandlers,
-    get_current_settings,
+    get_current_user_settings,
     get_day_context_part_handlers,
     get_pubsub_gateway,
 )
@@ -112,15 +112,15 @@ class _ReplayLimitExceededError(RuntimeError):
 
 @router.put("/today/reschedule", response_model=DayContextSchema)
 async def reschedule_today(
-    settings: Annotated[value_objects.Settings, Depends(get_current_settings)],
+    user_settings: Annotated[value_objects.UserSettings, Depends(get_current_user_settings)],
     handler: Annotated[
         RescheduleDayHandler, Depends(create_command_handler(RescheduleDayHandler))
     ],
 ) -> DayContextSchema:
     """Reschedule today by cleaning up and recreating all tasks."""
-    today = settings.day_clock.today()
+    today = user_settings.day_clock.today()
     context = await handler.handle(RescheduleDayCommand(date=today))
-    return map_day_context_to_schema(context, day_clock=settings.day_clock)
+    return map_day_context_to_schema(context, day_clock=user_settings.day_clock)
 
 
 @router.patch("/{day_id}", response_model=DaySchema)
@@ -590,7 +590,7 @@ async def days_context_websocket(
         ack = WebSocketConnectionAckSchema()
         await send_ws_message(websocket, ack.model_dump(mode="json"))
 
-        day_clock = day_context_handler.settings.day_clock
+        day_clock = day_context_handler.user_settings.day_clock
         today_date = day_clock.today()
         date_state = {"value": today_date}
         subscription_state: dict[str, set[str]] = {"topics": set()}

@@ -10,6 +10,10 @@ async def seed(world: World) -> None:
     await world.task("Water plants")
 
 
+async def make_login(world: World) -> None:
+    world.make_login("k7m2-p9xd")
+
+
 async def check(world: World) -> None:
     devices = await world.signed_in_devices()
     assert devices == ["Phone"], devices

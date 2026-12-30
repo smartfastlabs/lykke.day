@@ -99,7 +99,7 @@ class PreviewDayHandler(BaseQueryHandler[PreviewDayQuery, value_objects.DayConte
             pass
 
         # Fall back to user's default template
-        template_slug = self.settings.template_defaults[target_date.weekday()]
+        template_slug = self.user_settings.template_defaults[target_date.weekday()]
         return await self.day_template_ro_repo.search_one(
             value_objects.DayTemplateQuery(slug=template_slug)
         )
