@@ -103,10 +103,9 @@ async function fetchJSON<T>(
     };
   }
 
-  const body = await response.json();
-
   if (!response.ok) {
-    const errorBody = body as ApiError;
+    // When the server itself fails, this isn't JSON.
+    const errorBody = (await response.json().catch(() => ({}))) as ApiError;
     const errorMessage = errorBody.detail || "Unknown error";
 
     if (!suppressError) {
@@ -116,6 +115,7 @@ async function fetchJSON<T>(
     throw new ApiRequestError(errorMessage, response.status, errorBody.detail);
   }
 
+  const body = await response.json();
   return {
     data: body as T,
     status: response.status,

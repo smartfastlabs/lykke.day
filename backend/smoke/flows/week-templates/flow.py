@@ -1,10 +1,7 @@
-from lykke.domain.entities import DayTemplateEntity
 from smoke.world import SeedTask, World
 
 # A template that's in use.
-REFUSED = (
-    f"DELETE /api/day-templates/{DayTemplateEntity.id_from_slug('lazy day')} answered 400",
-)
+REFUSED = ("DELETE /api/day-templates/* answered 400",)
 
 
 async def seed(world: World) -> None:

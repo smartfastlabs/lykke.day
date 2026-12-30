@@ -5,6 +5,7 @@ and animations finish, and `advance` goes through every minute with its backgrou
 """
 
 import asyncio
+import fnmatch
 import json
 import os
 import re
@@ -304,13 +305,13 @@ class Harness:
         problems += [
             f"This should be refused: {request}"
             for request in refused
-            if request not in happened
+            if not fnmatch.filter(happened, request)
         ]
         errors = [
             f"On the {name}: {error}"
             for name, device in self.devices.items()
             for error in device.errors
-            if error not in refused
+            if not any(fnmatch.fnmatch(error, request) for request in refused)
         ]
         problems += dict.fromkeys(errors + self.app_errors)
         return self._report(problems, checked)
