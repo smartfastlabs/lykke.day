@@ -57,3 +57,19 @@ def test_is_routine_active_all_frequencies_no_weekdays(
     schedule = RecurrenceSchedule(frequency=frequency, weekdays=None)
     result = schedule.is_active_for_date(datetime.date(2025, 11, 27))
     assert result is True
+
+
+@pytest.mark.parametrize("year", [2027, 2028])
+@pytest.mark.parametrize(
+    ("day_number", "month", "day"), [(1, 1, 1), (60, 3, 1), (365, 12, 31)]
+)
+def test_day_of_the_year_is_the_same_date_in_leap_years(
+    year: int, day_number: int, month: int, day: int
+) -> None:
+    schedule = RecurrenceSchedule(
+        frequency=TaskFrequency.YEARLY, day_number=day_number
+    )
+    first = datetime.date(year, 1, 1)
+    dates = [first + datetime.timedelta(days=offset) for offset in range(365 + (year == 2028))]
+    active = [date for date in dates if schedule.is_active_for_date(date)]
+    assert active == [datetime.date(year, month, day)]

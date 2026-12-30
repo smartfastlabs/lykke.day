@@ -1,7 +1,17 @@
-import { Component, createSignal, Show, For, Setter, untrack, createEffect } from "solid-js";
+import {
+  Component,
+  createSignal,
+  createUniqueId,
+  Show,
+  For,
+  Setter,
+  untrack,
+  createEffect,
+} from "solid-js";
 import { RecurrenceSchedule, TaskFrequency, DayOfWeek } from "@/types/api";
-import { ALL_TASK_FREQUENCIES } from "@/types/api/constants";
 import { Select, Input } from "@/components/forms";
+import { formatByFrequency } from "@/components/recurring-events/recurrenceFormat";
+import { ROUTINE_FREQUENCIES } from "@/utils/schedules";
 
 // Simple Label component
 const Label: Component<{ for: string; children: string }> = (props) => (
@@ -28,6 +38,8 @@ const DAYS_OF_WEEK = [
 ] as const;
 
 const RoutineScheduleForm: Component<RoutineScheduleFormProps> = (props) => {
+  // A page can have one of these for the routine, and one for a task in it.
+  const id = createUniqueId();
   // Initialize signals from props (signals are initialized once, so we use untrack)
   const [hasSchedule, setHasSchedule] = createSignal<boolean>(
     untrack(() => props.schedule !== null)
@@ -141,6 +153,13 @@ const RoutineScheduleForm: Component<RoutineScheduleFormProps> = (props) => {
     }
   };
 
+  // An older routine can have one that is no longer offered.
+  const frequencyOptions = () =>
+    [...new Set([...ROUTINE_FREQUENCIES, frequency()])].map((value) => ({
+      value,
+      label: formatByFrequency(value),
+    }));
+
   const requiresWeekdays = () => frequency() === "CUSTOM_WEEKLY";
   const requiresDayNumber = () =>
     frequency() === "MONTHLY" || frequency() === "YEARLY";
@@ -151,32 +170,32 @@ const RoutineScheduleForm: Component<RoutineScheduleFormProps> = (props) => {
         <div class="flex items-center space-x-2">
           <input
             type="checkbox"
-            id="has-schedule"
+            id={`${id}-has-schedule`}
             checked={hasSchedule()}
             onChange={(e) => handleToggleSchedule(e.currentTarget.checked)}
             class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
           />
-          <label for="has-schedule" class="text-sm font-medium text-gray-700">
+          <label for={`${id}-has-schedule`} class="text-sm font-medium text-gray-700">
             {props.label || "Set custom schedule for this task"}
           </label>
         </div>
       </Show>
       <Show when={!props.showOptionalToggle || hasSchedule()}>
         <div>
-          <Label for="frequency">{props.label || "Frequency"}</Label>
+          <Label for={`${id}-frequency`}>{props.label || "Frequency"}</Label>
           <Select
-            id="frequency"
+            id={`${id}-frequency`}
             placeholder="Select frequency"
             value={frequency}
             onChange={handleFrequencyChange}
-            options={ALL_TASK_FREQUENCIES}
+            options={frequencyOptions()}
             required
           />
         </div>
 
         <Show when={requiresWeekdays()}>
         <div>
-          <Label for="weekdays">Days of Week</Label>
+          <Label for={`${id}-weekdays`}>Days of Week</Label>
           <div class="mt-2 space-y-2">
             <For each={DAYS_OF_WEEK}>
               {(day) => (
@@ -192,23 +211,18 @@ const RoutineScheduleForm: Component<RoutineScheduleFormProps> = (props) => {
               )}
             </For>
           </div>
-          {weekdays().length === 0 && (
-            <p class="mt-1 text-sm text-amber-600">
-              Select at least one day of the week
-            </p>
-          )}
         </div>
         </Show>
 
         <Show when={requiresDayNumber()}>
         <div>
-          <Label for="day_number">
+          <Label for={`${id}-day_number`}>
             {frequency() === "MONTHLY"
               ? "Day of Month (1-31)"
               : "Day of Year (1-365)"}
           </Label>
           <Input
-            id="day_number"
+            id={`${id}-day_number`}
             type="number"
             min="1"
             max={frequency() === "MONTHLY" ? "31" : "365"}

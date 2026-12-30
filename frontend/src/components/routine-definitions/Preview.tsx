@@ -11,6 +11,7 @@ import { ALL_TASK_TYPES } from "@/types/api/constants";
 import { Icon } from "@/components/shared/Icon";
 import TimeWindowForm from "@/components/tasks/ScheduleForm";
 import RoutineScheduleForm from "@/components/routine-definitions/RoutineScheduleForm";
+import { getScheduleProblem } from "@/utils/schedules";
 import { Input, Button, Select, TextArea } from "@/components/forms";
 
 interface RoutinePreviewProps {
@@ -48,6 +49,7 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
   // Track schedule state for the form
   const [currentRecurrenceSchedule, setCurrentRecurrenceSchedule] =
     createSignal<RecurrenceSchedule | null>(null);
+  const [scheduleError, setScheduleError] = createSignal("");
   const [currentTimeWindow, setCurrentTimeWindow] = createSignal<TimeWindow | null>(null);
   
   // State for creating new task definition
@@ -62,6 +64,7 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
   // Update schedule state when form opens
   createEffect(() => {
     if (props.selectedAction?.()) {
+      setScheduleError("");
       setCurrentRecurrenceSchedule(props.taskRecurrenceInitial?.() ?? null);
       setCurrentTimeWindow(props.timeWindowInitial?.() ?? null);
     }
@@ -101,6 +104,9 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
   const handleTaskSubmit = () => {
     const taskRecurrence = currentRecurrenceSchedule();
     const timeWindow = currentTimeWindow();
+    const problem = getScheduleProblem(taskRecurrence);
+    setScheduleError(problem ?? "");
+    if (problem) return;
     void props.onTaskSubmit?.(taskRecurrence, timeWindow);
   };
 
@@ -240,6 +246,7 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
                       <div class="flex items-center gap-2">
                         <Show when={props.onEditTask}>
                           <button
+                            type="button"
                             class="text-sm text-amber-700 hover:text-amber-800"
                             onClick={() => props.onEditTask?.(task)}
                             disabled={props.isLoading}
@@ -249,6 +256,7 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
                         </Show>
                         <Show when={props.onRemoveTask}>
                           <button
+                            type="button"
                             class="text-sm text-red-600 hover:text-red-700"
                             onClick={() => props.onRemoveTask?.(task.id!)}
                             disabled={props.isLoading}
@@ -271,10 +279,10 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
       </div>
 
       <Show when={isModalOpen()}>
-        <div class="fixed inset-0 z-40">
+        <div class="fixed inset-0 z-40 overflow-y-auto">
           <button
             type="button"
-            class="absolute inset-0 bg-black/40"
+            class="fixed inset-0 bg-black/40"
             onClick={handleCloseModal}
             aria-label="Close task configurator"
           />
@@ -393,6 +401,7 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
                           <For each={availableDefinitions()}>
                             {(def) => (
                               <button
+                                type="button"
                                 class="flex items-center justify-between rounded-md border border-neutral-200 px-3 py-2 text-left hover:border-neutral-300 hover:bg-neutral-50"
                                 onClick={() => props.onAddTask?.(def)}
                                 disabled={props.isLoading}
@@ -490,8 +499,10 @@ const RoutinePreview: Component<RoutinePreviewProps> = (props) => {
                   </div>
                 </Show>
 
-                <Show when={props.error}>
-                  <div class="text-sm text-red-600">{props.error}</div>
+                <Show when={scheduleError() || props.error}>
+                  <div class="text-sm text-red-600">
+                    {scheduleError() || props.error}
+                  </div>
                 </Show>
               </div>
             </div>
