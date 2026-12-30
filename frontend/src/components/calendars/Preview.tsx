@@ -35,7 +35,7 @@ const CalendarPreview: Component<CalendarPreviewProps> = (props) => {
       <Show
         when={props.calendar.auth_token_id}
         fallback={
-          <GoogleCommand does="To connect Google" command="lykke google connect" />
+          <GoogleCommand does="To connect Google" command="make google-connect" />
         }
       >
         <div class="flex flex-wrap gap-2">
@@ -70,7 +70,7 @@ const CalendarPreview: Component<CalendarPreviewProps> = (props) => {
       </Show>
 
       <Show when={props.calendar.sync_error === "RECONNECT"}>
-        <GoogleCommand does="To reconnect" command="lykke google connect" />
+        <GoogleCommand does="To reconnect" command="make google-connect" />
       </Show>
     </div>
   );

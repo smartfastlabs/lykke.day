@@ -44,7 +44,7 @@ def upgrade() -> None:
         """
     )
 
-    # Every old password stops working: `lykke setup` picks the owner and gives them
+    # Every old password stops working: `make setup` picks the owner and gives them
     # a new one. A non-null hash is what marks a row as the owner.
     op.alter_column('users', 'hashed_password', existing_type=sa.String(length=1024), nullable=True)
     op.execute("UPDATE users SET hashed_password = NULL")

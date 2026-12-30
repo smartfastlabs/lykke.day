@@ -7,7 +7,7 @@
 # blocks, triggers, tactics and the list of calendars. Left out: past days, tasks, messages,
 # events, brain dumps and every sign-in.
 #
-# The database is left as the hosted version had it. `lykke setup` updates it from there.
+# The database is left as the hosted version had it. `make setup` updates it from there.
 set -euo pipefail
 
 backup=${1:?Which backup file?}

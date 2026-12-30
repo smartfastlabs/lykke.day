@@ -26,7 +26,7 @@ _TOUCH_INTERVAL = timedelta(hours=1)
 
 @dataclass(frozen=True, kw_only=True)
 class Device:
-    """A signed-in device, as shown by ``lykke devices``."""
+    """A signed-in device, as shown by ``make devices``."""
 
     id: UUID
     name: str

@@ -104,11 +104,13 @@ npm run dev
 These commands only work on the machine that runs Lykke, never over the network:
 
 ```bash
-bin/lykke setup              # prepare the database and get your password
-bin/lykke reset-password     # get a new one and sign out every device
-bin/lykke google setup       # connect Google Calendar, with a step by step guide
-bin/lykke google             # see what is connected and when it last synced
-bin/lykke google disconnect
+cd backend
+make setup              # prepare the database and get your password
+make reset-password     # get a new one and sign out every device
+make devices            # see which devices are signed in
+make google-setup       # connect Google Calendar, with a step by step guide
+make google-status      # see what is connected and when it last synced
+make google-disconnect
 ```
 
 Lykke checks Google for changes every 5 minutes (`CALENDAR_SYNC_INTERVAL_MINUTES`). Google

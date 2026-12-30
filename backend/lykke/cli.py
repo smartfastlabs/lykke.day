@@ -55,7 +55,7 @@ def _confirm(question: str) -> bool:
 def _print_password(password: str) -> None:
     print(f"\n  Password: {password}\n")
     print("Sign in with it on each of your devices. It won't be shown again;")
-    print("`lykke reset-password` makes a new one.")
+    print("`make reset-password` makes a new one.")
 
 
 def _run_migrations() -> None:
@@ -102,14 +102,14 @@ def _pick_candidate(
         print(f"  {number}. {candidate.name or 'No name'}, since {created}  {candidate.id}")
     answer = _ask("\nNumber")
     if not answer.isdigit() or not 1 <= int(answer) <= len(candidates):
-        raise CliError("Nothing was changed. Run `lykke setup` again to choose.")
+        raise CliError("Nothing was changed. Run `make setup` again to choose.")
     return candidates[int(answer) - 1]
 
 
 def _setup(args: argparse.Namespace) -> None:
     if _run(_is_set_up):
         raise CliError(
-            "Lykke is already set up. Use `lykke reset-password` for a new password."
+            "Lykke is already set up. Use `make reset-password` for a new password."
         )
     if _run(_has_existing_users) and not args.yes:
         print("This database already has data. Setting up updates it to this version,")
@@ -135,7 +135,7 @@ def _setup(args: argparse.Namespace) -> None:
 
 def _require_set_up() -> None:
     if not _run(_is_set_up):
-        raise CliError("Lykke isn't set up yet. Run `lykke setup` first.")
+        raise CliError("Lykke isn't set up yet. Run `make setup` first.")
 
 
 def _reset_password(args: argparse.Namespace) -> None:
@@ -168,7 +168,7 @@ def _devices(_args: argparse.Namespace) -> None:
             f"{device.id.hex[:8]}  {device.name:<20} "
             f"added {added}, last seen {_ago(device.last_seen_at)}"
         )
-    print("\nSign one out with `lykke devices remove <id>`.")
+    print("\nSign one out with `make device-remove ID=<id>`.")
 
 
 def _devices_remove(args: argparse.Namespace) -> None:
@@ -267,7 +267,7 @@ def _google_setup(args: argparse.Namespace) -> None:
             _ask("   Press Enter when that's done")
         answer = _ask("\nWhere is the downloaded file?", _find_downloaded_client())
         if not answer:
-            raise CliError("Nothing was changed. Run `lykke google setup` to continue.")
+            raise CliError("Nothing was changed. Run `make google-setup` to continue.")
         file = _parse_dropped_path(answer)
     else:
         file = Path(args.file).expanduser()
@@ -294,7 +294,7 @@ def _google_connect(args: argparse.Namespace) -> None:
 
     _require_set_up()
     if not google_sign_in.CLIENT_FILE.exists():
-        raise CliError("Lykke needs a Google client first. Run `lykke google setup`.")
+        raise CliError("Lykke needs a Google client first. Run `make google-setup`.")
 
     # Over SSH, a browser would open on the wrong computer, if at all.
     open_browser = not args.no_browser and "SSH_CONNECTION" not in os.environ
@@ -327,7 +327,7 @@ def _google_connect(args: argparse.Namespace) -> None:
             raise CliError(f"Google answered with an error: {error.reason}") from error
         raise CliError(
             "Google won't let Lykke read calendars. Check that the Google Calendar API is\n"
-            f"turned on, then run `lykke google connect`:\n{_GOOGLE_SETUP_STEPS[1][1]}"
+            f"turned on, then run `make google-connect`:\n{_GOOGLE_SETUP_STEPS[1][1]}"
         ) from error
     except (GoogleAuthError, OSError) as error:
         raise CliError(f"Couldn't connect to Google: {error}") from error
@@ -366,7 +366,7 @@ def _google_status(_args: argparse.Namespace) -> None:
     _require_set_up()
     accounts = _run(_google_accounts)
     if not accounts:
-        print("Google isn't connected. Run `lykke google setup` to start.")
+        print("Google isn't connected. Run `make google-setup` to start.")
         return
     for account in accounts:
         print(account.name)
@@ -374,7 +374,7 @@ def _google_status(_args: argparse.Namespace) -> None:
             if not calendar.sync_enabled:
                 state = "off"
             elif calendar.sync_error == CalendarSyncError.RECONNECT:
-                state = "needs `lykke google connect`"
+                state = "needs `make google-connect`"
             elif calendar.sync_error:
                 state = "last sync failed, will try again"
             elif calendar.last_sync_at:
@@ -440,7 +440,9 @@ def _run[T](function: Callable[[], Awaitable[T]]) -> T:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="lykke", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="python -m lykke.cli", description=__doc__.splitlines()[0]
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     setup = commands.add_parser("setup", help="prepare the database and get a password")
@@ -459,7 +461,7 @@ def _build_parser() -> argparse.ArgumentParser:
     devices.set_defaults(run=_devices)
     device_commands = devices.add_subparsers(dest="device_command")
     remove = device_commands.add_parser("remove", help="sign one device out")
-    remove.add_argument("id", help="the ID shown by `lykke devices`")
+    remove.add_argument("id", help="the ID shown by `make devices`")
     remove.set_defaults(run=_devices_remove)
 
     google = commands.add_parser("google", help="connect Google Calendar")
@@ -501,7 +503,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OperationalError as error:
         reason = str(error.orig).splitlines()[0]
         print(f"Can't reach the database: {reason}", file=sys.stderr)
-        print("Is it running? Try `docker compose up -d postgres`.", file=sys.stderr)
+        print("Is it running? Try `make docker-up`.", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nStopped.", file=sys.stderr)

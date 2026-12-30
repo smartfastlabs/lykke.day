@@ -54,12 +54,12 @@ const CalendarsPage: Component = () => {
             fallback={
               <GoogleCommand
                 does="To see your Google calendars here"
-                command="lykke google setup"
+                command="make google-setup"
               />
             }
           >
             <Show when={calendars()!.some((c) => c.sync_error === "RECONNECT")}>
-              <GoogleCommand does="To reconnect Google" command="lykke google connect" />
+              <GoogleCommand does="To reconnect Google" command="make google-connect" />
             </Show>
           </Show>
           <CalendarList

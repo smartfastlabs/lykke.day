@@ -39,7 +39,7 @@ def _answers(monkeypatch, *answers: str) -> None:
 def test_commands_need_setup_first(database, capsys):
     for command in (["reset-password", "--yes"], ["devices"], ["devices", "remove", "a"]):
         assert cli.main(command) == 1
-        assert "Run `lykke setup` first" in capsys.readouterr().err
+        assert "Run `make setup` first" in capsys.readouterr().err
 
 
 def test_setup_creates_one_owner_once(database, capsys):

@@ -1,4 +1,4 @@
-"""`lykke google`: connecting a calendar from the machine Lykke runs on."""
+"""`make google-status`: connecting a calendar from the machine Lykke runs on."""
 
 import json
 import threading
@@ -163,7 +163,7 @@ def test_reconnecting_makes_no_duplicates(connected, database, capsys):  # noqa:
             )
         )
     assert _lykke_google() == 0
-    assert "Mine: needs `lykke google connect`" in capsys.readouterr().out
+    assert "Mine: needs `make google-connect`" in capsys.readouterr().out
 
     assert _connect() == 0
 
@@ -244,7 +244,7 @@ def test_disconnecting_can_remove_events_even_offline(
 
 def test_explains_what_went_wrong(fake_google, client_file, tmp_path, database, capsys):  # noqa: F811
     assert _connect() == 1
-    assert "Run `lykke google setup`" in capsys.readouterr().err
+    assert "Run `make google-setup`" in capsys.readouterr().err
 
     web = tmp_path / "web.json"
     web.write_text(json.dumps({"web": {"client_id": "a", "client_secret": "b"}}))
