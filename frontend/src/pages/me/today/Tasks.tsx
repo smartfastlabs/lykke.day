@@ -12,8 +12,8 @@ import { ALL_TASK_CATEGORIES } from "@/types/api/constants";
 const getTaskStats = (tasks: Task[]) => {
   const total = tasks.length;
   const completed = tasks.filter((t) => t.status === "COMPLETE").length;
-  const pending = tasks.filter((t) => t.status === "PENDING").length;
   const punted = tasks.filter((t) => t.status === "PUNT").length;
+  const pending = total - completed - punted;
   return { total, completed, pending, punted };
 };
 
