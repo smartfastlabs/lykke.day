@@ -7,10 +7,8 @@ from uuid import UUID
 
 from loguru import logger
 
-from lykke.application.commands.push_subscription import (
-    SendPushNotificationCommand,
-    SendPushNotificationHandler,
-)
+from lykke.application.background import run_after_commit
+from lykke.application.commands.push_subscription import SendPushNotificationCommand
 from lykke.application.notifications import (
     build_notification_payload_for_calendar_entry_change,
 )
@@ -48,7 +46,6 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
 
     calendar_entry_ro_repo: CalendarEntryRepositoryReadOnlyProtocol
     push_subscription_ro_repo: PushSubscriptionRepositoryReadOnlyProtocol
-    send_push_notification_handler: SendPushNotificationHandler
 
     async def handle(self, event: DomainEvent) -> None:
         """Handle calendar entry events by sending push notifications.
@@ -117,7 +114,9 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
             attendance_status = getattr(entry_data, "attendance_status")
         else:
             attendance_status = (
-                entry_data.get("attendance_status") if isinstance(entry_data, dict) else None
+                entry_data.get("attendance_status")
+                if isinstance(entry_data, dict)
+                else None
             )
 
         if attendance_status_override is not None:
@@ -143,26 +142,16 @@ class CalendarEntryPushNotificationHandler(DomainEventHandler):
             )
             return
 
-        # Send push notification to all subscriptions in one batch
-        if self._uow_factory is None:
-            logger.error(
-                "UnitOfWorkFactory not available for sending push notifications"
+        # Not now: event handlers run before the change is saved.
+        run_after_commit(
+            SendPushNotificationCommand(
+                subscriptions=subscriptions,
+                content=payload,
+                referenced_entities=[
+                    value_objects.LLMReferencedEntitySnapshot(
+                        entity_type="calendar_entry",
+                        entity_id=calendar_entry_id,
+                    )
+                ],
             )
-            return
-
-        command = SendPushNotificationCommand(
-            subscriptions=subscriptions,
-            content=payload,
-            referenced_entities=[
-                value_objects.LLMReferencedEntitySnapshot(
-                    entity_type="calendar_entry",
-                    entity_id=calendar_entry_id,
-                )
-            ],
-        )
-        await self.send_push_notification_handler.handle(command)
-
-        logger.info(
-            f"Sent {change_type} notifications for calendar entry {calendar_entry_id} "
-            f"to {len(subscriptions)} subscription(s)"
         )

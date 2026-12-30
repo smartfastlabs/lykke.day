@@ -14,7 +14,10 @@ from lykke.application.commands.calendar import (
 from lykke.application.commands.day import AddAlarmToDayHandler, UpdateDayHandler
 from lykke.application.commands.day.reschedule_day import RescheduleDayHandler
 from lykke.application.commands.day.schedule_day import ScheduleDayHandler
-from lykke.application.commands.google import ConnectGoogleHandler, DisconnectGoogleHandler
+from lykke.application.commands.google import (
+    ConnectGoogleHandler,
+    DisconnectGoogleHandler,
+)
 from lykke.application.commands.message import ProcessChatMessageHandler
 from lykke.application.commands.notifications import (
     CalendarEntryNotificationHandler,
@@ -51,7 +54,7 @@ from lykke.application.queries.base import BaseQueryHandler
 from lykke.infrastructure.gateways import (
     GoogleCalendarGateway,
     GoogleSignInGateway,
-    RedisLockGateway,
+    InMemoryLockGateway,
     WebPushGateway,
 )
 from lykke.infrastructure.user_scoped import CurrentUserAccess
@@ -396,11 +399,13 @@ class CommandHandlerFactory:
         uow_factory: UnitOfWorkFactory,
         ro_repos: ReadOnlyRepositories | None = None,
         query_factory: QueryHandlerFactory | None = None,
-        google_gateway_provider: Callable[[], GoogleCalendarGatewayProtocol]
-        | None = None,
+        google_gateway_provider: (
+            Callable[[], GoogleCalendarGatewayProtocol] | None
+        ) = None,
         web_push_gateway_provider: Callable[[], WebPushGatewayProtocol] | None = None,
-        llm_gateway_factory_provider: Callable[[], LLMGatewayFactoryProtocol]
-        | None = None,
+        llm_gateway_factory_provider: (
+            Callable[[], LLMGatewayFactoryProtocol] | None
+        ) = None,
         registry: dict[type[BaseCommandHandler], CommandHandlerProvider] | None = None,
     ) -> None:
         self.user = user
@@ -539,7 +544,7 @@ class CommandHandlerFactory:
         return {
             GoogleCalendarGatewayProtocol: lambda: self.google_gateway,
             GoogleSignInGatewayProtocol: GoogleSignInGateway,
-            LockGatewayProtocol: RedisLockGateway,
+            LockGatewayProtocol: InMemoryLockGateway,
             WebPushGatewayProtocol: lambda: self.web_push_gateway,
             LLMGatewayFactoryProtocol: lambda: self.llm_gateway_factory,
             CurrentUserAccessProtocol: lambda: CurrentUserAccess(user=self.user),

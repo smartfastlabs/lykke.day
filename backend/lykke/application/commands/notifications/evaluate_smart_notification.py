@@ -60,7 +60,7 @@ def _score_from_check_ins(
             normalized_key = key.strip()
             try:
                 numeric_value = float(v)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             values_by_key.setdefault(normalized_key, []).append(numeric_value)
 
@@ -203,12 +203,7 @@ def _filter_prompt_context_for_smart_notifications(
                 filtered_tasks.append(task)
             continue
 
-        due_time = (
-            tw.cutoff_time
-            or tw.end_time
-            or tw.start_time
-            or tw.available_time
-        )
+        due_time = tw.cutoff_time or tw.end_time or tw.start_time or tw.available_time
         if due_time is None:
             continue
 
@@ -243,7 +238,6 @@ def _filter_prompt_context_for_smart_notifications(
 class SmartNotificationCommand(Command):
     """Command to evaluate day context and send smart notification if warranted."""
 
-    user: UserEntity
     triggered_by: str | None = None  # "scheduled", "task_status_change", etc.
 
 

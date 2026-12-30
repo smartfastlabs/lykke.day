@@ -14,6 +14,8 @@ from lykke.core.utils.dates import get_current_date, get_current_datetime
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity
 
+_LATE_AFTER = dt_timedelta(minutes=5)
+
 
 @dataclass(frozen=True)
 class TriggerAlarmsForUserCommand(Command):
@@ -83,6 +85,7 @@ class TriggerAlarmsForUserHandler(
         evaluation_time: dt_datetime,
         snoozed_only: bool,
     ) -> None:
+        due: list[tuple[dt_datetime, value_objects.Alarm]] = []
         for alarm in day.alarms:
             if alarm.status in (
                 value_objects.AlarmStatus.CANCELLED,
@@ -90,16 +93,25 @@ class TriggerAlarmsForUserHandler(
             ):
                 continue
             if alarm.status == value_objects.AlarmStatus.SNOOZED:
-                if (
-                    alarm.snoozed_until is None
-                    or alarm.snoozed_until > evaluation_time
-                ):
+                if alarm.snoozed_until is None or alarm.snoozed_until > evaluation_time:
                     continue
             elif snoozed_only:
                 continue
             if alarm.datetime is None or alarm.datetime > evaluation_time:
                 continue
+            due.append((alarm.snoozed_until or alarm.datetime, alarm))
+
+        # After the machine was asleep, a whole series of alarms can be due. Only the last
+        # one still means something, so the others don't go off anymore.
+        missed_before = evaluation_time - _LATE_AFTER
+        latest = max((due_at for due_at, _ in due), default=None)
+        for due_at, alarm in due:
+            is_outdated = due_at < missed_before and due_at != latest
             day.update_alarm_status(
                 alarm.id,
-                value_objects.AlarmStatus.TRIGGERED,
+                (
+                    value_objects.AlarmStatus.CANCELLED
+                    if is_outdated
+                    else value_objects.AlarmStatus.TRIGGERED
+                ),
             )

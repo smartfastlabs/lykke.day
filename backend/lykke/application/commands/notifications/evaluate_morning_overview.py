@@ -3,7 +3,7 @@
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import date as dt_date, datetime
+from datetime import date as dt_date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -31,20 +31,26 @@ from lykke.application.queries.get_llm_prompt_context import (
     GetLLMPromptContextQuery,
 )
 from lykke.application.repositories import (
+    PushNotificationRepositoryReadOnlyProtocol,
     PushSubscriptionRepositoryReadOnlyProtocol,
 )
 from lykke.core.config import settings
+from lykke.core.utils.dates import get_current_datetime_in_timezone
 from lykke.core.utils.llm_snapshot import build_referenced_entities
 from lykke.core.utils.serialization import dataclass_to_json_dict
 from lykke.domain import value_objects
 from lykke.domain.entities import PushNotificationEntity, UserEntity
 
+# After that it isn't much of a morning overview, for a machine that was asleep.
+_MAX_DELAY = timedelta(hours=4)
+
 
 @dataclass(frozen=True)
 class MorningOverviewCommand(Command):
-    """Command to evaluate day context and send morning overview if warranted."""
+    """Command to send the morning overview, if it's time."""
 
-    user: UserEntity
+    # When this was last checked. The overview is sent if its time came since then.
+    since: datetime
 
 
 class MorningOverviewHandler(
@@ -52,6 +58,7 @@ class MorningOverviewHandler(
 ):
     """Evaluates day context using LLM and sends morning overview if warranted."""
 
+    push_notification_ro_repo: PushNotificationRepositoryReadOnlyProtocol
     push_subscription_ro_repo: PushSubscriptionRepositoryReadOnlyProtocol
     llm_gateway_factory: LLMGatewayFactoryProtocol
     get_llm_prompt_context_handler: GetLLMPromptContextHandler
@@ -64,7 +71,7 @@ class MorningOverviewHandler(
         """Evaluate day context and send morning overview if warranted.
 
         Args:
-            command: The command containing user
+            command: The command containing when this was last checked
         """
         # Check if smart notifications are enabled
         if not settings.SMART_NOTIFICATIONS_ENABLED:
@@ -81,14 +88,26 @@ class MorningOverviewHandler(
             )
             return
 
-        # Check if user has morning overview time configured
-        if not user.settings.morning_overview_time:
-            logger.debug(
-                f"User {self.user.id} has no morning overview time configured, skipping"
-            )
+        if not await self._is_time(command.since):
             return
 
         await self.run_llm()
+
+    async def _is_time(self, since: datetime) -> bool:
+        overview_time = self.user.settings.morning_overview_time
+        if overview_time is None:
+            return False
+        now = get_current_datetime_in_timezone(self.user.settings.timezone)
+        due_at = datetime.combine(now.date(), overview_time, tzinfo=now.tzinfo)
+        if not since < due_at <= now < due_at + _MAX_DELAY:
+            return False
+        sent = await self.push_notification_ro_repo.search(
+            value_objects.PushNotificationQuery(
+                sent_after=due_at.replace(hour=0, minute=0, second=0, microsecond=0),
+                triggered_by=self.name,
+            )
+        )
+        return not sent
 
     async def build_prompt_input(self, date: dt_date) -> UseCasePromptInput:
         prompt_context = await self.get_llm_prompt_context_handler.handle(

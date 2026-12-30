@@ -11,7 +11,7 @@ from lykke.domain.entities import CalendarEntryEntity
 from lykke.domain.events.calendar_entry_events import CalendarEntryUpdatedEvent
 from lykke.domain.value_objects import TaskFrequency
 from lykke.domain.value_objects.update import CalendarEntryUpdateObject
-from lykke.infrastructure.gateways import GoogleCalendarGateway, StubPubSubGateway
+from lykke.infrastructure.gateways import GoogleCalendarGateway, InMemoryPubSubGateway
 from lykke.infrastructure.repositories import CalendarEntryRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
@@ -52,7 +52,7 @@ async def test_sync_creates_new_events(test_user, test_calendar, calendar_entry_
     )
 
     # Save the event using repository
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     uow = uow_factory.create(test_user)
 
     async with uow:
@@ -90,7 +90,7 @@ async def test_sync_updates_existing_events(
         frequency=TaskFrequency.ONCE,
     )
 
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     uow = uow_factory.create(test_user)
 
     # Create initial event
@@ -157,7 +157,7 @@ async def test_sync_deletes_cancelled_events(
         frequency=TaskFrequency.ONCE,
     )
 
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     uow = uow_factory.create(test_user)
 
     # Create event
@@ -211,7 +211,7 @@ async def test_upsert_with_same_platform_id(
         frequency=TaskFrequency.ONCE,
     )
 
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     uow = uow_factory.create(test_user)
 
     # Create first version

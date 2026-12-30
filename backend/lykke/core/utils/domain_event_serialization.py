@@ -1,7 +1,7 @@
 """Utilities for serializing and deserializing DomainEvent instances for pub/sub messaging.
 
 DomainEvents are Python dataclass instances that need to be serialized to JSON
-for Redis pub/sub broadcasting, then deserialized back to the original event type
+for live updates, then deserialized back to the original event type
 on the receiving end (WebSocket handlers).
 """
 
@@ -185,7 +185,7 @@ def _get_event_type_hints(
             hints = get_type_hints(
                 cls, globalns=cls_namespace, localns=cls_namespace, include_extras=True
             )
-        except (NameError, TypeError, SyntaxError):
+        except NameError, TypeError, SyntaxError:
             hints = {}
         merged.update(hints)
     return merged

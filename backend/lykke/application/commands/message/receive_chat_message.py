@@ -2,14 +2,14 @@
 
 from dataclasses import dataclass
 
-from loguru import logger
-
+from lykke.application.background import run_after_commit
 from lykke.application.commands.base import BaseCommandHandler, Command
-from lykke.application.worker_schedule import get_current_workers_to_schedule
 from lykke.core.utils.dates import get_current_date
 from lykke.domain import value_objects
 from lykke.domain.entities import MessageEntity
 from lykke.domain.events.ai_chat_events import MessageReceivedEvent
+
+from .process_chat_message import ProcessChatMessageCommand
 
 
 @dataclass(frozen=True)
@@ -46,14 +46,5 @@ class ReceiveChatMessageHandler(
             )
             uow.add(message)
 
-            workers_to_schedule = get_current_workers_to_schedule()
-            if workers_to_schedule is None:
-                logger.warning(
-                    f"No post-commit worker scheduler available for message {message.id}",
-                )
-                return message
-            workers_to_schedule.schedule_process_chat_message(
-                user_id=self.user.id,
-                message_id=message.id,
-            )
+            run_after_commit(ProcessChatMessageCommand(message_id=message.id))
             return message

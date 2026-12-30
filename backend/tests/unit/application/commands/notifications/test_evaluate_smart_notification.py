@@ -180,7 +180,7 @@ async def test_smart_handle_skips_when_disabled(
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
 
-    await handler.handle(SmartNotificationCommand(user=_build_user(user_id)))
+    await handler.handle(SmartNotificationCommand())
 
     assert called is False
 
@@ -211,7 +211,7 @@ async def test_smart_handle_runs_llm_when_enabled(
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
 
     await handler.handle(
-        SmartNotificationCommand(user=_build_user(user_id), triggered_by="scheduled")
+        SmartNotificationCommand(triggered_by="scheduled")
     )
 
     assert called is True

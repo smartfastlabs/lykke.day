@@ -1,4 +1,4 @@
-"""Handlers for the command line, outside of any API request or worker."""
+"""Handlers for the command line, outside of the running app."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -8,7 +8,7 @@ from lykke.application.unit_of_work import UnitOfWorkFactory
 from lykke.domain.entities import UserEntity
 from lykke.infrastructure.database.migrations import has_table
 from lykke.infrastructure.database.utils import close_engine
-from lykke.infrastructure.gateways import StubPubSubGateway
+from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repository_factories import (
     SqlAlchemyReadOnlyRepositoryFactory,
 )
@@ -32,8 +32,8 @@ def run_async[T](function: Callable[[], Awaitable[T]]) -> T:
 
 
 def _get_unit_of_work_factory() -> UnitOfWorkFactory:
-    # Redis can't be reached from outside Docker, so open apps aren't told about changes.
-    return SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    # Open apps listen to another process, so they see changes when they next load.
+    return SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
 
 
 async def find_owner() -> UserEntity | None:

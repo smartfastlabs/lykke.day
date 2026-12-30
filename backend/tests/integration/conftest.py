@@ -15,6 +15,7 @@ from lykke.domain.entities import (
 from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.domain.value_objects.ai_chat import LLMProvider
 from lykke.domain.value_objects.user import UserSetting
+from lykke.infrastructure.database.utils import reset_engine
 from lykke.infrastructure.repositories import (
     AuthTokenRepository,
     BotPersonalityRepository,
@@ -40,6 +41,9 @@ from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 @pytest_asyncio.fixture
 async def create_test_user():
     """Factory to create unique test users."""
+
+    # Connections can't be shared between the event loops of different tests.
+    await reset_engine()
 
     async def _create_user(
         **kwargs,

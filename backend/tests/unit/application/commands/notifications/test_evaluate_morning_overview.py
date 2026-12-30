@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date as dt_date, datetime, time
+from datetime import UTC, date as dt_date, datetime, time, timedelta
 from typing import Any
 from uuid import uuid4
 
 import pytest
+from freezegun import freeze_time
 
 from lykke.application.commands.notifications import (
     MorningOverviewCommand,
@@ -15,6 +16,7 @@ from lykke.application.commands.notifications import (
 )
 from lykke.application.gateways.llm_protocol import LLMTool, LLMToolRunResult
 from lykke.application.llm.mixin import LLMRunSnapshotContext
+from lykke.application.repositories import PushNotificationRepositoryReadOnlyProtocol
 from lykke.application.queries.compute_task_risk import TaskRiskResult, TaskRiskScore
 from lykke.core.config import settings
 from lykke.domain import value_objects
@@ -28,9 +30,12 @@ from lykke.domain.entities import (
 from tests.support.dobles import (
     create_push_subscription_repo_double,
     create_read_only_repos_double,
+    create_repo_double,
     create_uow_double,
     create_uow_factory_double,
 )
+
+A_MINUTE_AGO = datetime.now(UTC) - timedelta(minutes=1)
 
 
 class _RepositoryFactory:
@@ -169,7 +174,7 @@ async def test_morning_overview_skips_when_disabled(
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", False)
 
-    await handler.handle(MorningOverviewCommand(user=handler_user))
+    await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
     assert called is False
 
@@ -197,7 +202,7 @@ async def test_morning_overview_handles_user_lookup_errors(
     handler.send_push_notification_handler = _Recorder(commands=[])
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
 
-    await handler.handle(MorningOverviewCommand(user=handler_user))
+    await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
 
 @pytest.mark.asyncio
@@ -223,7 +228,7 @@ async def test_morning_overview_skips_without_llm_provider(
     handler.send_push_notification_handler = _Recorder(commands=[])
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
 
-    await handler.handle(MorningOverviewCommand(user=handler_user))
+    await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
 
 @pytest.mark.asyncio
@@ -263,40 +268,53 @@ async def test_morning_overview_skips_without_time(
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
 
-    await handler.handle(MorningOverviewCommand(user=handler_user))
+    await handler.handle(MorningOverviewCommand(since=A_MINUTE_AGO))
 
     assert called is False
 
 
 @pytest.mark.asyncio
-async def test_morning_overview_runs_llm_when_configured(
+@pytest.mark.parametrize(
+    ("last_checked", "now", "already_sent", "expected"),
+    [
+        (time(7, 59), time(8, 0), False, True),
+        (time(7, 58), time(7, 59), False, False),
+        (time(8, 0), time(8, 1), False, False),
+        # The machine woke up later.
+        (time(6, 0), time(9, 30), False, True),
+        (time(6, 0), time(9, 30), True, False),
+        (time(6, 0), time(15, 0), False, False),
+    ],
+)
+async def test_morning_overview_runs_once_when_its_time_came(
     monkeypatch: pytest.MonkeyPatch,
+    last_checked: time,
+    now: time,
+    already_sent: bool,
+    expected: bool,
 ) -> None:
-    user_id = uuid4()
+    today = dt_date(2025, 11, 27)
     handler_user = _build_user(
-        user_id,
+        uuid4(),
         settings=value_objects.UserSetting(
             llm_provider=value_objects.LLMProvider.OPENAI,
             morning_overview_time=time(8, 0),
             timezone="UTC",
         ),
     )
+    push_notification_repo = create_repo_double(PushNotificationRepositoryReadOnlyProtocol)
+
+    async def search(_: object) -> list[object]:
+        return [object()] if already_sent else []
+
+    push_notification_repo.search = search
     handler = MorningOverviewHandler(
         user=handler_user,
         uow_factory=create_uow_factory_double(create_uow_double()),
         repository_factory=_RepositoryFactory(
-            create_read_only_repos_double()
+            create_read_only_repos_double(push_notification_repo=push_notification_repo)
         ),
     )
-    handler.llm_gateway_factory = _LLMGatewayFactory()
-    handler.get_llm_prompt_context_handler = _PromptContextHandler(
-        prompt_context=_build_prompt_context(user_id)
-    )
-    handler.compute_task_risk_handler = _TaskRiskHandler(
-        TaskRiskResult(high_risk_tasks=[])
-    )
-    handler.send_push_notification_handler = _Recorder(commands=[])
-
     called = False
 
     async def run_llm_side_effect() -> None:
@@ -306,9 +324,14 @@ async def test_morning_overview_runs_llm_when_configured(
     handler.run_llm = run_llm_side_effect  # type: ignore[method-assign]
     monkeypatch.setattr(settings, "SMART_NOTIFICATIONS_ENABLED", True)
 
-    await handler.handle(MorningOverviewCommand(user=handler_user))
+    with freeze_time(datetime.combine(today, now, tzinfo=UTC)):
+        await handler.handle(
+            MorningOverviewCommand(
+                since=datetime.combine(today, last_checked, tzinfo=UTC)
+            )
+        )
 
-    assert called is True
+    assert called is expected
 
 
 @pytest.mark.asyncio

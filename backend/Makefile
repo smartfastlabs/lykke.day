@@ -1,4 +1,4 @@
-.PHONY: serve serve-frontend serve-prod serve-http test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types worker scheduler check-mappers fix worker-prod dozzle
+.PHONY: serve serve-frontend serve-prod test typecheck check test-target docker-up docker-down docker-restart migrate-dev migrate-test migrate-prod migrate-create migrate-reset-dev migrate-reset-test init-db migrate-data-to-prod setup reset-password devices device-remove google-setup google-connect google-status google-disconnect docker-build export-openapi generate-types check-mappers fix
 
 COMPOSE_FILE := ../docker-compose.yml
 COMPOSE := docker compose -f $(COMPOSE_FILE)
@@ -9,7 +9,7 @@ RESOLVE_PRODUCTION_DB_URL = if [ -n "$$PRODUCTION_MIGRATION_DB_URL" ]; then DATA
 
 # Docker management
 docker-up:
-	@$(COMPOSE) up -d --wait postgres redis
+	@$(COMPOSE) up -d --wait postgres
 
 docker-down:
 	@$(COMPOSE) down
@@ -17,7 +17,7 @@ docker-down:
 docker-restart: docker-down docker-up
 
 docker-build:
-	@$(COMPOSE) build api worker scheduler
+	@$(COMPOSE) build api
 
 init-db: docker-up
 	@echo "Postgres initialization runs from backend/docker/init-db.sh on first startup."
@@ -25,21 +25,12 @@ init-db: docker-up
 
 # Application targets (Docker-first local development)
 serve:
-	@$(COMPOSE) up --build api worker scheduler
+	@$(COMPOSE) up --build api
 
 # The built app on http://localhost:8888, safe to put behind Tailscale Funnel. Use
 # `npm run dev` in frontend/ while changing the code, and keep that one private.
 serve-frontend:
 	@cd ../frontend && npm run build && npm run serve
-
-serve-http:
-	@$(COMPOSE) up --build api
-
-worker:
-	@$(COMPOSE) up --build worker
-
-scheduler:
-	@$(COMPOSE) up --build scheduler
 
 # Database migrations
 migrate-dev: docker-up
@@ -72,22 +63,11 @@ migrate-prod: docker-build
 	@bash -c '$(RESOLVE_PRODUCTION_DB_URL) $(COMPOSE) run --rm --no-deps -T -e DATABASE_URL=$$DATABASE_URL $(API_SERVICE) poetry run alembic upgrade head'
 
 serve-prod: docker-up
-	@echo "Starting API + Taskiq worker + scheduler against production DB..."
+	@echo "Starting API against production DB..."
 	@bash -c ' \
 		$(RESOLVE_PRODUCTION_DB_URL) \
 		export DATABASE_URL=$$DATABASE_URL; \
-		export REDIS_URL=redis://redis:6379; \
-		$(COMPOSE) up --build api worker scheduler dozzle'
-
-dozzle:
-	@$(COMPOSE) up -d dozzle
-	@echo "Dozzle is running at http://localhost:9999"
-
-worker-prod: docker-up
-	@echo "Starting Taskiq worker (and scheduler) against production DB..."
-	@bash -c ' \
-		$(RESOLVE_PRODUCTION_DB_URL) \
-		$(COMPOSE) run --rm --no-deps -e DATABASE_URL=$$DATABASE_URL -e REDIS_URL=redis://redis:6379 $(API_SERVICE) bash -c "poetry run taskiq scheduler lykke.presentation.workers.tasks:scheduler & SCHEDULER_PID=\$$!; trap \"kill \$$SCHEDULER_PID 2>/dev/null; exit\" EXIT INT TERM; poetry run taskiq worker lykke.presentation.workers.config:broker lykke.presentation.workers.tasks"'
+		$(COMPOSE) up --build api'
 
 # Your password, devices and Google Calendar. These run on this machine rather than in
 # Docker: Google sends its answer to 127.0.0.1, which a container can't receive. Libraries

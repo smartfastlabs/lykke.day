@@ -17,13 +17,14 @@ from lykke.domain.entities.day_template import DayTemplateEntity
 from lykke.domain.value_objects.user import UserSetting
 from lykke.infrastructure.database.tables import users_tbl
 from lykke.infrastructure.database.utils import get_engine, reset_engine
-from lykke.infrastructure.gateways import RedisPubSubGateway, StubPubSubGateway
+from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repositories import DayTemplateRepository, DeviceSessionRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.presentation.api.routers.dependencies.user import COOKIE_NAME
 from lykke.presentation.handler_factory import CommandHandlerFactory
+from tests.support.background import RecordingBackground
 
 
 @pytest.fixture
@@ -62,7 +63,7 @@ def owner_password():
             await conn.execute(update(users_tbl).values(hashed_password=None))
         handler = SetUpOwnerHandler(
             identity_access=UnauthenticatedIdentityAccess(),
-            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway()),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway()),
         )
         return await handler.handle(SetUpOwnerCommand(name="Owner"))
 
@@ -78,7 +79,7 @@ def owner_handlers():
         return CommandHandlerFactory(
             user=owner,
             ro_repo_factory=SqlAlchemyReadOnlyRepositoryFactory(),
-            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway()),
+            uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway()),
         )
 
     return _owner_handlers
@@ -88,7 +89,14 @@ def owner_handlers():
 def test_client():
     """FastAPI TestClient for e2e tests."""
     with TestClient(app) as client:
+        app.state.background = RecordingBackground()
         yield client
+
+
+@pytest.fixture
+def background(test_client) -> RecordingBackground:
+    """What routes started in the background, which doesn't run by itself in tests."""
+    return test_client.app.state.background
 
 
 async def schedule_day_for_user(user_id: UUID, date: datetime.date) -> None:
@@ -102,7 +110,7 @@ async def schedule_day_for_user(user_id: UUID, date: datetime.date) -> None:
     if user is None:
         raise ValueError(f"User {user_id} not found")
     ro_repo_factory = SqlAlchemyReadOnlyRepositoryFactory()
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     schedule_handler = CommandHandlerFactory(
         user=user,
         ro_repo_factory=ro_repo_factory,
@@ -149,10 +157,9 @@ def create_entity_with_uow(test_client):
             entity: The entity to create (with create() already called)
             user: The user entity for the UOW
         """
-        # Get Redis pool from app state
-        redis_pool = getattr(test_client.app.state, "redis_pool", None)
-        pubsub_gateway = RedisPubSubGateway(redis_pool=redis_pool)
-        uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=pubsub_gateway)
+        uow_factory = SqlAlchemyUnitOfWorkFactory(
+            pubsub_gateway=test_client.app.state.pubsub_gateway
+        )
 
         # Use UOW to create entity
         async with uow_factory.create(user) as uow:
@@ -161,7 +168,7 @@ def create_entity_with_uow(test_client):
             if not hasattr(entity, "_events") or not entity._events:
                 entity.create()
             uow.add(entity)
-            # UOW commit will broadcast domain/entity change messages to Redis
+            # UOW commit will broadcast domain/entity change messages
 
     return _create_entity
 

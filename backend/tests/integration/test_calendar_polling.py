@@ -22,7 +22,7 @@ from lykke.infrastructure.database.tables import (
     calendars_tbl,
 )
 from lykke.infrastructure.database.utils import get_engine
-from lykke.infrastructure.gateways import RedisLockGateway, StubPubSubGateway, google
+from lykke.infrastructure.gateways import InMemoryLockGateway, InMemoryPubSubGateway, google
 from lykke.infrastructure.repositories import CalendarEntrySeriesRepository
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
@@ -32,18 +32,16 @@ from tests.support.fake_google_calendar import FakeGoogleCalendar, http_error
 TOMORROW = (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0)
 
 
-class RecordingPubSub(StubPubSubGateway):
+class RecordingPubSub(InMemoryPubSubGateway):
     """Remembers everything that would have been sent to open apps."""
 
     def __init__(self) -> None:
         super().__init__()
         self.sent: list[object] = []
 
-    async def publish_to_user_channel(self, user_id, channel_type, message) -> None:
+    async def append(self, stream, message) -> str:
         self.sent.append(message)
-
-    async def append_to_user_stream(self, user_id, stream_type, message, maxlen=None):
-        self.sent.append(message)
+        return await super().append(stream, message)
 
 
 class Setup:
@@ -293,7 +291,7 @@ async def test_leaves_disabled_calendars_alone(setup) -> None:
 async def test_syncs_do_not_overlap(setup, test_user) -> None:
     setup.google.add("dentist", "Dentist", TOMORROW)
 
-    async with RedisLockGateway().hold(f"calendar-sync:{test_user.id}") as acquired:
+    async with InMemoryLockGateway().hold(f"calendar-sync:{test_user.id}") as acquired:
         assert acquired
         for start in (setup.sync, setup.poll):
             with pytest.raises(ConflictError):

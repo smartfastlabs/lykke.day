@@ -10,6 +10,7 @@ import pytest
 
 from lykke.domain import value_objects
 from lykke.domain.entities import DayEntity, TaskEntity
+from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.presentation.api.routers.days import _send_day_context_parts
 from lykke.presentation.api.routers.dependencies.services import DayContextPartHandlers
 
@@ -52,20 +53,6 @@ class FakeScheduleDayHandler:
         )
 
 
-class FakePubSubGateway:
-    async def get_latest_user_stream_entry(self, *, user_id: object, stream_type: str):
-        if stream_type == "latest-domain-event":
-            return ("999-0", {"type": "TaskCompletedEvent", "user_id": str(user_id)})
-        return (
-            "123-0",
-            {
-                "occurred_at": "2026-01-15T12:00:00Z",
-                "user_id": str(user_id),
-                "stream_type": stream_type,
-            },
-        )
-
-
 @pytest.mark.asyncio
 async def test_partial_sync_sends_part_payloads_in_order() -> None:
     user_id = uuid4()
@@ -93,20 +80,23 @@ async def test_partial_sync_sends_part_payloads_in_order() -> None:
         messages=StaticHandler([]),
     )
     websocket = DummyWebSocket()
-    pubsub_gateway = FakePubSubGateway()
+    pubsub_gateway = InMemoryPubSubGateway()
+    change_id = await pubsub_gateway.append(
+        "entity-changes", {"occurred_at": "2026-01-15T12:00:00Z"}
+    )
+    event_id = await pubsub_gateway.append("domain-events", {})
 
     last_id = await _send_day_context_parts(
         websocket=websocket,
         part_handlers=part_handlers,
         schedule_day_handler=FakeScheduleDayHandler(),
         pubsub_gateway=pubsub_gateway,
-        user_id=user_id,
         date_value=date_value,
         user_timezone="UTC",
         parts=["day", "tasks"],
     )
 
-    assert last_id == "123-0"
+    assert last_id == change_id
     assert len(websocket.sent) == 2
 
     first = websocket.sent[0]
@@ -115,15 +105,15 @@ async def test_partial_sync_sends_part_payloads_in_order() -> None:
     assert first["type"] == "sync_response"
     assert first["partial_key"] == "day"
     assert first["sync_complete"] is False
-    assert first["last_change_stream_id"] == "123-0"
+    assert first["last_change_stream_id"] == change_id
     assert first["last_change_timestamp"] == "2026-01-15T12:00:00Z"
-    assert first["latest_domain_event_id"] == "999-0"
+    assert first["latest_domain_event_id"] == event_id
     assert "day" in (first["partial_context"] or {})
 
     assert second["type"] == "sync_response"
     assert second["partial_key"] == "tasks"
     assert second["sync_complete"] is True
-    assert second["last_change_stream_id"] == "123-0"
+    assert second["last_change_stream_id"] == change_id
     assert second["last_change_timestamp"] == "2026-01-15T12:00:00Z"
-    assert second["latest_domain_event_id"] == "999-0"
+    assert second["latest_domain_event_id"] == event_id
     assert len((second["partial_context"] or {}).get("tasks", [])) == 1

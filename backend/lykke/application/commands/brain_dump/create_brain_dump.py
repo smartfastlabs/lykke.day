@@ -3,13 +3,13 @@
 from dataclasses import dataclass
 from datetime import date as dt_date
 
-from loguru import logger
-
+from lykke.application.background import run_after_commit
 from lykke.application.commands.base import BaseCommandHandler, Command
 from lykke.application.repositories import DayRepositoryReadOnlyProtocol
-from lykke.application.worker_schedule import get_current_workers_to_schedule
 from lykke.domain import value_objects
 from lykke.domain.entities import BrainDumpEntity, DayEntity
+
+from .process_brain_dump import ProcessBrainDumpCommand
 
 
 @dataclass(frozen=True)
@@ -44,17 +44,7 @@ class CreateBrainDumpHandler(
 
             created = await uow.create(item)
 
-            workers_to_schedule = get_current_workers_to_schedule()
-            if workers_to_schedule is None:
-                logger.warning(
-                    f"No post-commit worker scheduler available for user {self.user.id} item {created.id}",
-                )
-                return created
-
-            workers_to_schedule.schedule_process_brain_dump_item(
-                user_id=self.user.id,
-                day_date=command.date.isoformat(),
-                item_id=created.id,
+            run_after_commit(
+                ProcessBrainDumpCommand(date=command.date, item_id=created.id)
             )
-
             return created

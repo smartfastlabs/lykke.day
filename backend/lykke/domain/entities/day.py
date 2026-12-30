@@ -14,6 +14,7 @@ from lykke.domain.events.day_events import (
     AlarmRemovedEvent,
     AlarmStatusChangedEvent,
     AlarmTriggeredEvent,
+    NewDayEvent,
     DayCompletedEvent,
     DayScheduledEvent,
     DayUnscheduledEvent,
@@ -275,6 +276,19 @@ class DayEntity(BaseEntityObject[DayUpdateObject, "DayUpdatedEvent"]):
 
         # Return the updated task (mutated in place by record_action)
         return task
+
+    def announce(self) -> None:
+        """Tell open apps that this is today."""
+        self._add_event(
+            NewDayEvent(
+                user_id=self.user_id,
+                day_id=self.id,
+                date=self.date,
+                entity_id=self.id,
+                entity_type="day",
+                entity_date=self.date,
+            )
+        )
 
     def add_alarm(self, alarm: value_objects.Alarm) -> value_objects.Alarm:
         """Add an alarm to this day.

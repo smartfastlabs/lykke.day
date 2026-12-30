@@ -1,6 +1,5 @@
 x-backend-env: &backend-env
   DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://lykke:password@postgres:5432/lykke_dev}
-  REDIS_URL: ${REDIS_URL:-redis://redis:6379}
   ENVIRONMENT: ${ENVIRONMENT:-development}
   PYTHONUNBUFFERED: "1"
 
@@ -13,8 +12,6 @@ x-backend-service: &backend-service
   environment: *backend-env
   depends_on:
     postgres:
-      condition: service_healthy
-    redis:
       condition: service_healthy
   restart: unless-stopped
 
@@ -42,38 +39,11 @@ services:
       -c shared_buffers=256MB
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    container_name: lykke_redis
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
   api:
     <<: *backend-service
     command: poetry run uvicorn lykke.app:app --host 0.0.0.0 --port 8080 --reload
     ports:
       - "8080:8080"
-
-  worker:
-    <<: *backend-service
-    command: poetry run taskiq worker lykke.presentation.workers.config:broker lykke.presentation.workers.tasks
-
-  scheduler:
-    <<: *backend-service
-    command: poetry run taskiq scheduler lykke.presentation.workers.tasks:scheduler
-
-  dozzle:
-    image: amir20/dozzle:latest
-    container_name: lykke_dozzle
-    ports:
-      - "127.0.0.1:9999:8080"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    restart: unless-stopped
 
 volumes:
   postgres_data:

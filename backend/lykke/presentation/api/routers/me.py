@@ -82,7 +82,7 @@ from lykke.presentation.api.schemas.mappers import (
 from .dependencies.factories import (
     create_command_handler,
     create_query_handler,
-    create_query_handler_websocket,
+    create_query_handler,
 )
 from .dependencies.services import get_pubsub_gateway
 from .dependencies.user import (
@@ -135,7 +135,7 @@ async def domain_events_stream(
     device: Annotated[AuthenticatedDevice, Depends(authenticate_device)],
     pubsub_gateway: Annotated[PubSubGatewayProtocol, Depends(get_pubsub_gateway)],
     device_handler: Annotated[
-        GetDeviceHandler, Depends(create_query_handler_websocket(GetDeviceHandler))
+        GetDeviceHandler, Depends(create_query_handler(GetDeviceHandler))
     ],
 ) -> None:
     """WebSocket endpoint for real-time domain events for the current user."""
@@ -144,9 +144,7 @@ async def domain_events_stream(
         close_when_signed_out(websocket, device.session_id, device_handler)
     )
     try:
-        async with pubsub_gateway.subscribe_to_user_channel(
-            user_id=device.user.id, channel_type="domain-events"
-        ) as subscription:
+        async with pubsub_gateway.subscribe("domain-events") as subscription:
             while not signed_out.done():
                 payload = await subscription.get_message(timeout=1.0)
                 if payload and not signed_out.done():

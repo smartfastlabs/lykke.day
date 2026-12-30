@@ -20,7 +20,6 @@ function formatEventType(eventType: string): string {
 function getEventCluster(eventType: string): string {
   const short = formatEventType(eventType);
   const lower = short.toLowerCase();
-  if (short === "TaskIQRun" || lower.startsWith("taskiq")) return "TaskIQ";
   if (short === "LLMUsecaseRun" || lower.includes("llm")) return "LLM";
   if (lower.startsWith("task")) return "Task";
   if (lower.startsWith("braindump")) return "Brain dump";

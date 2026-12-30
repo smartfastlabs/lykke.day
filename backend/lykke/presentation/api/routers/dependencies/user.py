@@ -21,7 +21,7 @@ from lykke.application.queries.auth import GetDeviceHandler, GetDeviceQuery
 from lykke.core.config import settings
 from lykke.core.exceptions import AuthenticationError, NotFoundError
 from lykke.domain.entities import UserEntity
-from lykke.infrastructure.gateways import StubPubSubGateway
+from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.unauthenticated import UnauthenticatedIdentityAccess
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 
@@ -51,7 +51,7 @@ def get_authenticate_device_handler() -> AuthenticateDeviceHandler:
     return AuthenticateDeviceHandler(
         identity_access=UnauthenticatedIdentityAccess(),
         # It only records when a device was last used, which apps don't hear about.
-        uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway()),
+        uow_factory=SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway()),
     )
 
 

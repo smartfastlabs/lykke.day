@@ -157,7 +157,7 @@ async def test_calendar_entry_push_sends_notification() -> None:
     )
     handler.send_push_notification_handler = recorder
 
-    await handler.handle(CalendarEntryNotificationCommand(user=user))
+    await handler.handle(CalendarEntryNotificationCommand())
 
     assert len(recorder.commands) == 1
     command = recorder.commands[0]
@@ -233,7 +233,7 @@ async def test_calendar_entry_notifications_skip_when_not_going() -> None:
     )
     handler.send_push_notification_handler = recorder
 
-    await handler.handle(CalendarEntryNotificationCommand(user=user))
+    await handler.handle(CalendarEntryNotificationCommand())
 
     assert recorder.commands == []
     assert uow.added == []
@@ -305,7 +305,7 @@ async def test_calendar_entry_notifications_skip_when_missed() -> None:
     )
     handler.send_push_notification_handler = recorder
 
-    await handler.handle(CalendarEntryNotificationCommand(user=user))
+    await handler.handle(CalendarEntryNotificationCommand())
 
     assert recorder.commands == []
     assert uow.added == []
@@ -357,7 +357,7 @@ async def test_calendar_entry_push_dedupes_on_triggered_by() -> None:
     )
     handler.send_push_notification_handler = recorder
 
-    await handler.handle(CalendarEntryNotificationCommand(user=user))
+    await handler.handle(CalendarEntryNotificationCommand())
 
     assert recorder.commands == []
 
@@ -399,7 +399,7 @@ async def test_calendar_entry_kiosk_alarm_emits_event_without_persisting() -> No
     )
     handler.send_push_notification_handler = _Recorder(commands=[])
 
-    await handler.handle(CalendarEntryNotificationCommand(user=user))
+    await handler.handle(CalendarEntryNotificationCommand())
 
     assert uow.added
     updated_day = uow.added[0]

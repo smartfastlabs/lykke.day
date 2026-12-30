@@ -6,13 +6,11 @@ from uuid import uuid4
 import pytest
 from dobles import allow
 
+from lykke.application.background import collect_commands
 from lykke.application.commands.brain_dump import (
     CreateBrainDumpCommand,
     CreateBrainDumpHandler,
-)
-from lykke.application.worker_schedule import (
-    reset_current_workers_to_schedule,
-    set_current_workers_to_schedule,
+    ProcessBrainDumpCommand,
 )
 from lykke.core.exceptions import NotFoundError
 from lykke.domain import value_objects
@@ -34,30 +32,6 @@ class _RepositoryFactory:
     def create(self, user: object) -> object:
         _ = user
         return self._ro_repos
-
-
-class _WorkersToSchedule:
-    def __init__(self) -> None:
-        self.calls: list[dict[str, object]] = []
-
-    def schedule_process_brain_dump_item(
-        self, *, user_id: object, day_date: object, item_id: object
-    ) -> None:
-        self.calls.append(
-            {
-                "user_id": user_id,
-                "day_date": day_date,
-                "item_id": item_id,
-            }
-        )
-
-    def schedule_process_chat_message(
-        self, *, user_id: object, message_id: object
-    ) -> None:
-        _ = (user_id, message_id)
-
-    async def flush(self) -> None:
-        return None
 
 
 @pytest.mark.asyncio
@@ -100,24 +74,16 @@ async def test_create_brain_dump_creates_item():
         repository_factory=_RepositoryFactory(ro_repos),
     )
 
-    workers_to_schedule = _WorkersToSchedule()
-    token = set_current_workers_to_schedule(workers_to_schedule)
-    try:
+    with collect_commands() as commands:
         result = await handler.handle(
             CreateBrainDumpCommand(date=task_date, text="Test brain dump")
         )
-    finally:
-        reset_current_workers_to_schedule(token)
 
     assert result.text == "Test brain dump"
     assert result.status == value_objects.BrainDumpStatus.ACTIVE
     events = result.collect_events()
     assert any(isinstance(event, BrainDumpAddedEvent) for event in events)
-    assert len(workers_to_schedule.calls) == 1
-    kwargs = workers_to_schedule.calls[0]
-    assert kwargs["user_id"] == user_id
-    assert kwargs["day_date"] == task_date.isoformat()
-    assert kwargs["item_id"] == result.id
+    assert commands == [ProcessBrainDumpCommand(date=task_date, item_id=result.id)]
 
 
 @pytest.mark.asyncio

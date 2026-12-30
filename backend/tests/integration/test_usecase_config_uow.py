@@ -13,7 +13,7 @@ from lykke.domain.entities.usecase_config import UseCaseConfigEntity
 from lykke.domain.events.base import EntityUpdatedEvent
 from lykke.domain.value_objects import UseCaseConfigQuery
 from lykke.domain.value_objects.update import BaseUpdateObject
-from lykke.infrastructure.gateways import StubPubSubGateway
+from lykke.infrastructure.gateways import InMemoryPubSubGateway
 from lykke.infrastructure.repository_factories import SqlAlchemyReadOnlyRepositoryFactory
 from lykke.infrastructure.unit_of_work import SqlAlchemyUnitOfWorkFactory
 
@@ -37,7 +37,7 @@ async def test_usecase_config_can_be_created_through_uow(test_user):
     )
 
     # Create UoW and add the entity - this should not raise ValueError
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     async with uow_factory.create(test_user) as uow:
         # This will fail if UseCaseConfigEntity is not in _ENTITY_REPO_MAP
         created_config = await uow.create(config)
@@ -74,7 +74,7 @@ async def test_usecase_config_can_be_added_through_uow(test_user):
     config.create()  # Manually emit EntityCreatedEvent
 
     # Add through UoW - this should not raise ValueError
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     async with uow_factory.create(test_user) as uow:
         # This will fail if UseCaseConfigEntity is not in _ENTITY_REPO_MAP
         added_config = uow.add(config)
@@ -97,7 +97,7 @@ async def test_usecase_config_can_be_updated_through_uow(test_user):
         config={"user_amendments": ["Original"]},
     )
 
-    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=StubPubSubGateway())
+    uow_factory = SqlAlchemyUnitOfWorkFactory(pubsub_gateway=InMemoryPubSubGateway())
     async with uow_factory.create(test_user) as uow:
         created = await uow.create(config)
         config_id = created.id

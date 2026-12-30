@@ -39,8 +39,6 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "production"
     DATA_PATH: str = "../data"
     DATABASE_URL: str = "postgresql+psycopg://lykke:password@localhost:5432/lykke_dev"
-    REDIS_URL: str = "redis://localhost:6379"
-    REDIS_MAX_CONNECTIONS: int = 50  # Maximum connections in the pool
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = (
         "claude-sonnet-4-6"  # Default Sonnet; override via ANTHROPIC_MODEL env

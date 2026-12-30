@@ -27,7 +27,7 @@ class DayScheduledEvent(DomainEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class NewDayEvent(DomainEvent):
-    """Event raised when a new day is created and scheduled."""
+    """Event raised when a day becomes today, which can be long after it was scheduled."""
 
     day_id: UUID
     date: dt_date

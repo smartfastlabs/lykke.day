@@ -8,6 +8,7 @@ from .add_routine_definition import (
 from .remove_alarm import RemoveAlarmFromDayCommand, RemoveAlarmFromDayHandler
 from .reschedule_day import RescheduleDayCommand, RescheduleDayHandler
 from .schedule_day import ScheduleDayCommand, ScheduleDayHandler
+from .start_new_day import StartNewDayCommand, StartNewDayHandler
 from .trigger_alarms_for_user import (
     TriggerAlarmsForUserCommand,
     TriggerAlarmsForUserHandler,
@@ -26,6 +27,8 @@ __all__ = [
     "RescheduleDayHandler",
     "ScheduleDayCommand",
     "ScheduleDayHandler",
+    "StartNewDayCommand",
+    "StartNewDayHandler",
     "TriggerAlarmsForUserCommand",
     "TriggerAlarmsForUserHandler",
     "UpdateAlarmStatusCommand",

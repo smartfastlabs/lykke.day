@@ -51,7 +51,6 @@ EVALUATION_WINDOW = timedelta(minutes=1)
 class CalendarEntryNotificationCommand(Command):
     """Command to evaluate calendar entry reminders for a user."""
 
-    user: UserEntity
     triggered_by: str | None = None
 
 
